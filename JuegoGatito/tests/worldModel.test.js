@@ -148,6 +148,28 @@ describe('WorldModel & 5-Level Random Procedural Campaign', () => {
     expect(restored.getObjectById(rune.id).pressed).toBe(true);
   });
 
+  it('roams regular enemies randomly through corridors without colliding into walls while guardians hold post', () => {
+    const world = new WorldModel(new EventBus(), { runSeed: 77777 });
+    const roamer = world.objects.find((o) => o.type === 'enemy' && !o.isGuardian && !o.isFinalBoss);
+    const guardian = world.objects.find((o) => o.type === 'enemy' && o.isGuardian);
+
+    const startX = roamer.wx;
+    const startZ = roamer.wz;
+    const gStartX = guardian.wx;
+    const gStartZ = guardian.wz;
+
+    const dummyPlayer = { x: 1 * TILE_SIZE, z: 1 * TILE_SIZE };
+    for (let step = 0; step < 180; step++) {
+      world.updateEnemies(0.05, dummyPlayer);
+    }
+
+    const moved = Math.hypot(roamer.wx - startX, roamer.wz - startZ);
+    expect(moved).toBeGreaterThan(0.5);
+    expect(world.collidesAt(roamer.wx, roamer.wz, 0.45)).toBe(false);
+    expect(guardian.wx).toBe(gStartX);
+    expect(guardian.wz).toBe(gStartZ);
+  });
+
   it('reveals 3x3 fog-of-war tiles around player position', () => {
     const world = new WorldModel(new EventBus());
     world.revealAt(1 * TILE_SIZE, 1 * TILE_SIZE);

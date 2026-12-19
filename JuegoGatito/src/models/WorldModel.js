@@ -79,11 +79,19 @@ export class WorldModel {
         : []),
       ...(data.magicProps || []).map((p) => ({ ...p })),
       { ...data.fountain },
-      ...data.enemies.map((e) => ({
+      ...data.enemies.map((e, idx) => ({
         ...e,
         quotes: [...e.quotes],
         defeated: false,
         fleeCooldown: 0,
+        yaw: (idx * 1.7) % (Math.PI * 2),
+        dirX: 0,
+        dirZ: 0,
+        moveTimer: 0,
+        pauseTimer: 0.3 + (idx % 4) * 0.35,
+        walkPhase: idx * 0.9,
+        isMoving: false,
+        roamSpeed: 1.65 + data.index * 0.14,
       })),
       this.isFinalLevel
         ? { id: 'sadcat-main', type: 'sadcat', gx: data.goalCoords.gx, gz: data.goalCoords.gz }
@@ -253,6 +261,142 @@ export class WorldModel {
     for (const obj of this.objects) {
       if (obj.type === 'enemy' && obj.fleeCooldown > 0) {
         obj.fleeCooldown = Math.max(0, obj.fleeCooldown - dt);
+      }
+    }
+  }
+
+  pickRandomOpenDirection(obj, rng = Math.random) {
+    const dirs = [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+      [0.707, 0.707],
+      [-0.707, 0.707],
+      [0.707, -0.707],
+      [-0.707, -0.707],
+    ];
+    const probeDist = 1.45;
+    const valid = [];
+    for (const [dx, dz] of dirs) {
+      const tx = obj.wx + dx * probeDist;
+      const tz = obj.wz + dz * probeDist;
+      if (!this.collidesAt(tx, tz, 0.55) && !this.isInsideExitChamber(tx, tz)) {
+        valid.push([dx, dz]);
+      }
+    }
+    if (valid.length === 0) return [0, 0];
+
+    // Preferir no dar media vuelta inmediata si hay otras opciones
+    const nonReverse = valid.filter(([dx, dz]) => dx * obj.dirX + dz * obj.dirZ > -0.6);
+    const pool = nonReverse.length > 0 ? nonReverse : valid;
+    return pool[Math.floor(rng() * pool.length)];
+  }
+
+  isInsideExitChamber(wx, wz) {
+    const gx = wx / this.tileSize;
+    const gz = wz / this.tileSize;
+    return gx >= this.doorCoords.gx - 0.45 && gz >= this.doorCoords.gz - 2.4;
+  }
+
+  updateEnemies(dt, player, rng = Math.random) {
+    if (!dt || dt <= 0) return;
+
+    for (const obj of this.objects) {
+      if (obj.type !== 'enemy' || obj.defeated) continue;
+
+      // Los guardianes y jefe final cuidan su cámara sellada
+      if (obj.isGuardian || obj.isFinalBoss) {
+        obj.isMoving = false;
+        if (player) {
+          obj.yaw = Math.atan2(player.x - obj.wx, player.z - obj.wz);
+        }
+        continue;
+      }
+
+      if ((obj.fleeCooldown || 0) > 0) {
+        obj.isMoving = false;
+        continue;
+      }
+
+      // Si Susana está cerca, el enemigo gira con sigilo y merodea hacia ella
+      let chased = false;
+      if (player) {
+        const dxP = player.x - obj.wx;
+        const dzP = player.z - obj.wz;
+        const distP = Math.hypot(dxP, dzP);
+        if (distP < 6.8 && distP > 1.2) {
+          const nx = dxP / distP;
+          const nz = dzP / distP;
+          const probeX = obj.wx + nx * 1.1;
+          const probeZ = obj.wz + nz * 1.1;
+          if (!this.collidesAt(probeX, probeZ, 0.52) && !this.isInsideExitChamber(probeX, probeZ)) {
+            obj.dirX = nx;
+            obj.dirZ = nz;
+            obj.pauseTimer = 0;
+            obj.moveTimer = Math.max(obj.moveTimer, 0.4);
+            chased = true;
+          }
+        }
+      }
+
+      if (!chased && obj.pauseTimer > 0) {
+        obj.pauseTimer = Math.max(0, obj.pauseTimer - dt);
+        obj.isMoving = false;
+        if (obj.pauseTimer <= 0) {
+          const [dx, dz] = this.pickRandomOpenDirection(obj, rng);
+          obj.dirX = dx;
+          obj.dirZ = dz;
+          obj.moveTimer = 1.5 + rng() * 2.5;
+        }
+        continue;
+      }
+
+      if (!chased && (obj.moveTimer <= 0 || (obj.dirX === 0 && obj.dirZ === 0))) {
+        if (rng() < 0.35) {
+          obj.pauseTimer = 0.55 + rng() * 1.1;
+          obj.isMoving = false;
+          continue;
+        }
+        const [dx, dz] = this.pickRandomOpenDirection(obj, rng);
+        obj.dirX = dx;
+        obj.dirZ = dz;
+        obj.moveTimer = 1.6 + rng() * 2.6;
+      }
+
+      const speed = (obj.roamSpeed || 1.7) * (chased ? 1.12 : 1.0);
+      const stepX = obj.dirX * speed * dt;
+      const stepZ = obj.dirZ * speed * dt;
+
+      let movedX = 0;
+      let movedZ = 0;
+
+      const candX = obj.wx + stepX;
+      if (!this.collidesAt(candX, obj.wz, 0.55) && !this.isInsideExitChamber(candX, obj.wz)) {
+        obj.wx = candX;
+        movedX = stepX;
+      }
+
+      const candZ = obj.wz + stepZ;
+      if (!this.collidesAt(obj.wx, candZ, 0.55) && !this.isInsideExitChamber(obj.wx, candZ)) {
+        obj.wz = candZ;
+        movedZ = stepZ;
+      }
+
+      const movedDist = Math.hypot(movedX, movedZ);
+      if (movedDist > 0.002) {
+        obj.isMoving = true;
+        obj.walkPhase = (obj.walkPhase || 0) + dt * (chased ? 8.8 : 6.8);
+        obj.yaw = Math.atan2(movedX, movedZ);
+        obj.gx = Math.max(1, Math.min(this.size - 2, Math.round(obj.wx / this.tileSize)));
+        obj.gz = Math.max(1, Math.min(this.size - 2, Math.round(obj.wz / this.tileSize)));
+        obj.moveTimer = Math.max(0, obj.moveTimer - dt);
+      } else {
+        obj.isMoving = false;
+        const [dx, dz] = this.pickRandomOpenDirection(obj, rng);
+        obj.dirX = dx;
+        obj.dirZ = dz;
+        obj.pauseTimer = 0.3 + rng() * 0.5;
       }
     }
   }

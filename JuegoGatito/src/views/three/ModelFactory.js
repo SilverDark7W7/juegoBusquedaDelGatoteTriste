@@ -420,19 +420,24 @@ export function buildEnemyMesh(gx, gz, key, isBoss) {
 
   const mainMat = new THREE.MeshStandardMaterial({
     color: colors.main,
-    roughness: 0.52,
-    metalness: 0.22,
+    emissive: new THREE.Color(colors.main).multiplyScalar(0.35),
+    emissiveIntensity: 0.55,
+    roughness: 0.44,
+    metalness: 0.28,
   });
   const darkMat = new THREE.MeshStandardMaterial({
-    color: new THREE.Color(colors.main).multiplyScalar(0.55),
-    roughness: 0.72,
-    metalness: 0.15,
+    color: new THREE.Color(colors.main).multiplyScalar(0.52),
+    emissive: new THREE.Color(colors.main).multiplyScalar(0.18),
+    emissiveIntensity: 0.4,
+    roughness: 0.62,
+    metalness: 0.2,
   });
   const accentMat = new THREE.MeshStandardMaterial({
     color: colors.eye,
     emissive: colors.eye,
-    emissiveIntensity: 0.55,
-    roughness: 0.3,
+    emissiveIntensity: 0.85,
+    roughness: 0.24,
+    metalness: 0.25,
   });
   const eyeMat = new THREE.MeshBasicMaterial({ color: colors.eye });
 
@@ -443,9 +448,12 @@ export function buildEnemyMesh(gx, gz, key, isBoss) {
     head: null,
     leftArm: null,
     rightArm: null,
+    leftLeg: null,
+    rightLeg: null,
     orbitGroup: null,
     core: null,
     crest: null,
+    threatRing: null,
   };
 
   if (key === 'celos') {
@@ -1485,13 +1493,18 @@ export function buildEnemyMesh(gx, gz, key, isBoss) {
     const orbitGroup = new THREE.Group();
     orbitGroup.position.set(0, 1.9, -0.35);
     const haloRing = new THREE.Mesh(
-      new THREE.TorusGeometry(0.95, 0.032, 8, 28),
-      new THREE.MeshBasicMaterial({ color: 0xc97aff, transparent: true, opacity: 0.72 })
+      new THREE.TorusGeometry(0.95, 0.036, 8, 28),
+      new THREE.MeshBasicMaterial({ color: 0xc97aff, transparent: true, opacity: 0.82 })
     );
     orbitGroup.add(haloRing);
+    const innerHalo = new THREE.Mesh(
+      new THREE.TorusGeometry(0.68, 0.022, 8, 24),
+      new THREE.MeshBasicMaterial({ color: 0xff73a8, transparent: true, opacity: 0.7 })
+    );
+    orbitGroup.add(innerHalo);
     for (let i = 0; i < 6; i++) {
       const ang = (i / 6) * Math.PI * 2;
-      const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.12, 0), accentMat);
+      const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.13, 0), accentMat);
       gem.position.set(Math.cos(ang) * 0.95, Math.sin(ang) * 0.95, 0);
       orbitGroup.add(gem);
     }
@@ -1499,25 +1512,96 @@ export function buildEnemyMesh(gx, gz, key, isBoss) {
     animParts.orbitGroup = orbitGroup;
   }
 
-  // Sombra sutil en el piso bajo la figura
+  // Piernas articuladas (para criaturas/caballeros) o estelas espectrales (para fantasmas)
+  const bipedalKeys = new Set(['celos', 'silencio', 'rabia', 'orgullo', 'rencor', 'rutina', 'miedo']);
+  if (bipedalKeys.has(key)) {
+    [-1, 1].forEach((side) => {
+      const legPivot = new THREE.Group();
+      legPivot.position.set(side * 0.24, 0.62, 0);
+
+      const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.075, 0.42, 8), darkMat);
+      thigh.position.y = -0.21;
+      legPivot.add(thigh);
+
+      const boot = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.14, 0.28), mainMat);
+      boot.position.set(0, -0.44, 0.06);
+      legPivot.add(boot);
+
+      const toeGlow = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.14, 4), accentMat);
+      toeGlow.rotation.x = Math.PI / 2;
+      toeGlow.position.set(0, -0.45, 0.22);
+      legPivot.add(toeGlow);
+
+      figure.add(legPivot);
+      if (side < 0) animParts.leftLeg = legPivot;
+      else animParts.rightLeg = legPivot;
+    });
+  } else {
+    // Estelas espectrales articuladas + borde luminoso en la base de la túnica
+    const hemGlow = new THREE.Mesh(
+      new THREE.TorusGeometry(0.52, 0.025, 6, 22),
+      new THREE.MeshBasicMaterial({ color: colors.eye, transparent: true, opacity: 0.55 })
+    );
+    hemGlow.rotation.x = Math.PI / 2;
+    hemGlow.position.y = 0.42;
+    figure.add(hemGlow);
+
+    [-1, 1].forEach((side) => {
+      const wispPivot = new THREE.Group();
+      wispPivot.position.set(side * 0.26, 0.55, -0.05);
+      const wisp = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.52, 5), darkMat);
+      wisp.rotation.x = Math.PI - 0.18;
+      wisp.position.y = -0.22;
+      wispPivot.add(wisp);
+      const tip = new THREE.Mesh(new THREE.SphereGeometry(0.055, 6, 6), accentMat);
+      tip.position.set(0, -0.46, -0.08);
+      wispPivot.add(tip);
+      figure.add(wispPivot);
+      if (side < 0) animParts.leftLeg = wispPivot;
+      else animParts.rightLeg = wispPivot;
+    });
+  }
+
+  // Sombra + anillo mágico de amenaza en el suelo bajo el enemigo
   const shadowDisc = new THREE.Mesh(
-    new THREE.CircleGeometry(isBoss ? 0.95 : 0.65, 16),
-    new THREE.MeshBasicMaterial({ color: 0x05020a, transparent: true, opacity: 0.55 })
+    new THREE.CircleGeometry(isBoss ? 1.05 : 0.72, 20),
+    new THREE.MeshBasicMaterial({ color: 0x05020a, transparent: true, opacity: 0.62 })
   );
   shadowDisc.rotation.x = -Math.PI / 2;
   shadowDisc.position.y = 0.03;
   group.add(shadowDisc);
+
+  const threatRing = new THREE.Mesh(
+    new THREE.RingGeometry(isBoss ? 0.92 : 0.62, isBoss ? 1.08 : 0.73, 24),
+    new THREE.MeshBasicMaterial({
+      color: colors.eye,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: isBoss ? 0.68 : 0.42,
+    })
+  );
+  threatRing.rotation.x = -Math.PI / 2;
+  threatRing.position.y = 0.04;
+  group.add(threatRing);
+  animParts.threatRing = threatRing;
+
+  // Luz propia sutil para que el diseño 3D resalte en pasillos oscuros
+  if (isBoss) {
+    const bossLight = new THREE.PointLight(colors.eye, 1.45, 14);
+    bossLight.position.set(0, 2.2, 0.4);
+    group.add(bossLight);
+  }
 
   // Aura luminosa envolvente
   const aura = new THREE.Sprite(
     new THREE.SpriteMaterial({
       map: createGlowTexture(colors.glow),
       transparent: true,
-      opacity: 0.75,
+      opacity: isBoss ? 0.82 : 0.68,
     })
   );
-  aura.scale.set(isBoss ? 4.2 : 2.5, isBoss ? 4.2 : 2.5, 1);
-  aura.position.y = isBoss ? 1.85 : 1.35;
+  aura.scale.set(isBoss ? 4.4 : 2.6, isBoss ? 4.4 : 2.6, 1);
+  aura.position.y = isBoss ? 1.9 : 1.4;
   group.add(aura);
 
   group.userData = animParts;

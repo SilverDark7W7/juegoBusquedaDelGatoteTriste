@@ -45,6 +45,7 @@ export class ExplorationController {
     }
 
     this.world.tickCooldowns(dt);
+    this.world.updateEnemies(dt, this.player);
 
     const { turn, forward, strafe, sprint } = this.input.getMovementAxes();
 

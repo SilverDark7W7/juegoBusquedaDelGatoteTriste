@@ -635,36 +635,62 @@ export class Scene3DView {
     s.tailTip.rotation.z = Math.sin(now * tailFreq - 1.4) * (tailAmp * 0.9);
   }
 
-  animateEnemyMesh(mesh, now, index, player) {
+  animateEnemyMesh(mesh, obj, now, dt, index) {
     const u = mesh.userData;
-    mesh.lookAt(player.x, 0, player.z);
+    // Sincronizar posición 3D en vivo mientras camina aleatoriamente por el laberinto
+    mesh.position.x = obj.wx;
+    mesh.position.z = obj.wz;
+
+    // Giro suavizado hacia la dirección en la que camina
+    const targetYaw = obj.yaw ?? 0;
+    let diff = targetYaw - mesh.rotation.y;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    mesh.rotation.y += diff * Math.min(1, dt * 8);
+
     if (!u || !u.figure) {
       mesh.position.y = Math.sin(now * 0.003 + index) * 0.16;
       return;
     }
 
     const t = now * 0.003 + index * 1.3;
-    u.figure.position.y = Math.sin(t) * 0.14;
-    u.figure.rotation.z = Math.sin(t * 0.7) * 0.045;
+    const moving = Boolean(obj.isMoving);
+    const wp = obj.walkPhase || 0;
+
+    // Rebote de caminata + leve inclinación hacia adelante al merodear
+    const strideBob = moving ? Math.abs(Math.sin(wp)) * 0.11 : Math.sin(t) * 0.12;
+    u.figure.position.y = strideBob;
+    u.figure.rotation.x = moving ? 0.1 : 0;
+    u.figure.rotation.z = moving ? Math.sin(wp) * 0.08 : Math.sin(t * 0.7) * 0.04;
+
+    // Zancada de piernas / estelas al caminar
+    if (u.leftLeg && u.rightLeg) {
+      const legAmp = moving ? 0.58 : 0.08;
+      const legPhase = moving ? wp : t * 0.8;
+      u.leftLeg.rotation.x = Math.sin(legPhase) * legAmp;
+      u.rightLeg.rotation.x = Math.sin(legPhase + Math.PI) * legAmp;
+    }
 
     if (u.leftArm) {
       if (u.key === 'desvelo') {
-        u.leftArm.rotation.z = Math.sin(t * 2.2) * 0.36;
+        u.leftArm.rotation.z = Math.sin(t * (moving ? 3.2 : 2.1)) * 0.42;
       } else {
-        u.leftArm.rotation.x = Math.sin(t * 1.4) * 0.22;
+        const armPhase = moving ? wp + Math.PI : t * 1.4;
+        u.leftArm.rotation.x = Math.sin(armPhase) * (moving ? 0.42 : 0.22);
         u.leftArm.rotation.z = Math.cos(t * 1.1) * 0.12;
       }
     }
     if (u.rightArm) {
       if (u.key === 'desvelo') {
-        u.rightArm.rotation.z = -Math.sin(t * 2.2) * 0.36;
+        u.rightArm.rotation.z = -Math.sin(t * (moving ? 3.2 : 2.1)) * 0.42;
       } else {
-        u.rightArm.rotation.x = Math.sin(t * 1.4 + Math.PI) * 0.22;
+        const armPhase = moving ? wp : t * 1.4 + Math.PI;
+        u.rightArm.rotation.x = Math.sin(armPhase) * (moving ? 0.42 : 0.22);
         u.rightArm.rotation.z = -Math.cos(t * 1.1) * 0.12;
       }
     }
     if (u.head) {
-      u.head.rotation.y = Math.sin(t * 0.9) * 0.14;
+      u.head.rotation.y = Math.sin(t * 0.9) * (moving ? 0.1 : 0.18);
       u.head.rotation.z = (u.key === 'duda' ? 0.12 : 0) + Math.cos(t * 0.8) * 0.06;
     }
     if (u.core) {
@@ -692,6 +718,11 @@ export class Scene3DView {
       } else {
         u.orbitGroup.rotation.y = now * 0.0018;
       }
+    }
+    if (u.threatRing) {
+      u.threatRing.rotation.z = now * (moving ? 0.0025 : 0.0012);
+      const pulse = 1 + Math.sin(t * 2) * 0.06;
+      u.threatRing.scale.setScalar(pulse);
     }
   }
 
@@ -797,7 +828,7 @@ export class Scene3DView {
           u.slab.position.y = 0.94 - u.pressProgress * 0.12;
         }
       } else if (obj.type === 'enemy' && !obj.defeated) {
-        this.animateEnemyMesh(mesh, now, i, player);
+        this.animateEnemyMesh(mesh, obj, now, dt, i);
       }
     });
 

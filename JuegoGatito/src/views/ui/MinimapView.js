@@ -85,7 +85,9 @@ export class MinimapView {
       ctx.fillStyle = color;
       ctx.beginPath();
       const radius = obj.type === 'backpack' || obj.isBoss ? cell * 0.42 : cell * 0.34;
-      ctx.arc((obj.gx + 0.5) * cell, (obj.gz + 0.5) * cell, radius, 0, Math.PI * 2);
+      const drawGx = obj.type === 'enemy' ? obj.wx / TILE_SIZE : obj.gx;
+      const drawGz = obj.type === 'enemy' ? obj.wz / TILE_SIZE : obj.gz;
+      ctx.arc((drawGx + 0.5) * cell, (drawGz + 0.5) * cell, radius, 0, Math.PI * 2);
       ctx.fill();
     });
 
