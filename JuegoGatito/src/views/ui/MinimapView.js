@@ -19,18 +19,19 @@ export class MinimapView {
     ctx.fillStyle = '#0e0717';
     ctx.fillRect(0, 0, size, size);
 
+    const theme = world.theme || {};
     for (let z = 0; z < world.size; z++) {
       for (let x = 0; x < world.size; x++) {
         if (!world.visited[z][x]) continue;
         const tile = world.map[z][x];
         ctx.fillStyle =
           tile === TILE_TYPES.STONE_WALL
-            ? '#5e4b7a'
+            ? theme.mapStone || '#5e4b7a'
             : tile === TILE_TYPES.HEDGE_WALL
-              ? '#234242'
+              ? theme.mapHedge || '#234242'
               : tile === TILE_TYPES.SANCTUARY_DOOR
                 ? '#e86ca8'
-                : '#261a38';
+                : theme.mapFloor || '#261a38';
         ctx.fillRect(x * cell, z * cell, cell, cell);
       }
     }

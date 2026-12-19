@@ -16,6 +16,7 @@ export class WorldModel {
     this.levels = [];
     this.levelIndex = 0;
     this.levelData = null;
+    this.biome = 'garden';
     this.size = 0;
     this.map = [];
     this.visited = [];
@@ -59,6 +60,7 @@ export class WorldModel {
     const data = getLevelData(levelIndex, this.levels);
     this.levelIndex = data.index;
     this.levelData = data;
+    this.biome = data.biome || 'garden';
     this.size = data.size;
     this.map = data.map.map((row) => [...row]);
     this.visited = Array.from({ length: this.size }, () => Array(this.size).fill(false));

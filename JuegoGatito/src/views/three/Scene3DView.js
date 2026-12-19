@@ -5,13 +5,8 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { TILE_SIZE, TILE_TYPES } from '../../data/mapData.js';
 import {
-  createCobbleFloorBumpTexture,
-  createCobbleFloorTexture,
-  createDarkHedgeBumpTexture,
-  createDarkHedgeTexture,
+  createBiomeTextures,
   createGlowTexture,
-  createLunarStoneBumpTexture,
-  createLunarStoneTexture,
 } from './TextureFactory.js';
 import {
   buildBackpackMesh,
@@ -52,6 +47,7 @@ export class Scene3DView {
     this.moonHalo = null;
     this.stars = null;
     this.portalMesh = null;
+    this.biomeTextures = null;
     this.currentGoalCoords = { gx: 12, gz: 12 };
 
     this.susana = null;
@@ -367,32 +363,38 @@ export class Scene3DView {
       this.moonHalo?.position.copy(this.moonMesh.position);
     }
 
+    if (this.biomeTextures) {
+      Object.values(this.biomeTextures).forEach((t) => t?.dispose?.());
+    }
+    const biome = worldModel.biome || 'garden';
+    const bt = createBiomeTextures(biome);
+    this.biomeTextures = bt;
+
     const stoneMat = new THREE.MeshStandardMaterial({
-      map: createLunarStoneTexture(),
-      bumpMap: createLunarStoneBumpTexture(),
-      bumpScale: 0.14,
-      roughness: 0.78,
-      metalness: 0.08,
+      map: bt.stoneMap,
+      bumpMap: bt.stoneBump,
+      bumpScale: biome === 'forest' ? 0.2 : 0.14,
+      roughness: biome === 'ice_ruins' ? 0.42 : 0.78,
+      metalness: biome === 'ice_ruins' ? 0.35 : biome === 'eclipse' ? 0.22 : 0.08,
     });
     const hedgeMat = new THREE.MeshStandardMaterial({
-      map: createDarkHedgeTexture(),
-      bumpMap: createDarkHedgeBumpTexture(),
-      bumpScale: 0.18,
-      roughness: 0.88,
+      map: bt.hedgeMap,
+      bumpMap: bt.hedgeBump,
+      bumpScale: biome === 'ice_ruins' ? 0.22 : 0.18,
+      roughness: biome === 'ice_ruins' ? 0.25 : 0.86,
+      metalness: biome === 'ice_ruins' ? 0.45 : 0.05,
     });
-    const floorTex = createCobbleFloorTexture();
-    floorTex.repeat.set(worldModel.size, worldModel.size);
-    const floorBump = createCobbleFloorBumpTexture();
-    floorBump.repeat.set(worldModel.size, worldModel.size);
+    bt.floorMap.repeat.set(worldModel.size, worldModel.size);
+    bt.floorBump.repeat.set(worldModel.size, worldModel.size);
 
     const floor = new THREE.Mesh(
       new THREE.PlaneGeometry(worldModel.size * TILE_SIZE, worldModel.size * TILE_SIZE),
       new THREE.MeshStandardMaterial({
-        map: floorTex,
-        bumpMap: floorBump,
+        map: bt.floorMap,
+        bumpMap: bt.floorBump,
         bumpScale: 0.1,
-        roughness: 0.72,
-        metalness: 0.08,
+        roughness: biome === 'ice_ruins' || biome === 'mist' ? 0.45 : 0.72,
+        metalness: biome === 'ice_ruins' ? 0.25 : 0.08,
       })
     );
     floor.rotation.x = -Math.PI / 2;

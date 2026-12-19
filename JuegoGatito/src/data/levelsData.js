@@ -212,6 +212,7 @@ const LEVEL_SPECS = [
   {
     index: 0,
     number: 1,
+    biome: 'garden',
     name: 'Jardín del Anochecer',
     subtitle: 'El primer umbral de sombras bajo la luna tibia',
     size: 19,
@@ -228,6 +229,9 @@ const LEVEL_SPECS = [
       doorColor: 0x6e2a5c,
       doorEmissive: 0x5c184e,
       portalGlow: 'rgba(130,220,255,0.92)',
+      mapStone: '#5e4b7a',
+      mapHedge: '#234a45',
+      mapFloor: '#261a38',
     },
     cookingRecipes: ['chocolate', 'huevos'],
     bonusChest: {
@@ -243,6 +247,7 @@ const LEVEL_SPECS = [
   {
     index: 1,
     number: 2,
+    biome: 'mist',
     name: 'Laberinto de la Bruma',
     subtitle: 'Pasillos fríos donde el eco confunde los pasos',
     size: 21,
@@ -259,6 +264,9 @@ const LEVEL_SPECS = [
       doorColor: 0x2a5c78,
       doorEmissive: 0x184e6e,
       portalGlow: 'rgba(120,255,220,0.92)',
+      mapStone: '#3b6482',
+      mapHedge: '#1b515c',
+      mapFloor: '#142638',
     },
     cookingRecipes: ['atun', 'chocolate'],
     bonusChest: {
@@ -274,6 +282,7 @@ const LEVEL_SPECS = [
   {
     index: 2,
     number: 3,
+    biome: 'forest',
     name: 'Bosque de las Sombras',
     subtitle: 'Setos espesos, menos fogoncitos y emociones intensas',
     size: 23,
@@ -290,6 +299,9 @@ const LEVEL_SPECS = [
       doorColor: 0x26664a,
       doorEmissive: 0x155237,
       portalGlow: 'rgba(255,215,115,0.92)',
+      mapStone: '#544636',
+      mapHedge: '#1d5932',
+      mapFloor: '#122419',
     },
     cookingRecipes: ['lasana'],
     bonusChest: {
@@ -305,6 +317,7 @@ const LEVEL_SPECS = [
   {
     index: 3,
     number: 4,
+    biome: 'ice_ruins',
     name: 'Ruinas del Olvido',
     subtitle: 'Piedra helada y guardianes altivos en la penumbra',
     size: 25,
@@ -321,6 +334,9 @@ const LEVEL_SPECS = [
       doorColor: 0x453a7a,
       doorEmissive: 0x362473,
       portalGlow: 'rgba(230,145,255,0.95)',
+      mapStone: '#4b6b9c',
+      mapHedge: '#5ea4d4',
+      mapFloor: '#15203b',
     },
     cookingRecipes: ['atun'],
     bonusChest: {
@@ -349,6 +365,7 @@ const LEVEL_SPECS = [
   {
     index: 4,
     number: 5,
+    biome: 'eclipse',
     name: 'Santuario de la Soledad',
     subtitle: 'El laberinto final antes de abrazar a tu Gatote Negro',
     size: 27,
@@ -365,6 +382,9 @@ const LEVEL_SPECS = [
       doorColor: 0x7d1e57,
       doorEmissive: 0x70104a,
       portalGlow: 'rgba(255,150,210,0.95)',
+      mapStone: '#7a2b6c',
+      mapHedge: '#591a4b',
+      mapFloor: '#2b0f2e',
     },
     cookingRecipes: ['lasana'],
     bonusChest: {
@@ -625,6 +645,7 @@ function buildLevelData(spec, { runSeed = 0, includeBackpack = false } = {}) {
   return {
     index: spec.index,
     number: spec.number,
+    biome: spec.biome || 'garden',
     name: spec.name,
     subtitle: spec.subtitle,
     size: spec.size,
