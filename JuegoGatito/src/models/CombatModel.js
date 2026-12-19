@@ -1,8 +1,8 @@
 import { MOVES_DATA } from './PlayerModel.js';
 
 const SUPER_EFFECTIVE_MAP = {
-  words: new Set(['duda', 'silencio', 'soledad', 'nostalgia']),
-  trust: new Set(['miedo', 'vacio', 'culpa', 'rabia', 'orgullo', 'desvelo', 'celos']),
+  words: new Set(['duda', 'silencio', 'soledad', 'nostalgia', 'inseguridad', 'distancia', 'rutina']),
+  trust: new Set(['miedo', 'vacio', 'culpa', 'rabia', 'orgullo', 'desvelo', 'celos', 'desconfianza', 'rencor']),
 };
 
 export class CombatModel {

@@ -1116,6 +1116,262 @@ export function buildEnemyMesh(gx, gz, key, isBoss) {
       if (side < 0) animParts.leftArm = wingPivot;
       else animParts.rightArm = wingPivot;
     });
+  } else if (key === 'desconfianza') {
+    // La Desconfianza: fantasma de máscara partida (luz/sombra) rodeado de ojos vigilantes
+    const cloak = new THREE.Mesh(new THREE.ConeGeometry(0.58, 1.45, 9), darkMat);
+    cloak.position.y = 0.96;
+    figure.add(cloak);
+
+    const headGroup = new THREE.Group();
+    headGroup.position.set(0, 1.9, 0.06);
+    figure.add(headGroup);
+    animParts.head = headGroup;
+
+    const paleMat = new THREE.MeshStandardMaterial({ color: 0xe6deff, roughness: 0.35 });
+    const leftMask = new THREE.Mesh(
+      new THREE.SphereGeometry(0.36, 14, 12, Math.PI, Math.PI),
+      paleMat
+    );
+    headGroup.add(leftMask);
+    const rightMask = new THREE.Mesh(
+      new THREE.SphereGeometry(0.36, 14, 12, 0, Math.PI),
+      mainMat
+    );
+    headGroup.add(rightMask);
+
+    const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.065, 8, 8), darkMat);
+    eyeL.position.set(-0.13, 0.04, 0.32);
+    headGroup.add(eyeL);
+    const eyeR = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.055, 0.06), eyeMat);
+    eyeR.position.set(0.13, 0.04, 0.33);
+    eyeR.rotation.z = -0.22;
+    headGroup.add(eyeR);
+
+    // Ojos flotantes vigilantes orbitando alrededor
+    const orbitGroup = new THREE.Group();
+    orbitGroup.position.y = 1.65;
+    for (let i = 0; i < 4; i++) {
+      const ang = (i / 4) * Math.PI * 2;
+      const orbEye = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), darkMat);
+      orbEye.position.set(Math.cos(ang) * 0.85, Math.sin(i * 1.6) * 0.16, Math.sin(ang) * 0.85);
+      const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), eyeMat);
+      pupil.position.z = 0.09;
+      orbEye.add(pupil);
+      orbitGroup.add(orbEye);
+    }
+    figure.add(orbitGroup);
+    animParts.orbitGroup = orbitGroup;
+
+    [-1, 1].forEach((side) => {
+      const armPivot = new THREE.Group();
+      armPivot.position.set(side * 0.48, 1.5, 0.12);
+      const sleeve = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.62, 6), mainMat);
+      sleeve.rotation.z = side * 0.35;
+      sleeve.position.set(side * 0.12, -0.22, 0.14);
+      armPivot.add(sleeve);
+      figure.add(armPivot);
+      if (side < 0) animParts.leftArm = armPivot;
+      else animParts.rightArm = armPivot;
+    });
+  } else if (key === 'distancia') {
+    // La Distancia: silueta alta partida por una brecha luminosa con manos estiradas
+    const lowerHalf = new THREE.Mesh(new THREE.ConeGeometry(0.54, 0.92, 8), darkMat);
+    lowerHalf.position.y = 0.66;
+    figure.add(lowerHalf);
+
+    // Brecha luminosa flotante entre la mitad inferior y superior
+    const riftRing = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.032, 8, 20), accentMat);
+    riftRing.rotation.x = Math.PI / 2;
+    riftRing.position.y = 1.24;
+    figure.add(riftRing);
+    animParts.core = riftRing;
+
+    const upperHalf = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.42, 0.68, 8), mainMat);
+    upperHalf.position.y = 1.68;
+    figure.add(upperHalf);
+
+    const headGroup = new THREE.Group();
+    headGroup.position.set(0, 2.26, 0.04);
+    figure.add(headGroup);
+    animParts.head = headGroup;
+
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.34, 14, 12), mainMat);
+    head.scale.set(0.92, 1.15, 0.92);
+    headGroup.add(head);
+
+    [-0.12, 0.12].forEach((ox) => {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), eyeMat);
+      eye.position.set(ox, 0.02, 0.3);
+      headGroup.add(eye);
+    });
+
+    // Brazos alargados que se estiran sin tocarse
+    [-1, 1].forEach((side) => {
+      const armPivot = new THREE.Group();
+      armPivot.position.set(side * 0.46, 1.72, 0.12);
+      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.042, 0.95, 7), mainMat);
+      arm.rotation.x = 1.05;
+      arm.rotation.z = side * -0.25;
+      arm.position.set(side * 0.18, -0.14, 0.36);
+      armPivot.add(arm);
+      const hand = new THREE.Mesh(new THREE.SphereGeometry(0.095, 8, 8), accentMat);
+      hand.position.set(side * 0.3, -0.34, 0.72);
+      armPivot.add(hand);
+      figure.add(armPivot);
+      if (side < 0) animParts.leftArm = armPivot;
+      else animParts.rightArm = armPivot;
+    });
+  } else if (key === 'inseguridad') {
+    // La Inseguridad: espectro sosteniendo un espejo agrietado rodeado de esquirlas de espejo
+    const cloak = new THREE.Mesh(new THREE.ConeGeometry(0.55, 1.32, 8), darkMat);
+    cloak.position.y = 0.88;
+    figure.add(cloak);
+
+    const headGroup = new THREE.Group();
+    headGroup.position.set(0, 1.78, 0.06);
+    figure.add(headGroup);
+    animParts.head = headGroup;
+
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.36, 14, 12), mainMat);
+    headGroup.add(head);
+
+    [-0.12, 0.12].forEach((ox) => {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), eyeMat);
+      eye.scale.set(0.9, 1.2, 0.65);
+      eye.position.set(ox, 0.02, 0.32);
+      headGroup.add(eye);
+    });
+
+    // Espejo de mano brillante frente al torso
+    const mirrorFrame = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.045, 8, 18), accentMat);
+    mirrorFrame.position.set(0, 1.26, 0.44);
+    figure.add(mirrorFrame);
+    const mirrorGlass = new THREE.Mesh(
+      new THREE.CircleGeometry(0.25, 16),
+      new THREE.MeshStandardMaterial({ color: 0xd8e4ff, metalness: 0.85, roughness: 0.12 })
+    );
+    mirrorGlass.position.set(0, 1.26, 0.45);
+    figure.add(mirrorGlass);
+
+    // Esquirlas de espejo orbitando
+    const orbitGroup = new THREE.Group();
+    orbitGroup.position.y = 1.45;
+    for (let i = 0; i < 5; i++) {
+      const ang = (i / 5) * Math.PI * 2;
+      const shard = new THREE.Mesh(
+        new THREE.ConeGeometry(0.11, 0.28, 3),
+        new THREE.MeshStandardMaterial({ color: 0xffe4f5, metalness: 0.75, roughness: 0.15 })
+      );
+      shard.position.set(Math.cos(ang) * 0.88, Math.sin(i * 1.4) * 0.22, Math.sin(ang) * 0.88);
+      orbitGroup.add(shard);
+    }
+    figure.add(orbitGroup);
+    animParts.orbitGroup = orbitGroup;
+
+    [-1, 1].forEach((side) => {
+      const armPivot = new THREE.Group();
+      armPivot.position.set(side * 0.42, 1.38, 0.18);
+      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.055, 0.45, 7), mainMat);
+      arm.rotation.z = side * 0.65;
+      arm.rotation.x = 0.65;
+      armPivot.add(arm);
+      figure.add(armPivot);
+      if (side < 0) animParts.leftArm = armPivot;
+      else animParts.rightArm = armPivot;
+    });
+  } else if (key === 'rencor') {
+    // El Rencor: sombra envuelta en enredaderas de espinas carmesí
+    const robe = new THREE.Mesh(new THREE.ConeGeometry(0.62, 1.45, 8), darkMat);
+    robe.position.y = 0.94;
+    figure.add(robe);
+
+    // Enredaderas espinosas alrededor del cuerpo
+    [0.9, 1.35].forEach((vy, idx) => {
+      const vine = new THREE.Mesh(new THREE.TorusGeometry(0.48 - idx * 0.08, 0.045, 8, 18), accentMat);
+      vine.position.y = vy;
+      vine.rotation.x = Math.PI / 2 + (idx === 0 ? 0.22 : -0.22);
+      figure.add(vine);
+      for (let t = 0; t < 6; t++) {
+        const ang = (t / 6) * Math.PI * 2;
+        const thorn = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.24, 4), eyeMat);
+        thorn.position.set(Math.cos(ang) * (0.52 - idx * 0.08), vy, Math.sin(ang) * (0.52 - idx * 0.08));
+        thorn.rotation.z = -Math.cos(ang) * 1.1;
+        thorn.rotation.x = Math.sin(ang) * 1.1;
+        figure.add(thorn);
+      }
+    });
+
+    const headGroup = new THREE.Group();
+    headGroup.position.set(0, 1.92, 0.06);
+    figure.add(headGroup);
+    animParts.head = headGroup;
+
+    const head = new THREE.Mesh(new THREE.DodecahedronGeometry(0.36, 0), mainMat);
+    headGroup.add(head);
+
+    [-1, 1].forEach((side) => {
+      const eye = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.065, 0.06), eyeMat);
+      eye.position.set(side * 0.14, 0.04, 0.33);
+      eye.rotation.z = side * -0.3;
+      headGroup.add(eye);
+
+      const armPivot = new THREE.Group();
+      armPivot.position.set(side * 0.54, 1.54, 0.12);
+      const gauntlet = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.65, 5), mainMat);
+      gauntlet.rotation.x = 0.85;
+      gauntlet.position.set(side * 0.1, -0.15, 0.22);
+      armPivot.add(gauntlet);
+      const spike = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.26, 4), eyeMat);
+      spike.rotation.x = Math.PI / 2;
+      spike.position.set(side * 0.12, -0.28, 0.52);
+      armPivot.add(spike);
+      figure.add(armPivot);
+      if (side < 0) animParts.leftArm = armPivot;
+      else animParts.rightArm = armPivot;
+    });
+  } else if (key === 'rutina') {
+    // La Rutina Gris: autómata espectral en forma de reloj/péndulo monótono
+    const bodyBox = new THREE.Mesh(new THREE.BoxGeometry(0.84, 1.12, 0.52), mainMat);
+    bodyBox.position.y = 1.24;
+    figure.add(bodyBox);
+
+    // Péndulo que oscila de lado a lado frente al torso
+    const pendulum = new THREE.Group();
+    pendulum.position.set(0, 1.62, 0.3);
+    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.68, 6), accentMat);
+    rod.position.y = -0.34;
+    pendulum.add(rod);
+    const bob = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.08, 16), eyeMat);
+    bob.rotation.x = Math.PI / 2;
+    bob.position.y = -0.7;
+    pendulum.add(bob);
+    figure.add(pendulum);
+    animParts.core = pendulum;
+
+    const headGroup = new THREE.Group();
+    headGroup.position.set(0, 2.08, 0.02);
+    figure.add(headGroup);
+    animParts.head = headGroup;
+
+    const headBox = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.52, 0.5), darkMat);
+    headGroup.add(headBox);
+
+    [-0.16, 0.16].forEach((ox) => {
+      const eye = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.045, 0.05), eyeMat);
+      eye.position.set(ox, 0.04, 0.26);
+      headGroup.add(eye);
+    });
+
+    [-1, 1].forEach((side) => {
+      const armPivot = new THREE.Group();
+      armPivot.position.set(side * 0.55, 1.56, 0.04);
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.72, 0.18), darkMat);
+      arm.position.y = -0.3;
+      armPivot.add(arm);
+      figure.add(armPivot);
+      if (side < 0) animParts.leftArm = armPivot;
+      else animParts.rightArm = armPivot;
+    });
   } else {
     // JEFE FINAL: La Soledad — Soberana espectral coronada con lágrimas luminosas y manto real
     const royalMantle = new THREE.Mesh(new THREE.ConeGeometry(0.84, 1.75, 10), darkMat);

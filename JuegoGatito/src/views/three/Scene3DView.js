@@ -457,8 +457,15 @@ export class Scene3DView {
       u.head.rotation.z = (u.key === 'duda' ? 0.12 : 0) + Math.cos(t * 0.8) * 0.06;
     }
     if (u.core) {
-      u.core.rotation.y = now * 0.0022;
-      u.core.rotation.x = now * 0.0014;
+      if (u.key === 'rutina') {
+        u.core.rotation.z = Math.sin(now * 0.0042) * 0.55;
+      } else if (u.key === 'distancia') {
+        u.core.scale.setScalar(0.92 + Math.sin(t * 2) * 0.1);
+        u.core.rotation.z = now * 0.0016;
+      } else {
+        u.core.rotation.y = now * 0.0022;
+        u.core.rotation.x = now * 0.0014;
+      }
     }
     if (u.crest) {
       if (u.key === 'duda') {

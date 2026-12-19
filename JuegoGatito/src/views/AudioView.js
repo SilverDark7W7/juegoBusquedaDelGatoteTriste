@@ -1,4 +1,4 @@
-import { MUSIC_BOX_MELODY, MUSIC_TEMPO_MS } from '../data/audioData.js';
+import { MUSIC_TRACKS } from '../data/audioData.js';
 
 export class AudioView {
   constructor() {
@@ -7,11 +7,27 @@ export class AudioView {
     this.musicOn = true;
     this.musicTimer = null;
     this.stepIdx = 0;
+    this.currentTrackKey = 'explore_1';
     this.shouldPlayMusic = () => false;
   }
 
   setMusicCondition(predicate) {
     this.shouldPlayMusic = predicate;
+  }
+
+  getCurrentTrackTitle() {
+    return MUSIC_TRACKS[this.currentTrackKey]?.title || '';
+  }
+
+  setMusicTrack(trackKey) {
+    if (!MUSIC_TRACKS[trackKey] || this.currentTrackKey === trackKey) return;
+    this.currentTrackKey = trackKey;
+    this.stepIdx = 0;
+    if (this.musicTimer) {
+      clearInterval(this.musicTimer);
+      this.musicTimer = null;
+      this.startMusicLoop();
+    }
   }
 
   init() {
@@ -44,9 +60,9 @@ export class AudioView {
     const gain = this.ctx.createGain();
     osc.type = type;
     osc.frequency.setValueAtTime(f1, now);
-    osc.frequency.exponentialRampToValueAtTime(Math.max(40, f2), now + dur);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(35, f2), now + dur);
     gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(vol, now + 0.02);
+    gain.gain.linearRampToValueAtTime(vol, now + 0.018);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
     osc.connect(gain);
     gain.connect(this.ctx.destination);
@@ -54,16 +70,45 @@ export class AudioView {
     osc.stop(now + dur + 0.03);
   }
 
+  playPercussion(kind) {
+    if (!this.ctx) return;
+    if (kind === 1) {
+      // Latido / bombo grave de suspenso
+      this.tone(92, 38, 0.13, 'sine', 0.055, 0);
+    } else if (kind === 2) {
+      // Pulso rítmico suave tipo hi-hat / tic de tensión
+      this.tone(1450, 620, 0.035, 'triangle', 0.016, 0);
+    }
+  }
+
   startMusicLoop() {
+    const track = MUSIC_TRACKS[this.currentTrackKey] || MUSIC_TRACKS.explore_1;
     this.musicTimer = setInterval(() => {
       if (!this.musicOn || !this.ctx || !this.shouldPlayMusic()) return;
-      const freq = MUSIC_BOX_MELODY[this.stepIdx % MUSIC_BOX_MELODY.length];
-      if (freq > 0) {
-        this.tone(freq, freq * 0.998, 0.56, 'sine', 0.024, 0);
-        this.tone(freq * 2, freq * 1.99, 0.24, 'triangle', 0.007, 0.01);
+      const cur = MUSIC_TRACKS[this.currentTrackKey] || MUSIC_TRACKS.explore_1;
+      const len = cur.lead.length;
+      const idx = this.stepIdx % len;
+
+      const leadFreq = cur.lead[idx];
+      if (leadFreq > 0) {
+        this.tone(leadFreq, leadFreq * 0.998, cur.leadDur, cur.leadWave, cur.leadVol, 0);
+        if (cur.shimmer) {
+          this.tone(leadFreq * 2, leadFreq * 1.995, cur.leadDur * 0.45, 'triangle', cur.leadVol * 0.25, 0.01);
+        }
       }
+
+      const bassFreq = cur.bass?.[idx] || 0;
+      if (bassFreq > 0) {
+        this.tone(bassFreq, bassFreq * 0.996, cur.bassDur, cur.bassWave, cur.bassVol, 0);
+      }
+
+      const pulseKind = cur.pulse?.[idx] || 0;
+      if (pulseKind > 0) {
+        this.playPercussion(pulseKind);
+      }
+
       this.stepIdx += 1;
-    }, MUSIC_TEMPO_MS);
+    }, track.tempoMs);
   }
 
   playSfx(name) {

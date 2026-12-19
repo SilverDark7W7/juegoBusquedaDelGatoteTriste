@@ -102,6 +102,23 @@ export class GameController {
     return `Mapa ${this.world.levelNumber}/${this.world.totalLevels} · ${this.world.levelName}`;
   }
 
+  syncMusicTrack() {
+    if (this.gameState.phase === GAME_PHASES.COMBAT) {
+      const isBoss = Boolean(this.combat.model.enemy?.isBoss);
+      this.audio.setMusicTrack(isBoss ? 'boss' : 'battle');
+      return;
+    }
+    if (this.gameState.phase === GAME_PHASES.COOKING) {
+      this.audio.setMusicTrack('cooking');
+      return;
+    }
+    if (this.gameState.phase === GAME_PHASES.REUNION || this.gameState.rescued) {
+      this.audio.setMusicTrack('reunion');
+      return;
+    }
+    this.audio.setMusicTrack(`explore_${this.world.levelNumber}`);
+  }
+
   bindDomainEvents() {
     const syncHud = () => {
       const mission = this.world.getMissionText(this.player, this.gameState.rescued);
@@ -109,7 +126,12 @@ export class GameController {
     };
 
     this.bus.on('player:changed', syncHud);
-    this.bus.on('game:phaseChanged', syncHud);
+    this.bus.on('game:phaseChanged', () => {
+      syncHud();
+      this.syncMusicTrack();
+    });
+    this.bus.on('combat:started', () => this.syncMusicTrack());
+    this.bus.on('world:reset', () => this.syncMusicTrack());
     this.bus.on('world:doorOpened', () => {
       this.scene3D.removeDoor();
       syncHud();

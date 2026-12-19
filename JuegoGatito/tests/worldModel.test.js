@@ -82,7 +82,7 @@ describe('WorldModel & 5-Level Random Procedural Campaign', () => {
           expect(afterDoor.has(`${e.gx},${e.gz}`)).toBe(true);
         });
       }
-      expect(allEnemyTypes.size).toBe(11);
+      expect(allEnemyTypes.size).toBe(16);
     }
   });
 

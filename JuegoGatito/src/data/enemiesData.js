@@ -79,6 +79,46 @@ export const ENEMY_ARCHETYPES = {
     baseXp: 36,
     quotes: ['“Son las 3 AM y sigues pensando en eso...”', '“Esta noche tampoco podrás descansar...”'],
   },
+  desconfianza: {
+    key: 'desconfianza',
+    name: 'La Desconfianza',
+    baseHp: 40,
+    baseAtk: 11,
+    baseXp: 39,
+    quotes: ['“¿Y si sus promesas solo son palabras?”', '“No bajes la guardia o saldrás herida...”'],
+  },
+  distancia: {
+    key: 'distancia',
+    name: 'La Distancia',
+    baseHp: 45,
+    baseAtk: 11,
+    baseXp: 42,
+    quotes: ['“Están demasiado lejos para entenderse...”', '“Cada paso solo los separa más...”'],
+  },
+  inseguridad: {
+    key: 'inseguridad',
+    name: 'La Inseguridad',
+    baseHp: 35,
+    baseAtk: 10,
+    baseXp: 35,
+    quotes: ['“¿Y si no soy suficiente para él?”', '“Mira todas tus grietas en el espejo...”'],
+  },
+  rencor: {
+    key: 'rencor',
+    name: 'El Rencor',
+    baseHp: 50,
+    baseAtk: 13,
+    baseXp: 47,
+    quotes: ['“Recuerda cada herida, no perdones...”', '“Deja que las espinas cierren tu corazón...”'],
+  },
+  rutina: {
+    key: 'rutina',
+    name: 'La Rutina Gris',
+    baseHp: 48,
+    baseAtk: 10,
+    baseXp: 43,
+    quotes: ['“Todos los días son iguales y grises...”', '“La chispa siempre se apaga con el tiempo...”'],
+  },
   soledad: {
     key: 'soledad',
     name: 'La Soledad',
@@ -150,6 +190,11 @@ export const ENEMY_VISUALS = {
   nostalgia: { main: 0x3a2654, glow: 'rgba(235,190,130,0.85)', eye: 0xffe09c },
   orgullo: { main: 0x2d3047, glow: 'rgba(255,220,115,0.88)', eye: 0xffe885 },
   desvelo: { main: 0x13223b, glow: 'rgba(145,215,255,0.85)', eye: 0xfff5a8 },
+  desconfianza: { main: 0x261d3a, glow: 'rgba(195,150,255,0.85)', eye: 0x7df9ff },
+  distancia: { main: 0x142b47, glow: 'rgba(120,195,255,0.85)', eye: 0xbde6ff },
+  inseguridad: { main: 0x2f2542, glow: 'rgba(220,195,255,0.85)', eye: 0xffc2e2 },
+  rencor: { main: 0x451226, glow: 'rgba(235,85,120,0.88)', eye: 0xff809f },
+  rutina: { main: 0x2e333d, glow: 'rgba(175,185,205,0.8)', eye: 0xd8e0f0 },
   soledad: { main: 0x180a29, glow: 'rgba(205,120,255,0.9)', eye: 0xff73a8 },
 };
 
@@ -250,6 +295,58 @@ export const ENEMY_SVGS = {
     <circle cx="65" cy="46" r="8.5" fill="#fff5a8" stroke="#91d7ff" stroke-width="2"/>
     <circle cx="45" cy="46" r="3" fill="#0d1729"/><circle cx="65" cy="46" r="3" fill="#0d1729"/>
     <polygon points="55,53 59,60 51,60" fill="#ffd166"/>
+  </svg>`,
+  desconfianza: `<svg viewBox="0 0 110 110" class="w-24 h-24 drop-shadow-[0_0_14px_rgba(125,249,255,0.5)]">
+    <path d="M26 98 L36 52 L74 52 L84 98 Z" fill="#1d1530" stroke="#a68cff" stroke-width="2"/>
+    <circle cx="22" cy="44" r="6" fill="#0f0b1c" stroke="#7df9ff" stroke-width="1.8"/><circle cx="22" cy="44" r="2.2" fill="#7df9ff"/>
+    <circle cx="88" cy="44" r="6" fill="#0f0b1c" stroke="#7df9ff" stroke-width="1.8"/><circle cx="88" cy="44" r="2.2" fill="#7df9ff"/>
+    <!-- Máscara partida (sonrisa fingida / ceño frío) -->
+    <path d="M55 22 A21 21 0 0 0 55 64 Z" fill="#e2d9ff" stroke="#7df9ff" stroke-width="1.8"/>
+    <path d="M55 22 A21 21 0 0 1 55 64 Z" fill="#1b142e" stroke="#a68cff" stroke-width="1.8"/>
+    <circle cx="46" cy="41" r="3.4" fill="#1b142e"/>
+    <path d="M59 40 L68 43 L60 45 Z" fill="#7df9ff"/>
+    <path d="M44 52 Q49 56 54 52" stroke="#1b142e" stroke-width="1.8" fill="none"/>
+    <path d="M57 54 Q62 50 67 54" stroke="#7df9ff" stroke-width="1.8" fill="none"/>
+  </svg>`,
+  distancia: `<svg viewBox="0 0 110 110" class="w-24 h-24 drop-shadow-[0_0_14px_rgba(120,195,255,0.55)]">
+    <path d="M34 98 L40 64 L70 64 L76 98 Z" fill="#0f2036" stroke="#78c3ff" stroke-width="2"/>
+    <path d="M36 54 L44 26 L66 26 L74 54 Z" fill="#142b47" stroke="#bde6ff" stroke-width="2"/>
+    <!-- Brecha brillante que parte el torso -->
+    <line x1="22" y1="59" x2="88" y2="59" stroke="#bde6ff" stroke-width="3" stroke-dasharray="6 3"/>
+    <!-- Manos extendidas que no se alcanzan -->
+    <path d="M12 68 Q26 56 44 64 M98 68 Q84 56 66 64" stroke="#9ed8ff" stroke-width="3" stroke-linecap="round" fill="none"/>
+    <circle cx="48" cy="39" r="3.2" fill="#bde6ff"/><circle cx="62" cy="39" r="3.2" fill="#bde6ff"/>
+  </svg>`,
+  inseguridad: `<svg viewBox="0 0 110 110" class="w-24 h-24 drop-shadow-[0_0_14px_rgba(255,194,226,0.5)]">
+    <path d="M30 98 L38 56 L72 56 L80 98 Z" fill="#231b33" stroke="#d5b8ff" stroke-width="2"/>
+    <!-- Espejo agrietado en las manos -->
+    <ellipse cx="55" cy="70" rx="15" ry="18" fill="#c7d8ff" stroke="#ffc2e2" stroke-width="2.2"/>
+    <path d="M48 56 L58 70 L50 84 M58 70 L67 66" stroke="#2d1f42" stroke-width="2" fill="none"/>
+    <!-- Fragmentos flotantes -->
+    <polygon points="16,42 24,34 22,48" fill="#e6d6ff"/>
+    <polygon points="94,42 86,34 88,48" fill="#e6d6ff"/>
+    <ellipse cx="55" cy="36" rx="18" ry="16" fill="#2d2240" stroke="#ffc2e2" stroke-width="2"/>
+    <ellipse cx="48" cy="36" rx="3.8" ry="4.5" fill="#ffc2e2"/>
+    <ellipse cx="62" cy="36" rx="3.8" ry="4.5" fill="#ffc2e2"/>
+  </svg>`,
+  rencor: `<svg viewBox="0 0 110 110" class="w-24 h-24 drop-shadow-[0_0_14px_rgba(235,85,120,0.55)]">
+    <path d="M26 98 L36 48 L74 48 L84 98 L68 88 L55 98 L42 88 Z" fill="#360c1d" stroke="#ff6b91" stroke-width="2"/>
+    <!-- Enredaderas con espinas -->
+    <path d="M22 72 Q55 58 88 74 M24 84 Q55 72 86 86" stroke="#ff809f" stroke-width="2.6" fill="none"/>
+    <polygon points="20,66 28,68 24,74" fill="#ff9eb8"/><polygon points="90,68 82,70 86,76" fill="#ff9eb8"/>
+    <ellipse cx="55" cy="38" rx="20" ry="18" fill="#451226" stroke="#ff809f" stroke-width="2.2"/>
+    <path d="M40 33 L51 39 L41 42 Z M70 33 L59 39 L69 42 Z" fill="#ff9eb8"/>
+    <path d="M44 48 L55 44 L66 48" stroke="#ff809f" stroke-width="2.2" fill="none"/>
+  </svg>`,
+  rutina: `<svg viewBox="0 0 110 110" class="w-24 h-24 drop-shadow-[0_0_12px_rgba(175,185,205,0.45)]">
+    <rect x="34" y="48" width="42" height="48" rx="6" fill="#262a33" stroke="#aeb8cc" stroke-width="2.2"/>
+    <!-- Péndulo monótono -->
+    <line x1="55" y1="54" x2="64" y2="82" stroke="#d8e0f0" stroke-width="2.8"/>
+    <circle cx="64" cy="84" r="6.5" fill="#d8e0f0"/>
+    <rect x="36" y="18" width="38" height="30" rx="8" fill="#313642" stroke="#c3cde0" stroke-width="2"/>
+    <line x1="43" y1="32" x2="51" y2="32" stroke="#e4ebf7" stroke-width="3"/>
+    <line x1="59" y1="32" x2="67" y2="32" stroke="#e4ebf7" stroke-width="3"/>
+    <line x1="46" y1="41" x2="64" y2="41" stroke="#9aa5bd" stroke-width="2"/>
   </svg>`,
   soledad: `<svg viewBox="0 0 110 110" class="w-24 h-24 drop-shadow-[0_0_16px_rgba(205,120,255,0.65)]">
     <circle cx="55" cy="52" r="38" fill="none" stroke="#c97aff" stroke-width="2" stroke-dasharray="6 4" opacity="0.75"/>
