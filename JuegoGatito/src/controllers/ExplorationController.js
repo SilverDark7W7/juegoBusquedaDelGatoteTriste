@@ -8,6 +8,7 @@ export class ExplorationController {
     audioView,
     onStartCombat,
     onStartCooking,
+    onAdvanceLevel,
     onTriggerReunion,
     onAutoSave,
   }) {
@@ -19,6 +20,7 @@ export class ExplorationController {
     this.audio = audioView;
     this.onStartCombat = onStartCombat;
     this.onStartCooking = onStartCooking;
+    this.onAdvanceLevel = onAdvanceLevel;
     this.onTriggerReunion = onTriggerReunion;
     this.onAutoSave = onAutoSave;
 
@@ -102,14 +104,29 @@ export class ExplorationController {
         this.world.openSanctuaryDoor();
         this.audio.playSfx('chest');
         this.onAutoSave?.();
-        this.hud.showToast('🔑 ¡Abriste la Puerta del Santuario!');
-        this.hud.setLog(
-          'La Puerta del Santuario se abre. Adelante te espera <strong>La Soledad</strong> antes de abrazar a tu Gatote.'
-        );
+        if (this.world.isFinalLevel) {
+          this.hud.showToast('🔑 ¡Abriste la Puerta del Santuario!');
+          this.hud.setLog(
+            'La Puerta del Santuario se abre. Adelante te espera <strong>La Soledad</strong> antes de abrazar a tu Gatote.'
+          );
+        } else {
+          this.hud.showToast(`🔑 ¡Abriste la Puerta del Nivel ${this.world.levelNumber}!`);
+          this.hud.setLog(
+            `Vence al <strong>Guardián</strong> y cruza el <strong>Portal Estelar 🌀</strong> hacia el Nivel ${this.world.levelNumber + 1}.`
+          );
+        }
         this.nearbyInteractable = null;
         this.hud.setInteractPrompt(null, this.player.hasKey);
       } else {
-        this.hud.showToast('🔒 Busca la Llave de la Confianza en un cofre del laberinto.');
+        this.hud.showToast('🔒 Busca la Llave de este nivel en un cofre del laberinto.');
+      }
+    } else if (obj.type === 'portal') {
+      if (!this.world.isStageGuardianDefeated()) {
+        this.hud.showToast('⚔️ Vence primero al Guardián del Portal.');
+      } else {
+        this.nearbyInteractable = null;
+        this.hud.setInteractPrompt(null, this.player.hasKey);
+        this.onAdvanceLevel?.();
       }
     } else if (obj.type === 'chest') {
       this.world.markObjectRemoved(obj.id);
@@ -148,9 +165,15 @@ export class ExplorationController {
 
     const dir = this.world.getDirectionToSadCat(this.player.x, this.player.z);
     setTimeout(() => this.audio.playSfx('meowSad'), 450);
-    this.hud.setLog(
-      `¡Miau! Un suspiro suave de tu Gatote Negro viene desde <strong>${dir}</strong>.`
-    );
+    if (this.world.isFinalLevel) {
+      this.hud.setLog(
+        `¡Miau! Un suspiro suave de tu Gatote Negro viene desde <strong>${dir}</strong>.`
+      );
+    } else {
+      this.hud.setLog(
+        `¡Miau! El eco del Portal hacia el Nivel ${this.world.levelNumber + 1} vibra hacia <strong>${dir}</strong>.`
+      );
+    }
   }
 
   toggleCamera() {

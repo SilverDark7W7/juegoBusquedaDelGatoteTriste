@@ -1,0 +1,567 @@
+import { TILE_TYPES } from './mapData.js';
+import { createEnemyInstance } from './enemiesData.js';
+import { LETTERS_DATA } from './lettersData.js';
+
+export const TOTAL_LEVELS = 5;
+
+const COOKING_TITLES = {
+  chocolate: '☕🧀 Chocolate con Queso',
+  huevos: '🍳 Huevos Revueltos',
+  atun: '🐟🍅 Atún con Tomate',
+  lasana: '🍝 Lasaña Casera',
+};
+
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function rng() {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function manhattan(a, b) {
+  return Math.abs(a.gx - b.gx) + Math.abs(a.gz - b.gz);
+}
+
+function buildMazeGrid({ size, seed, braidChance, hedgeChance }) {
+  const rng = mulberry32(seed);
+  const grid = Array.from({ length: size }, (_, z) =>
+    Array.from({ length: size }, (_, x) => {
+      if (x === 0 || z === 0 || x === size - 1 || z === size - 1) return TILE_TYPES.STONE_WALL;
+      return rng() < hedgeChance ? TILE_TYPES.HEDGE_WALL : TILE_TYPES.STONE_WALL;
+    })
+  );
+
+  // Cámara de salida/santuario reservada en la esquina sureste
+  const chamberX0 = size - 6;
+  const chamberZ0 = size - 5;
+  const isInsideReserved = (x, z) => x >= chamberX0 && z >= chamberZ0;
+
+  // Laberinto base con recursive backtracker sobre celdas impares
+  const visited = Array.from({ length: size }, () => Array(size).fill(false));
+  const stack = [{ x: 1, z: 1 }];
+  visited[1][1] = true;
+  grid[1][1] = TILE_TYPES.FLOOR;
+
+  const dirs = [
+    [2, 0],
+    [-2, 0],
+    [0, 2],
+    [0, -2],
+  ];
+
+  while (stack.length > 0) {
+    const cur = stack[stack.length - 1];
+    const neighbors = [];
+    for (const [dx, dz] of dirs) {
+      const nx = cur.x + dx;
+      const nz = cur.z + dz;
+      if (
+        nx > 0 &&
+        nx < size - 1 &&
+        nz > 0 &&
+        nz < size - 1 &&
+        !visited[nz][nx] &&
+        !isInsideReserved(nx, nz)
+      ) {
+        neighbors.push({ nx, nz, wx: cur.x + dx / 2, wz: cur.z + dz / 2 });
+      }
+    }
+
+    if (neighbors.length === 0) {
+      stack.pop();
+    } else {
+      const pick = neighbors[Math.floor(rng() * neighbors.length)];
+      visited[pick.nz][pick.nx] = true;
+      grid[pick.wz][pick.wx] = TILE_TYPES.FLOOR;
+      grid[pick.nz][pick.nx] = TILE_TYPES.FLOOR;
+      stack.push({ x: pick.nx, z: pick.nz });
+    }
+  }
+
+  // Abrir algunos lazos controlados (menos lazos en niveles altos -> más laberíntico)
+  for (let z = 1; z < size - 1; z++) {
+    for (let x = 1; x < size - 1; x++) {
+      if (grid[z][x] === TILE_TYPES.FLOOR || isInsideReserved(x, z)) continue;
+      if (x >= chamberX0 - 1 && z >= chamberZ0 - 1) continue;
+      const horizOpen = grid[z][x - 1] === TILE_TYPES.FLOOR && grid[z][x + 1] === TILE_TYPES.FLOOR;
+      const vertOpen = grid[z - 1][x] === TILE_TYPES.FLOOR && grid[z + 1][x] === TILE_TYPES.FLOOR;
+      if ((horizOpen || vertOpen) && rng() < braidChance) {
+        grid[z][x] = TILE_TYPES.FLOOR;
+      }
+    }
+  }
+
+  // Construir muros sólidos de la cámara de salida y su interior limpio
+  for (let z = chamberZ0; z < size - 1; z++) {
+    for (let x = chamberX0; x < size - 1; x++) {
+      const isBorder = z === chamberZ0 || x === chamberX0;
+      grid[z][x] = isBorder ? TILE_TYPES.STONE_WALL : TILE_TYPES.FLOOR;
+    }
+  }
+
+  const doorCoords = { gx: chamberX0, gz: size - 3 };
+  grid[doorCoords.gz][doorCoords.gx] = TILE_TYPES.SANCTUARY_DOOR;
+
+  // Asegurar acceso abierto al corredor principal frente a la puerta
+  let cx = doorCoords.gx - 1;
+  while (cx >= 1) {
+    grid[doorCoords.gz][cx] = TILE_TYPES.FLOOR;
+    if (
+      (doorCoords.gz > 1 && grid[doorCoords.gz - 1][cx] === TILE_TYPES.FLOOR) ||
+      (doorCoords.gz < size - 2 && grid[doorCoords.gz + 1][cx] === TILE_TYPES.FLOOR) ||
+      (cx > 1 && grid[doorCoords.gz][cx - 1] === TILE_TYPES.FLOOR)
+    ) {
+      break;
+    }
+    cx -= 1;
+  }
+
+  // Asegurar spawn despejado (1, 1) mirando al este
+  grid[1][1] = TILE_TYPES.FLOOR;
+  grid[1][2] = TILE_TYPES.FLOOR;
+
+  return {
+    grid,
+    doorCoords,
+    guardianCoords: { gx: chamberX0 + 1, gz: size - 3 },
+    goalCoords: { gx: size - 3, gz: size - 3 },
+    chamberX0,
+    chamberZ0,
+  };
+}
+
+function computeReachableCells(grid, start) {
+  const size = grid.length;
+  const dist = Array.from({ length: size }, () => Array(size).fill(-1));
+  const queue = [{ gx: start.gx, gz: start.gz }];
+  dist[start.gz][start.gx] = 0;
+
+  const cells = [];
+  const steps = [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+  ];
+
+  let head = 0;
+  while (head < queue.length) {
+    const cur = queue[head++];
+    const d = dist[cur.gz][cur.gx];
+    cells.push({ gx: cur.gx, gz: cur.gz, dist: d });
+
+    for (const [dx, dz] of steps) {
+      const nx = cur.gx + dx;
+      const nz = cur.gz + dz;
+      if (
+        nx > 0 &&
+        nx < size - 1 &&
+        nz > 0 &&
+        nz < size - 1 &&
+        dist[nz][nx] === -1 &&
+        grid[nz][nx] === TILE_TYPES.FLOOR
+      ) {
+        dist[nz][nx] = d + 1;
+        queue.push({ gx: nx, gz: nz });
+      }
+    }
+  }
+  return { cells, dist };
+}
+
+function pickFarthestCell(candidates, avoidList, usedKeys) {
+  let best = null;
+  let bestScore = -Infinity;
+  for (const c of candidates) {
+    const key = `${c.gx},${c.gz}`;
+    if (usedKeys.has(key)) continue;
+    let minAvoid = Infinity;
+    for (const a of avoidList) {
+      const d = manhattan(c, a);
+      if (d < minAvoid) minAvoid = d;
+    }
+    const score = minAvoid * 10 + c.dist * 0.35;
+    if (score > bestScore) {
+      bestScore = score;
+      best = c;
+    }
+  }
+  if (best) usedKeys.add(`${best.gx},${best.gz}`);
+  return best;
+}
+
+const LEVEL_SPECS = [
+  {
+    index: 0,
+    number: 1,
+    name: 'Jardín del Anochecer',
+    subtitle: 'El primer umbral de sombras bajo la luna tibia',
+    size: 19,
+    seed: 104729,
+    braidChance: 0.24,
+    hedgeChance: 0.52,
+    theme: {
+      bg: 0x100a20,
+      fog: 0x1b1130,
+      fogDensity: 0.044,
+      hemiSky: 0xc2a8f5,
+      hemiGround: 0x261a30,
+      moonColor: 0xfff5d6,
+      doorColor: 0x6e2a5c,
+      doorEmissive: 0x5c184e,
+      portalGlow: 'rgba(130,220,255,0.92)',
+    },
+    cookingRecipes: ['chocolate', 'huevos'],
+    bonusChest: {
+      id: 'chest-bow',
+      reward: 'bow',
+      label: '🎀 Moño de Promesa (+5 DEF)',
+    },
+    keyLabel: '🔑 Llave del Anochecer',
+    enemies: ['celos', 'duda', 'miedo', 'vacio', 'desvelo'],
+    guardianKey: 'celos',
+    isFinalLevel: false,
+  },
+  {
+    index: 1,
+    number: 2,
+    name: 'Laberinto de la Bruma',
+    subtitle: 'Pasillos fríos donde el eco confunde los pasos',
+    size: 21,
+    seed: 229937,
+    braidChance: 0.2,
+    hedgeChance: 0.44,
+    theme: {
+      bg: 0x091321,
+      fog: 0x12243b,
+      fogDensity: 0.048,
+      hemiSky: 0x99d0ff,
+      hemiGround: 0x162233,
+      moonColor: 0xdff4ff,
+      doorColor: 0x2a5c78,
+      doorEmissive: 0x184e6e,
+      portalGlow: 'rgba(120,255,220,0.92)',
+    },
+    cookingRecipes: ['atun', 'chocolate'],
+    bonusChest: {
+      id: 'chest-thread',
+      reward: 'thread',
+      label: '🧵 Hilo Rojo del Corazón (+6 ATQ)',
+    },
+    keyLabel: '🔑 Llave de la Bruma',
+    enemies: ['vacio', 'duda', 'silencio', 'nostalgia', 'miedo', 'desvelo', 'celos'],
+    guardianKey: 'nostalgia',
+    isFinalLevel: false,
+  },
+  {
+    index: 2,
+    number: 3,
+    name: 'Bosque de las Sombras',
+    subtitle: 'Setos espesos, menos fogoncitos y emociones intensas',
+    size: 23,
+    seed: 391243,
+    braidChance: 0.17,
+    hedgeChance: 0.62,
+    theme: {
+      bg: 0x071712,
+      fog: 0x0e2820,
+      fogDensity: 0.052,
+      hemiSky: 0x8ef0c2,
+      hemiGround: 0x12261c,
+      moonColor: 0xe6ffe8,
+      doorColor: 0x26664a,
+      doorEmissive: 0x155237,
+      portalGlow: 'rgba(255,215,115,0.92)',
+    },
+    cookingRecipes: ['lasana'],
+    bonusChest: {
+      id: 'chest-elixir-3',
+      reward: 'elixir',
+      label: '✨ Esencia de Valentía (+15 HP Máx, +4 ATQ)',
+    },
+    keyLabel: '🔑 Llave del Bosque',
+    enemies: ['celos', 'rabia', 'miedo', 'culpa', 'silencio', 'desvelo', 'nostalgia', 'vacio', 'orgullo'],
+    guardianKey: 'rabia',
+    isFinalLevel: false,
+  },
+  {
+    index: 3,
+    number: 4,
+    name: 'Ruinas del Olvido',
+    subtitle: 'Piedra helada y guardianes altivos en la penumbra',
+    size: 25,
+    seed: 517891,
+    braidChance: 0.15,
+    hedgeChance: 0.25,
+    theme: {
+      bg: 0x080c1c,
+      fog: 0x111936,
+      fogDensity: 0.055,
+      hemiSky: 0xa6baff,
+      hemiGround: 0x181c33,
+      moonColor: 0xdbe6ff,
+      doorColor: 0x453a7a,
+      doorEmissive: 0x362473,
+      portalGlow: 'rgba(230,145,255,0.95)',
+    },
+    cookingRecipes: ['atun'],
+    bonusChest: {
+      id: 'chest-charm-4',
+      reward: 'charm',
+      label: '🛡️ Amuleto Lunar (+20 HP Máx, +4 DEF)',
+    },
+    keyLabel: '🔑 Llave del Olvido',
+    enemies: [
+      'silencio',
+      'orgullo',
+      'culpa',
+      'rabia',
+      'miedo',
+      'desvelo',
+      'nostalgia',
+      'duda',
+      'vacio',
+      'celos',
+      'culpa',
+    ],
+    guardianKey: 'orgullo',
+    isFinalLevel: false,
+  },
+  {
+    index: 4,
+    number: 5,
+    name: 'Santuario de la Soledad',
+    subtitle: 'El laberinto final antes de abrazar a tu Gatote Negro',
+    size: 27,
+    seed: 782147,
+    braidChance: 0.14,
+    hedgeChance: 0.35,
+    theme: {
+      bg: 0x160718,
+      fog: 0x260b29,
+      fogDensity: 0.056,
+      hemiSky: 0xf2a6ff,
+      hemiGround: 0x29112b,
+      moonColor: 0xffdff2,
+      doorColor: 0x7d1e57,
+      doorEmissive: 0x70104a,
+      portalGlow: 'rgba(255,150,210,0.95)',
+    },
+    cookingRecipes: ['lasana'],
+    bonusChest: {
+      id: 'chest-blessing-5',
+      reward: 'blessing',
+      label: '💖 Bendición de Luna Llena (+25 HP, +6 ATQ, +4 DEF)',
+    },
+    keyLabel: '🔑 Llave de la Confianza',
+    enemies: [
+      'celos',
+      'vacio',
+      'duda',
+      'silencio',
+      'rabia',
+      'miedo',
+      'culpa',
+      'nostalgia',
+      'orgullo',
+      'desvelo',
+      'rabia',
+      'orgullo',
+      'culpa',
+    ],
+    guardianKey: 'soledad',
+    isFinalLevel: true,
+  },
+];
+
+function buildLevelData(spec) {
+  const spawn = { gx: 1, gz: 1, yaw: -Math.PI / 2 };
+  const { grid, doorCoords, guardianCoords, goalCoords, chamberX0, chamberZ0 } = buildMazeGrid({
+    size: spec.size,
+    seed: spec.seed,
+    braidChance: spec.braidChance,
+    hedgeChance: spec.hedgeChance,
+  });
+
+  const { cells } = computeReachableCells(grid, spawn);
+  const used = new Set([
+    `${spawn.gx},${spawn.gz}`,
+    `${spawn.gx + 1},${spawn.gz}`,
+    `${doorCoords.gx},${doorCoords.gz}`,
+    `${doorCoords.gx - 1},${doorCoords.gz}`,
+  ]);
+
+  // Celdas válidas fuera del spawn inmediato
+  const safeCells = cells.filter((c) => manhattan(c, spawn) >= 4);
+  const farCells = cells.filter((c) => manhattan(c, spawn) >= Math.floor(spec.size * 0.45));
+
+  // 1. Cofre con la Llave del nivel (lejos del spawn y de la puerta)
+  const keyPos = pickFarthestCell(farCells.length ? farCells : safeCells, [spawn, doorCoords], used);
+  const chests = [
+    {
+      id: `chest-key-l${spec.number}`,
+      type: 'chest',
+      gx: keyPos.gx,
+      gz: keyPos.gz,
+      reward: 'key',
+      label: spec.keyLabel,
+    },
+  ];
+
+  // 2. Cofre de reliquia/mejora en otro extremo del mapa
+  const bonusPos = pickFarthestCell(safeCells, [spawn, keyPos, doorCoords], used);
+  chests.push({
+    id: spec.bonusChest.id,
+    type: 'chest',
+    gx: bonusPos.gx,
+    gz: bonusPos.gz,
+    reward: spec.bonusChest.reward,
+    label: spec.bonusChest.label,
+  });
+
+  // 3. Cocinas: pocas y MUY separadas entre sí (extremos opuestos del mapa)
+  const cookingStations = [];
+  const baseAvoid = [spawn, doorCoords, keyPos];
+  spec.cookingRecipes.forEach((recipe, idx) => {
+    let pos;
+    if (idx === 0) {
+      pos = pickFarthestCell(safeCells, baseAvoid, used);
+    } else {
+      // Para la 2ª cocina priorizamos máxima distancia respecto a las cocinas previas
+      let best = null;
+      let bestScore = -Infinity;
+      for (const c of safeCells) {
+        const key = `${c.gx},${c.gz}`;
+        if (used.has(key)) continue;
+        const minCookDist = Math.min(...cookingStations.map((s) => manhattan(c, s)));
+        const minBase = Math.min(...baseAvoid.map((a) => manhattan(c, a)));
+        const score = minCookDist * 20 + minBase * 4;
+        if (score > bestScore) {
+          bestScore = score;
+          best = c;
+        }
+      }
+      pos = best || pickFarthestCell(safeCells, baseAvoid, used);
+      if (pos) used.add(`${pos.gx},${pos.gz}`);
+    }
+    cookingStations.push({
+      id: `cook-l${spec.number}-${recipe}-${idx}`,
+      type: 'cook',
+      recipe,
+      gx: pos.gx,
+      gz: pos.gz,
+      title: COOKING_TITLES[recipe] || recipe,
+    });
+  });
+
+  // 4. Fuente curativa en zona media del mapa
+  const midTarget = Math.floor(spec.size * 0.55);
+  const midCandidates = [...safeCells].sort(
+    (a, b) => Math.abs(a.dist - midTarget) - Math.abs(b.dist - midTarget)
+  );
+  let fountainPos = midCandidates.find((c) => !used.has(`${c.gx},${c.gz}`)) || safeCells[0];
+  used.add(`${fountainPos.gx},${fountainPos.gz}`);
+  const fountain = {
+    id: `fountain-l${spec.number}`,
+    type: 'fountain',
+    gx: fountainPos.gx,
+    gz: fountainPos.gz,
+  };
+
+  // 5. Cartita del Corazón (1 por nivel = 5 en total)
+  const letterTemplate = LETTERS_DATA[spec.index] || LETTERS_DATA[0];
+  const letterPos = pickFarthestCell(safeCells, [spawn, ...cookingStations, fountainPos], used);
+  const letters = [
+    {
+      id: letterTemplate.id,
+      type: 'letter',
+      gx: letterPos.gx,
+      gz: letterPos.gz,
+      text: letterTemplate.text,
+    },
+  ];
+
+  // 6. Enemigos distribuidos por todo el laberinto con buena separación
+  const enemies = [];
+  const enemyAvoid = [spawn, ...cookingStations, fountainPos];
+  spec.enemies.forEach((key, idx) => {
+    const pos = pickFarthestCell(safeCells, enemyAvoid, used);
+    if (!pos) return;
+    enemyAvoid.push(pos);
+    enemies.push(
+      createEnemyInstance({
+        id: `enemy-l${spec.number}-${key}-${idx}`,
+        key,
+        gx: pos.gx,
+        gz: pos.gz,
+        levelIndex: spec.index,
+        isBoss: false,
+        isGuardian: false,
+      })
+    );
+  });
+
+  // Guardián de etapa o Jefe Final dentro de la cámara sellada
+  enemies.push(
+    createEnemyInstance({
+      id: spec.isFinalLevel ? 'enemy-soledad' : `guardian-l${spec.number}-${spec.guardianKey}`,
+      key: spec.guardianKey,
+      gx: guardianCoords.gx,
+      gz: guardianCoords.gz,
+      levelIndex: spec.index,
+      isBoss: spec.isFinalLevel,
+      isGuardian: !spec.isFinalLevel,
+    })
+  );
+
+  // Faroles distribuidos uniformemente en el mapa
+  const lanterns = [[spawn.gx, spawn.gz], [goalCoords.gx, goalCoords.gz]];
+  const step = Math.max(4, Math.floor(spec.size / 4));
+  for (let z = 1; z < spec.size - 1; z += step) {
+    for (let x = 1; x < spec.size - 1; x += step) {
+      if (grid[z][x] === TILE_TYPES.FLOOR && (x < chamberX0 || z < chamberZ0)) {
+        lanterns.push([x, z]);
+      }
+    }
+  }
+
+  // Huellitas guía hacia la puerta
+  const pawHints = [];
+  for (let i = 0; i < cells.length; i += Math.max(8, Math.floor(cells.length / 10))) {
+    const c = cells[i];
+    if (manhattan(c, spawn) > 1) pawHints.push([c.gx, c.gz]);
+  }
+
+  return {
+    index: spec.index,
+    number: spec.number,
+    name: spec.name,
+    subtitle: spec.subtitle,
+    size: spec.size,
+    theme: spec.theme,
+    map: grid,
+    spawn,
+    doorCoords,
+    goalCoords,
+    guardianCoords,
+    isFinalLevel: spec.isFinalLevel,
+    cookingStations,
+    chests,
+    fountain,
+    letters,
+    enemies,
+    lanterns,
+    pawHints,
+  };
+}
+
+export const LEVELS_DATA = LEVEL_SPECS.map(buildLevelData);
+
+export function getLevelData(levelIndex = 0) {
+  const clamped = Math.max(0, Math.min(LEVELS_DATA.length - 1, levelIndex));
+  return LEVELS_DATA[clamped];
+}

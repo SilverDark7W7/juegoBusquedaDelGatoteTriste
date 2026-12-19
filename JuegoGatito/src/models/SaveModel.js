@@ -1,5 +1,5 @@
-const SAVE_STORAGE_KEY = 'susana_gatote_save_v1';
-const SAVE_VERSION = 1;
+const SAVE_STORAGE_KEY = 'susana_gatote_save_v2';
+const SAVE_VERSION = 2;
 
 export class SaveModel {
   constructor(storage = typeof window !== 'undefined' ? window.localStorage : null) {
@@ -17,6 +17,7 @@ export class SaveModel {
     return {
       savedAt: data.savedAt,
       level: data.player.level,
+      stageNumber: (data.world?.levelIndex ?? 0) + 1,
       cookedCount,
       lettersCount: (data.player.letters || []).length,
       defeatedCount: data.player.defeated || 0,

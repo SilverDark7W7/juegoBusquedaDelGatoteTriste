@@ -1,74 +1,142 @@
-export const ENEMIES_DATA = [
-  {
-    id: 'enemy-celos',
-    type: 'enemy',
-    gx: 3,
-    gz: 3,
+export const ENEMY_ARCHETYPES = {
+  celos: {
     key: 'celos',
     name: 'Los Celos',
-    hp: 30,
-    maxHp: 30,
-    atk: 8,
-    xp: 25,
-    isBoss: false,
+    baseHp: 30,
+    baseAtk: 8,
+    baseXp: 26,
     quotes: ['“¿Y si alguien más le importa?”', '“Seguro te oculta algo...”'],
   },
-  {
-    id: 'enemy-vacio',
-    type: 'enemy',
-    gx: 7,
-    gz: 5,
+  vacio: {
     key: 'vacio',
     name: 'El Vacío',
-    hp: 38,
-    maxHp: 38,
-    atk: 10,
-    xp: 32,
-    isBoss: false,
+    baseHp: 36,
+    baseAtk: 9,
+    baseXp: 30,
     quotes: ['“Todo aquí adentro está tan frío...”', '“¿Para qué intentarlo?”'],
   },
-  {
-    id: 'enemy-duda',
-    type: 'enemy',
-    gx: 11,
-    gz: 7,
+  duda: {
     key: 'duda',
     name: 'La Duda',
-    hp: 44,
-    maxHp: 44,
-    atk: 11,
-    xp: 38,
-    isBoss: false,
+    baseHp: 38,
+    baseAtk: 10,
+    baseXp: 34,
     quotes: ['“¿De verdad crees que te quiere?”', '“¿Qué tal si te equivocas?”'],
   },
-  {
-    id: 'enemy-silencio',
-    type: 'enemy',
-    gx: 5,
-    gz: 11,
+  silencio: {
     key: 'silencio',
     name: 'El Silencio Frío',
-    hp: 50,
-    maxHp: 50,
-    atk: 12,
-    xp: 45,
-    isBoss: false,
+    baseHp: 44,
+    baseAtk: 11,
+    baseXp: 38,
     quotes: ['“Mejor no digas lo que sientes...”', '“Aléjate antes de que duela...”'],
   },
-  {
-    id: 'enemy-soledad',
-    type: 'enemy',
-    gx: 9,
-    gz: 11,
+  rabia: {
+    key: 'rabia',
+    name: 'La Ira Ardiente',
+    baseHp: 46,
+    baseAtk: 13,
+    baseXp: 44,
+    quotes: ['“¡Todo me hace estallar por dentro!”', '“¡No te acerques o te quemarás!”'],
+  },
+  miedo: {
+    key: 'miedo',
+    name: 'El Miedo Nocturno',
+    baseHp: 34,
+    baseAtk: 11,
+    baseXp: 35,
+    quotes: ['“Algo malo va a pasar en la oscuridad...”', '“¡Huye antes de perderlo todo!”'],
+  },
+  culpa: {
+    key: 'culpa',
+    name: 'La Culpa Pesada',
+    baseHp: 52,
+    baseAtk: 11,
+    baseXp: 45,
+    quotes: ['“Todo fue por tu error...”', '“Carga con este peso para siempre...”'],
+  },
+  nostalgia: {
+    key: 'nostalgia',
+    name: 'La Nostalgia Rota',
+    baseHp: 42,
+    baseAtk: 10,
+    baseXp: 40,
+    quotes: ['“Antes todo era más fácil...”', '“El tiempo solo se lleva lo bonito...”'],
+  },
+  orgullo: {
+    key: 'orgullo',
+    name: 'El Orgullo Helado',
+    baseHp: 54,
+    baseAtk: 13,
+    baseXp: 50,
+    quotes: ['“Jamás pidas perdón primero...”', '“Muestra frialdad, no cariño...”'],
+  },
+  desvelo: {
+    key: 'desvelo',
+    name: 'El Desvelo',
+    baseHp: 37,
+    baseAtk: 10,
+    baseXp: 36,
+    quotes: ['“Son las 3 AM y sigues pensando en eso...”', '“Esta noche tampoco podrás descansar...”'],
+  },
+  soledad: {
     key: 'soledad',
     name: 'La Soledad',
-    hp: 92,
-    maxHp: 92,
-    atk: 15,
-    xp: 100,
-    isBoss: true,
+    baseHp: 115,
+    baseAtk: 18,
+    baseXp: 150,
     quotes: ['“Nadie se queda para siempre...”', '“¡Déjalo solo en su tristeza!”'],
   },
+};
+
+export function createEnemyInstance({
+  id,
+  key,
+  gx,
+  gz,
+  levelIndex = 0,
+  isBoss = false,
+  isGuardian = false,
+  customName = null,
+}) {
+  const arch = ENEMY_ARCHETYPES[key] || ENEMY_ARCHETYPES.celos;
+  const levelScale = 1 + levelIndex * 0.24;
+  const bossScale = isBoss ? 1.35 : isGuardian ? 1.45 : 1;
+  const hp = Math.round(arch.baseHp * levelScale * (isBoss ? 1 : bossScale));
+  const atk = Math.round(arch.baseAtk * (1 + levelIndex * 0.16) * (isGuardian ? 1.15 : 1));
+  const xp = Math.round(arch.baseXp * (1 + levelIndex * 0.22) * (isGuardian ? 1.6 : 1));
+
+  return {
+    id,
+    type: 'enemy',
+    gx,
+    gz,
+    key: arch.key,
+    name: customName || (isGuardian ? `Guardián · ${arch.name}` : arch.name),
+    hp,
+    maxHp: hp,
+    atk,
+    xp,
+    isBoss: Boolean(isBoss || isGuardian),
+    isFinalBoss: Boolean(isBoss),
+    isGuardian: Boolean(isGuardian),
+    quotes: [...arch.quotes],
+  };
+}
+
+export const ENEMIES_DATA = [
+  createEnemyInstance({ id: 'enemy-celos', key: 'celos', gx: 3, gz: 3, levelIndex: 0 }),
+  createEnemyInstance({ id: 'enemy-vacio', key: 'vacio', gx: 7, gz: 5, levelIndex: 0 }),
+  createEnemyInstance({ id: 'enemy-duda', key: 'duda', gx: 11, gz: 7, levelIndex: 0 }),
+  createEnemyInstance({ id: 'enemy-silencio', key: 'silencio', gx: 5, gz: 11, levelIndex: 0 }),
+  createEnemyInstance({
+    id: 'enemy-soledad',
+    key: 'soledad',
+    gx: 9,
+    gz: 11,
+    levelIndex: 4,
+    isBoss: true,
+  }),
 ];
 
 export const ENEMY_VISUALS = {
@@ -76,43 +144,39 @@ export const ENEMY_VISUALS = {
   vacio: { main: 0x161224, glow: 'rgba(155,140,195,0.85)', eye: 0xd9cef5 },
   duda: { main: 0x1c2b5e, glow: 'rgba(115,155,255,0.85)', eye: 0xa8c8ff },
   silencio: { main: 0x1c3f63, glow: 'rgba(135,230,255,0.85)', eye: 0xd4f8ff },
+  rabia: { main: 0x6b1414, glow: 'rgba(255,105,60,0.9)', eye: 0xffae42 },
+  miedo: { main: 0x1e1136, glow: 'rgba(180,115,255,0.85)', eye: 0xffe46b },
+  culpa: { main: 0x3b2d22, glow: 'rgba(215,155,95,0.82)', eye: 0xffc478 },
+  nostalgia: { main: 0x3a2654, glow: 'rgba(235,190,130,0.85)', eye: 0xffe09c },
+  orgullo: { main: 0x2d3047, glow: 'rgba(255,220,115,0.88)', eye: 0xffe885 },
+  desvelo: { main: 0x13223b, glow: 'rgba(145,215,255,0.85)', eye: 0xfff5a8 },
   soledad: { main: 0x180a29, glow: 'rgba(205,120,255,0.9)', eye: 0xff73a8 },
 };
 
 export const ENEMY_SVGS = {
   celos: `<svg viewBox="0 0 110 110" class="w-24 h-24 drop-shadow-[0_0_12px_rgba(70,235,165,0.45)]">
-    <!-- Capa y garras -->
     <path d="M30 98 L40 60 L70 60 L80 98 L68 90 L55 98 L42 90 Z" fill="#09241b" stroke="#45e8a4" stroke-width="1.8"/>
     <path d="M34 68 L14 78 L20 66 M14 78 L22 82 M76 68 L96 78 L90 66 M96 78 L88 82" stroke="#7dffb3" stroke-width="2.4" stroke-linecap="round" fill="none"/>
-    <!-- Cuernos puntiagudos -->
     <path d="M32 42 L18 12 L46 28 Z M78 42 L92 12 L64 28 Z" fill="#0f3d2e" stroke="#45e8a4" stroke-width="2"/>
     <path d="M23 22 L18 12 L29 19 Z M87 22 L92 12 L81 19 Z" fill="#7dffb3"/>
-    <!-- Cabeza felina sombría -->
     <ellipse cx="55" cy="48" rx="25" ry="21" fill="#0e3327" stroke="#45e8a4" stroke-width="2.2"/>
     <path d="M37 42 L50 48 L39 51 Z M73 42 L60 48 L71 51 Z" fill="#7dffb3"/>
     <path d="M43 59 Q55 53 67 59" stroke="#7dffb3" stroke-width="2.2" fill="none" stroke-linecap="round"/>
   </svg>`,
   vacio: `<svg viewBox="0 0 110 110" class="w-24 h-24 drop-shadow-[0_0_12px_rgba(165,140,215,0.5)]">
-    <!-- Túnica espectral rasgada -->
     <path d="M24 98 L34 46 L76 46 L86 98 L72 88 L55 100 L38 88 Z" fill="#130f20" stroke="#9b87c7" stroke-width="2"/>
-    <!-- Mangas flotantes -->
     <path d="M34 56 Q16 66 18 82 Q28 76 36 68 Z M76 56 Q94 66 92 82 Q82 76 74 68 Z" fill="#1a142d" stroke="#9b87c7" stroke-width="1.6"/>
-    <!-- Hueco en el pecho con núcleo brillante -->
     <circle cx="55" cy="70" r="14" fill="#07050d" stroke="#b99eff" stroke-width="2.2"/>
     <path d="M55 62 L61 70 L55 78 L49 70 Z" fill="#d9cef5"/>
-    <!-- Capucha fantasmal -->
     <path d="M33 48 Q55 6 77 48 Q55 55 33 48 Z" fill="#18122b" stroke="#b99eff" stroke-width="2"/>
     <ellipse cx="55" cy="39" rx="12" ry="11" fill="#07050d"/>
     <circle cx="49" cy="39" r="3" fill="#e6dcff"/>
     <circle cx="61" cy="39" r="3" fill="#e6dcff"/>
   </svg>`,
   duda: `<svg viewBox="0 0 110 110" class="w-24 h-24 drop-shadow-[0_0_12px_rgba(115,155,255,0.5)]">
-    <!-- Signo '?' flotante arriba -->
     <text x="55" y="24" text-anchor="middle" fill="#a8c8ff" font-size="22" font-weight="900">?</text>
-    <!-- Capa y cuello de bufón -->
     <path d="M28 100 L40 58 L70 58 L82 100 Z" fill="#15224a" stroke="#759eff" stroke-width="2"/>
     <path d="M33 60 L43 52 L55 62 L67 52 L77 60 L66 68 L55 62 L44 68 Z" fill="#1e3169" stroke="#96baff" stroke-width="1.5"/>
-    <!-- Máscara inclinada -->
     <g transform="rotate(6 55 44)">
       <ellipse cx="55" cy="44" rx="19" ry="18" fill="#121c3d" stroke="#759eff" stroke-width="2"/>
       <ellipse cx="55" cy="45" rx="14" ry="15" fill="#d5e5ff"/>
@@ -120,42 +184,83 @@ export const ENEMY_SVGS = {
       <rect x="57" y="41" width="8" height="3.2" rx="1.5" fill="#1a2f6b"/>
       <path d="M49 52 Q55 49 61 53" stroke="#1a2f6b" stroke-width="1.8" fill="none" stroke-linecap="round"/>
     </g>
-    <!-- Manos flotantes y orbes -->
     <circle cx="22" cy="70" r="6" fill="#8cb3ff" opacity="0.85"/>
     <circle cx="88" cy="64" r="6" fill="#8cb3ff" opacity="0.85"/>
     <circle cx="18" cy="42" r="3.5" fill="#c7ddff"/>
     <circle cx="92" cy="40" r="3.5" fill="#c7ddff"/>
   </svg>`,
   silencio: `<svg viewBox="0 0 110 110" class="w-24 h-24 drop-shadow-[0_0_12px_rgba(135,230,255,0.5)]">
-    <!-- Cuerpo acorazado cristalino -->
     <polygon points="36,56 74,56 64,98 46,98" fill="#13314d" stroke="#8ce6ff" stroke-width="2"/>
-    <!-- Hombreras de hielo -->
     <polygon points="14,56 38,46 34,68" fill="#1e4b73" stroke="#b5f2ff" stroke-width="2"/>
     <polygon points="96,56 72,46 76,68" fill="#1e4b73" stroke="#b5f2ff" stroke-width="2"/>
-    <!-- Guanteletes flotantes -->
     <polygon points="18,74 26,86 18,96 10,86" fill="#78dfff"/>
     <polygon points="92,74 100,86 92,96 84,86" fill="#78dfff"/>
-    <!-- Yelmo helado con boca sellada -->
     <polygon points="55,10 72,26 68,54 42,54 38,26" fill="#1c4469" stroke="#a6eeff" stroke-width="2.2"/>
     <rect x="44" y="32" width="8" height="3" fill="#d4f8ff"/>
     <rect x="58" y="32" width="8" height="3" fill="#d4f8ff"/>
     <rect x="41" y="43" width="28" height="4.5" rx="2" fill="#8ce6ff" stroke="#ffffff" stroke-width="0.9"/>
   </svg>`,
+  rabia: `<svg viewBox="0 0 110 110" class="w-24 h-24 drop-shadow-[0_0_14px_rgba(255,105,60,0.6)]">
+    <path d="M26 98 L36 52 L74 52 L84 98 L68 88 L55 100 L42 88 Z" fill="#4a0d0d" stroke="#ff6b3d" stroke-width="2"/>
+    <path d="M32 38 Q12 22 22 8 Q34 20 44 28 Z M78 38 Q98 22 88 8 Q76 20 66 28 Z" fill="#ff7c38" stroke="#ffe19c" stroke-width="1.6"/>
+    <circle cx="20" cy="74" r="10" fill="#ff5526" stroke="#ffcf75" stroke-width="2"/>
+    <circle cx="90" cy="74" r="10" fill="#ff5526" stroke="#ffcf75" stroke-width="2"/>
+    <ellipse cx="55" cy="46" rx="23" ry="20" fill="#5e1212" stroke="#ff7c38" stroke-width="2.2"/>
+    <path d="M38 40 L51 47 L38 49 Z M72 40 L59 47 L72 49 Z" fill="#ffe169"/>
+    <path d="M42 58 L48 54 L55 59 L62 54 L68 58" stroke="#ffae42" stroke-width="2.4" fill="none"/>
+    <path d="M55 68 L63 77 L55 86 L47 77 Z" fill="#ffae42"/>
+  </svg>`,
+  miedo: `<svg viewBox="0 0 110 110" class="w-24 h-24 drop-shadow-[0_0_14px_rgba(180,115,255,0.55)]">
+    <path d="M36 58 Q10 42 12 72 M36 68 Q12 74 16 96 M74 58 Q100 42 98 72 M74 68 Q98 74 94 96" stroke="#a974ff" stroke-width="3" stroke-linecap="round" fill="none"/>
+    <ellipse cx="55" cy="58" rx="28" ry="30" fill="#170d2b" stroke="#b473ff" stroke-width="2.2"/>
+    <circle cx="43" cy="46" r="5" fill="#ffe46b"/><circle cx="67" cy="46" r="5" fill="#ffe46b"/>
+    <circle cx="37" cy="58" r="3" fill="#ffe46b"/><circle cx="73" cy="58" r="3" fill="#ffe46b"/>
+    <circle cx="49" cy="36" r="2.5" fill="#ffe46b"/><circle cx="61" cy="36" r="2.5" fill="#ffe46b"/>
+    <path d="M42 70 Q48 64 55 70 Q62 64 68 70" stroke="#d4b3ff" stroke-width="2.2" fill="none"/>
+  </svg>`,
+  culpa: `<svg viewBox="0 0 110 110" class="w-24 h-24 drop-shadow-[0_0_12px_rgba(215,155,95,0.5)]">
+    <path d="M26 98 L36 46 L74 46 L84 98 Z" fill="#2e2219" stroke="#d99f62" stroke-width="2"/>
+    <path d="M30 62 L80 76 M80 62 L30 76" stroke="#ffbd73" stroke-width="3.2" stroke-dasharray="6 3"/>
+    <circle cx="86" cy="84" r="11" fill="#3d2d20" stroke="#ffbd73" stroke-width="2.2"/>
+    <path d="M36 46 Q55 12 74 46 Z" fill="#3d2d20" stroke="#e6b073" stroke-width="2"/>
+    <ellipse cx="48" cy="40" rx="3.8" ry="2.6" fill="#ffc478" transform="rotate(-18 48 40)"/>
+    <ellipse cx="62" cy="40" rx="3.8" ry="2.6" fill="#ffc478" transform="rotate(18 62 40)"/>
+  </svg>`,
+  nostalgia: `<svg viewBox="0 0 110 110" class="w-24 h-24 drop-shadow-[0_0_12px_rgba(235,190,130,0.5)]">
+    <circle cx="55" cy="44" r="32" fill="none" stroke="#ffd894" stroke-width="1.8" stroke-dasharray="4 4" opacity="0.75"/>
+    <path d="M32 98 L40 54 L70 54 L78 98 L64 90 L55 98 L46 90 Z" fill="#2c1d42" stroke="#f0c27b" stroke-width="2"/>
+    <polygon points="45,58 65,58 55,72 65,86 45,86 55,72" fill="#ffe09c" stroke="#fff3d1" stroke-width="1.5"/>
+    <ellipse cx="55" cy="36" rx="18" ry="16" fill="#35224f" stroke="#f0c27b" stroke-width="2"/>
+    <circle cx="48" cy="36" r="3.5" fill="#ffe09c"/><circle cx="62" cy="36" r="3.5" fill="#ffe09c"/>
+  </svg>`,
+  orgullo: `<svg viewBox="0 0 110 110" class="w-24 h-24 drop-shadow-[0_0_14px_rgba(255,220,115,0.55)]">
+    <line x1="90" y1="12" x2="86" y2="100" stroke="#ffe885" stroke-width="3.2" stroke-linecap="round"/>
+    <polygon points="90,8 96,24 84,24" fill="#fff2b2"/>
+    <path d="M24 100 L34 48 L76 48 L82 100 Z" fill="#232538" stroke="#ffd970" stroke-width="2"/>
+    <polygon points="34,48 55,10 76,48" fill="#2f324a" stroke="#ffe885" stroke-width="2.2"/>
+    <polygon points="42,36 68,36 62,56 48,56" fill="#f7d674" stroke="#fff6cc" stroke-width="1.4"/>
+    <line x1="46" y1="43" x2="53" y2="45" stroke="#1b1c2b" stroke-width="2.6"/>
+    <line x1="64" y1="43" x2="57" y2="45" stroke="#1b1c2b" stroke-width="2.6"/>
+  </svg>`,
+  desvelo: `<svg viewBox="0 0 110 110" class="w-24 h-24 drop-shadow-[0_0_14px_rgba(145,215,255,0.55)]">
+    <path d="M12 66 Q26 42 40 60 Q28 78 12 66 Z M98 66 Q84 42 70 60 Q82 78 98 66 Z" fill="#182e52" stroke="#91d7ff" stroke-width="2"/>
+    <ellipse cx="55" cy="60" rx="24" ry="30" fill="#12213b" stroke="#91d7ff" stroke-width="2.2"/>
+    <path d="M36 34 L28 16 L46 28 Z M74 34 L82 16 L64 28 Z" fill="#182e52" stroke="#91d7ff" stroke-width="1.8"/>
+    <circle cx="45" cy="46" r="8.5" fill="#fff5a8" stroke="#91d7ff" stroke-width="2"/>
+    <circle cx="65" cy="46" r="8.5" fill="#fff5a8" stroke="#91d7ff" stroke-width="2"/>
+    <circle cx="45" cy="46" r="3" fill="#0d1729"/><circle cx="65" cy="46" r="3" fill="#0d1729"/>
+    <polygon points="55,53 59,60 51,60" fill="#ffd166"/>
+  </svg>`,
   soledad: `<svg viewBox="0 0 110 110" class="w-24 h-24 drop-shadow-[0_0_16px_rgba(205,120,255,0.65)]">
-    <!-- Halo sombrío detrás -->
     <circle cx="55" cy="52" r="38" fill="none" stroke="#c97aff" stroke-width="2" stroke-dasharray="6 4" opacity="0.75"/>
-    <!-- Manto real y hombreras -->
     <path d="M22 102 L34 52 L76 52 L88 102 L72 92 L55 103 L38 92 Z" fill="#140824" stroke="#c97aff" stroke-width="2"/>
     <path d="M24 54 L38 46 L42 62 Z M86 54 L72 46 L68 62 Z" fill="#230e3d" stroke="#d49cff" stroke-width="1.8"/>
     <path d="M26 68 L10 82 M10 82 L18 88 M84 68 L100 82 M100 82 L92 88" stroke="#ff73a8" stroke-width="2.4" stroke-linecap="round"/>
-    <!-- Corona real de 5 puntas -->
     <path d="M34 30 L40 13 L48 25 L55 8 L62 25 L70 13 L76 30 Z" fill="#3a165e" stroke="#e4b8ff" stroke-width="2"/>
-    <!-- Cabeza soberana y lágrimas -->
     <ellipse cx="55" cy="44" rx="20" ry="19" fill="#180a29" stroke="#c97aff" stroke-width="2.2"/>
     <ellipse cx="47" cy="42" rx="4.2" ry="4.8" fill="#ff73a8"/>
     <ellipse cx="63" cy="42" rx="4.2" ry="4.8" fill="#ff73a8"/>
     <path d="M47 48 Q45 58 47 64 M63 48 Q65 58 63 64" stroke="#b982ff" stroke-width="2.8" fill="none" stroke-linecap="round"/>
-    <!-- Corazón de sombra en el pecho -->
     <path d="M55 68 L61 75 L55 82 L49 75 Z" fill="#ff73a8"/>
   </svg>`,
 };

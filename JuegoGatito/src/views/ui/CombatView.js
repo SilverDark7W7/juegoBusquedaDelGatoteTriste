@@ -34,9 +34,11 @@ export class CombatView {
   }
 
   open(enemy, player, combatModel, onUseFood) {
-    this.enemyTag.textContent = enemy.isBoss
+    this.enemyTag.textContent = enemy.isFinalBoss
       ? '👑 Jefe Final · Miedo al Abandono'
-      : 'Sombra del Corazón';
+      : enemy.isGuardian
+        ? '⚔️ Guardián del Nivel'
+        : 'Sombra del Corazón';
     this.enemyName.textContent = enemy.name;
     this.enemyArt.innerHTML = ENEMY_SVGS[enemy.key] || '';
     this.enemyQuote.textContent = enemy.quotes[0] || '';

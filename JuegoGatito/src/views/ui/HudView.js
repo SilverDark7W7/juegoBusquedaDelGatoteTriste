@@ -20,6 +20,7 @@ export class HudView {
     this.xpBar = document.getElementById('bar-xp');
 
     this.missionEl = document.getElementById('ui-mission');
+    this.stageEl = document.getElementById('ui-stage');
     this.recipesEl = document.getElementById('ui-recipes');
     this.lettersEl = document.getElementById('ui-letters');
     this.compassEl = document.getElementById('ui-compass');
@@ -51,7 +52,7 @@ export class HudView {
     }
   }
 
-  updateStats(player, missionText) {
+  updateStats(player, missionText, stageLabel = null) {
     this.levelEl.textContent = player.level;
     this.atkEl.textContent = player.atk;
     this.defEl.textContent = player.def;
@@ -72,6 +73,9 @@ export class HudView {
     this.lettersEl.textContent = player.letters.length;
     this.compassEl.textContent = player.getCompass();
     this.missionEl.textContent = missionText;
+    if (this.stageEl && stageLabel) {
+      this.stageEl.textContent = stageLabel;
+    }
 
     this.iconKey.className = player.hasKey
       ? 'text-sm drop-shadow-[0_0_6px_gold]'
@@ -118,9 +122,14 @@ export class HudView {
       chest: '🎁 [E] / Tocar para abrir cofre',
       letter: '💌 [E] / Tocar para leer Cartita del Corazón',
       fountain: '⛲ [E] / Tocar para beber de la Fuente',
+      portal: `🌀 [E] / Tocar para avanzar al Nivel ${interactable.nextLevelNumber}/5`,
       door: hasKey
-        ? '🔑 [E] / Tocar para abrir la Puerta del Santuario'
-        : '🔒 Puerta del Santuario (Necesitas la Llave de la Confianza)',
+        ? interactable.isFinalLevel
+          ? '🔑 [E] / Tocar para abrir la Puerta del Santuario'
+          : '🔑 [E] / Tocar para abrir la Puerta del Nivel'
+        : interactable.isFinalLevel
+          ? '🔒 Puerta del Santuario (Necesitas la Llave de la Confianza)'
+          : '🔒 Puerta sellada (Busca la Llave del Nivel en un cofre)',
       sadcat: '🖤💖 [E] / Tocar para abrazar a tu Gatote Negro',
     };
 

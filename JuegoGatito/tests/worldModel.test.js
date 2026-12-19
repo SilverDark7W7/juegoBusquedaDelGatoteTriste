@@ -1,35 +1,114 @@
 import { describe, it, expect } from 'vitest';
 import { EventBus } from '../src/core/EventBus.js';
 import { WorldModel } from '../src/models/WorldModel.js';
-import { DOOR_COORDS, TILE_SIZE } from '../src/data/mapData.js';
+import { LEVELS_DATA, TOTAL_LEVELS } from '../src/data/levelsData.js';
+import { TILE_SIZE, TILE_TYPES } from '../src/data/mapData.js';
 
-describe('WorldModel', () => {
-  it('blocks solid walls and closed sanctuary door until opened', () => {
+function bfsReachable(grid, start, { passThroughDoor = false } = {}) {
+  const size = grid.length;
+  const seen = new Set();
+  const q = [[start.gx, start.gz]];
+  seen.add(`${start.gx},${start.gz}`);
+  const dirs = [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+  ];
+  while (q.length) {
+    const [x, z] = q.shift();
+    for (const [dx, dz] of dirs) {
+      const nx = x + dx;
+      const nz = z + dz;
+      const key = `${nx},${nz}`;
+      if (nx < 0 || nz < 0 || nx >= size || nz >= size || seen.has(key)) continue;
+      const tile = grid[nz][nx];
+      const passable =
+        tile === TILE_TYPES.FLOOR || (passThroughDoor && tile === TILE_TYPES.SANCTUARY_DOOR);
+      if (passable) {
+        seen.add(key);
+        q.push([nx, nz]);
+      }
+    }
+  }
+  return seen;
+}
+
+describe('WorldModel & 5-Level Progressive Campaign', () => {
+  it('provides 5 progressively larger and harder levels with spaced cooking stations and 11 enemy types', () => {
+    expect(LEVELS_DATA).toHaveLength(TOTAL_LEVELS);
+    const allEnemyTypes = new Set();
+
+    for (let i = 0; i < LEVELS_DATA.length; i++) {
+      const lvl = LEVELS_DATA[i];
+      if (i > 0) {
+        expect(lvl.size).toBeGreaterThan(LEVELS_DATA[i - 1].size);
+        expect(lvl.enemies.length).toBeGreaterThan(LEVELS_DATA[i - 1].enemies.length);
+      }
+
+      // Fewer cooking stations: at most 2 in early levels, 1 in levels 3-5
+      expect(lvl.cookingStations.length).toBeLessThanOrEqual(i < 2 ? 2 : 1);
+      if (lvl.cookingStations.length === 2) {
+        const [a, b] = lvl.cookingStations;
+        const dist = Math.hypot(a.gx - b.gx, a.gz - b.gz);
+        expect(dist).toBeGreaterThanOrEqual(12);
+      }
+
+      // Every non-chamber object reachable before opening door; goal reachable once door opens
+      const beforeDoor = bfsReachable(lvl.map, lvl.spawn, { passThroughDoor: false });
+      const afterDoor = bfsReachable(lvl.map, lvl.spawn, { passThroughDoor: true });
+
+      lvl.chests.forEach((c) => expect(beforeDoor.has(`${c.gx},${c.gz}`)).toBe(true));
+      lvl.cookingStations.forEach((s) => expect(beforeDoor.has(`${s.gx},${s.gz}`)).toBe(true));
+      lvl.letters.forEach((l) => expect(beforeDoor.has(`${l.gx},${l.gz}`)).toBe(true));
+      expect(beforeDoor.has(`${lvl.fountain.gx},${lvl.fountain.gz}`)).toBe(true);
+      expect(beforeDoor.has(`${lvl.goalCoords.gx},${lvl.goalCoords.gz}`)).toBe(false);
+      expect(afterDoor.has(`${lvl.goalCoords.gx},${lvl.goalCoords.gz}`)).toBe(true);
+
+      lvl.enemies.forEach((e) => {
+        allEnemyTypes.add(e.key);
+        expect(afterDoor.has(`${e.gx},${e.gz}`)).toBe(true);
+      });
+    }
+
+    expect(allEnemyTypes.size).toBe(11);
+  });
+
+  it('blocks solid walls and closed level door until opened, and advances through all 5 levels', () => {
     const world = new WorldModel(new EventBus());
+    expect(world.levelNumber).toBe(1);
     expect(world.isSolid(0, 0)).toBe(true);
     expect(world.isSolid(1, 1)).toBe(false);
     expect(world.isDoorClosed()).toBe(true);
-    expect(world.isSolid(DOOR_COORDS.gx, DOOR_COORDS.gz)).toBe(true);
+    expect(world.isSolid(world.doorCoords.gx, world.doorCoords.gz)).toBe(true);
 
     world.openSanctuaryDoor();
     expect(world.isDoorClosed()).toBe(false);
-    expect(world.isSolid(DOOR_COORDS.gx, DOOR_COORDS.gz)).toBe(false);
+    expect(world.isSolid(world.doorCoords.gx, world.doorCoords.gz)).toBe(false);
+
+    for (let next = 2; next <= 5; next++) {
+      world.advanceToNextLevel();
+      expect(world.levelNumber).toBe(next);
+      expect(world.isDoorClosed()).toBe(true);
+    }
+    expect(world.isFinalLevel).toBe(true);
+    expect(world.objects.some((o) => o.type === 'sadcat')).toBe(true);
   });
 
   it('respects enemy flee cooldown to prevent instant re-encounters', () => {
     const world = new WorldModel(new EventBus());
-    const celos = world.objects.find((o) => o.id === 'enemy-celos');
+    const enemy = world.objects.find((o) => o.type === 'enemy' && !o.isGuardian);
 
-    const before = world.findNearby(celos.wx, celos.wz, false);
-    expect(before.encounterEnemy?.id).toBe('enemy-celos');
+    const before = world.findNearby(enemy.wx, enemy.wz, false);
+    expect(before.encounterEnemy?.id).toBe(enemy.id);
 
-    world.setEnemyFleeCooldown('enemy-celos', 1.8);
-    const duringCooldown = world.findNearby(celos.wx, celos.wz, false);
+    world.setEnemyFleeCooldown(enemy.id, 1.8);
+    const duringCooldown = world.findNearby(enemy.wx, enemy.wz, false);
     expect(duringCooldown.encounterEnemy).toBeNull();
 
     world.tickCooldowns(2.0);
-    const afterCooldown = world.findNearby(celos.wx, celos.wz, false);
-    expect(afterCooldown.encounterEnemy?.id).toBe('enemy-celos');
+    const afterCooldown = world.findNearby(enemy.wx, enemy.wz, false);
+    expect(afterCooldown.encounterEnemy?.id).toBe(enemy.id);
   });
 
   it('reveals 3x3 fog-of-war tiles around player position', () => {

@@ -39,7 +39,7 @@ export class ModalsView {
       hour: '2-digit',
       minute: '2-digit',
     });
-    this.saveSummaryText.innerHTML = `💾 <strong>Partida guardada (${timeStr}):</strong> Nivel ${summary.level} · 🍳 ${summary.cookedCount}/4 · 💌 ${summary.lettersCount}/5 · ⚔️ ${summary.defeatedCount}/5${
+    this.saveSummaryText.innerHTML = `💾 <strong>Partida guardada (${timeStr}):</strong> Mapa ${summary.stageNumber || 1}/5 · Susana Nv.${summary.level} · 🍳 ${summary.cookedCount}/4 · 💌 ${summary.lettersCount}/5 · ⚔️ ${summary.defeatedCount}${
       summary.rescued ? ' · 💖 Reunidos' : ''
     }`;
     this.saveResumeBox.classList.remove('hidden');

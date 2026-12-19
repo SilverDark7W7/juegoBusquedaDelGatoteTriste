@@ -239,7 +239,7 @@ export class CookingModel {
   tickHuevos() {
     if (this.activeRecipe !== 'huevos' || this.completed) return null;
     if (this.phase === 1) {
-      this.state.sweetPos += this.state.sweetDir * 3.8;
+      this.state.sweetPos += this.state.sweetDir * 2.6;
       if (this.state.sweetPos >= 94) {
         this.state.sweetPos = 94;
         this.state.sweetDir = -1;
@@ -443,7 +443,7 @@ export class CookingModel {
 
   tickAtunNeedle() {
     if (this.activeRecipe !== 'atun' || this.phase !== 3 || this.completed) return null;
-    this.state.mixPos += this.state.mixDir * 3.8;
+    this.state.mixPos += this.state.mixDir * 2.6;
     if (this.state.mixPos >= 94) {
       this.state.mixPos = 94;
       this.state.mixDir = -1;

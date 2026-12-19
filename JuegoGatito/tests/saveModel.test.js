@@ -15,7 +15,7 @@ function createMemoryStorage() {
 }
 
 describe('SaveModel', () => {
-  it('saves and restores full player, world, and game state round-trip', () => {
+  it('saves and restores full player, multi-level world, and game state round-trip', () => {
     const storage = createMemoryStorage();
     const saveModel = new SaveModel(storage);
     const bus = new EventBus();
@@ -24,6 +24,11 @@ describe('SaveModel', () => {
     const player = new PlayerModel(bus);
     const world = new WorldModel(bus);
 
+    // Advance to Level 3 to verify levelIndex persistence
+    world.loadLevel(2);
+    const keyChest = world.objects.find((o) => o.type === 'chest' && o.reward === 'key');
+    const firstEnemy = world.objects.find((o) => o.type === 'enemy');
+
     player.x = 20;
     player.z = 28;
     player.grantRelic('key');
@@ -31,8 +36,8 @@ describe('SaveModel', () => {
     player.completeRecipe('chocolate', { bonusPortion: true });
     player.addLetter('Carta de prueba');
     world.openSanctuaryDoor();
-    world.markObjectRemoved('chest-key');
-    world.markObjectRemoved('enemy-celos');
+    world.markObjectRemoved(keyChest.id);
+    world.markObjectRemoved(firstEnemy.id);
     world.revealAt(20, 28);
     gameState.toggleCameraMode();
 
@@ -40,6 +45,7 @@ describe('SaveModel', () => {
     expect(saveModel.hasSave()).toBe(true);
 
     const summary = saveModel.getSummary();
+    expect(summary.stageNumber).toBe(3);
     expect(summary.cookedCount).toBe(1);
     expect(summary.lettersCount).toBe(1);
 
@@ -50,6 +56,7 @@ describe('SaveModel', () => {
     restoredPlayer.fromJSON(loaded.player);
     restoredWorld.fromJSON(loaded.world);
 
+    expect(restoredWorld.levelNumber).toBe(3);
     expect(restoredPlayer.x).toBe(20);
     expect(restoredPlayer.z).toBe(28);
     expect(restoredPlayer.hasKey).toBe(true);
@@ -58,8 +65,8 @@ describe('SaveModel', () => {
     expect(restoredPlayer.letters).toEqual(['Carta de prueba']);
 
     expect(restoredWorld.isDoorClosed()).toBe(false);
-    expect(restoredWorld.objects.find((o) => o.id === 'chest-key').opened).toBe(true);
-    expect(restoredWorld.objects.find((o) => o.id === 'enemy-celos').defeated).toBe(true);
+    expect(restoredWorld.objects.find((o) => o.id === keyChest.id).opened).toBe(true);
+    expect(restoredWorld.objects.find((o) => o.id === firstEnemy.id).defeated).toBe(true);
     expect(loaded.gameState.thirdPerson).toBe(true);
 
     saveModel.clear();

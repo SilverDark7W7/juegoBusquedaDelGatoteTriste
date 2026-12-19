@@ -192,7 +192,7 @@ export class CookingController {
 
     this.timer = setInterval(() => {
       const snap = this.model.tickHuevos();
-      if (snap) this.view.updateHuevosPhase1Needle(snap.state.sweetPos);
+      if (snap) this.view.updateHuevosPhase1Needle(snap.state.sweetPos, snap.state.shellPiece);
     }, 35);
   }
 

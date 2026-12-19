@@ -1,4 +1,4 @@
-import { SAD_CAT_COORDS, TILE_SIZE, TILE_TYPES } from '../../data/mapData.js';
+import { TILE_SIZE, TILE_TYPES } from '../../data/mapData.js';
 
 export class MinimapView {
   constructor(canvas) {
@@ -31,12 +31,13 @@ export class MinimapView {
     }
 
     if (gameState.meowPulse > 0) {
+      const goal = world.goalCoords;
       ctx.strokeStyle = `rgba(255,175,215,${Math.min(1, gameState.meowPulse)})`;
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.arc(
-        (SAD_CAT_COORDS.gx + 0.5) * cell,
-        (SAD_CAT_COORDS.gz + 0.5) * cell,
+        (goal.gx + 0.5) * cell,
+        (goal.gz + 0.5) * cell,
         Math.max(2, (1.1 - gameState.meowPulse / 2.2) * 26),
         0,
         Math.PI * 2
@@ -46,7 +47,8 @@ export class MinimapView {
 
     world.objects.forEach((obj) => {
       if (obj.opened || obj.defeated || obj.collected) return;
-      if (!world.visited[obj.gz][obj.gx] && !(obj.type === 'sadcat' && gameState.meowPulse > 0)) {
+      const isGoalObj = obj.type === 'sadcat' || obj.type === 'portal';
+      if (!world.visited[obj.gz][obj.gx] && !(isGoalObj && gameState.meowPulse > 0)) {
         return;
       }
 
@@ -63,7 +65,9 @@ export class MinimapView {
                 ? '#8be9fd'
                 : obj.type === 'letter'
                   ? '#ffa6d8'
-                  : '#ffffff';
+                  : obj.type === 'portal'
+                    ? '#5cf2ff'
+                    : '#ffffff';
 
       ctx.fillStyle = color;
       ctx.beginPath();

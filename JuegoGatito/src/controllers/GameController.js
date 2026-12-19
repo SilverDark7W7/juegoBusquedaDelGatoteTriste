@@ -87,6 +87,7 @@ export class GameController {
       audioView: this.audio,
       onStartCombat: (enemy) => this.combat.start(enemy),
       onStartCooking: (recipeKey) => this.cooking.start(recipeKey),
+      onAdvanceLevel: () => this.advanceToNextLevel(),
       onTriggerReunion: () => this.triggerReunion(),
       onAutoSave: () => this.saveGame({ silent: true }),
     });
@@ -95,10 +96,14 @@ export class GameController {
     this.bindUiButtons();
   }
 
+  getStageLabel() {
+    return `Mapa ${this.world.levelNumber}/${this.world.totalLevels} · ${this.world.levelName}`;
+  }
+
   bindDomainEvents() {
     const syncHud = () => {
       const mission = this.world.getMissionText(this.player, this.gameState.rescued);
-      this.hud.updateStats(this.player, mission);
+      this.hud.updateStats(this.player, mission, this.getStageLabel());
     };
 
     this.bus.on('player:changed', syncHud);
@@ -211,7 +216,8 @@ export class GameController {
     this.scene3D.rebuildWorld(this.world);
     this.hud.updateStats(
       this.player,
-      this.world.getMissionText(this.player, this.gameState.rescued)
+      this.world.getMissionText(this.player, this.gameState.rescued),
+      this.getStageLabel()
     );
     this.modals.renderSaveSummary(this.saveModel.getSummary());
     requestAnimationFrame((t) => this.loop(t));
@@ -259,7 +265,8 @@ export class GameController {
     this.hud.setInteractPrompt(null, this.player.hasKey);
     this.hud.updateStats(
       this.player,
-      this.world.getMissionText(this.player, this.gameState.rescued)
+      this.world.getMissionText(this.player, this.gameState.rescued),
+      this.getStageLabel()
     );
     this.hud.showToast('💾 ¡Partida cargada! Bienvenida de vuelta, Susana.');
     this.hud.setLog('Retomas tu aventura donde la dejaste. ¡Tu Gatote te espera!');
@@ -278,7 +285,32 @@ export class GameController {
     this.hud.updateCameraButton(this.gameState.thirdPerson);
     this.hud.setInteractPrompt(null, false);
     this.hud.setLog(
-      'Susana entra al jardín nocturno. Usa <strong>WASD</strong> o el <strong>joystick</strong>, desliza a la derecha para mirar 360° y busca los <strong>fogoncitos 🍳</strong>.'
+      `<strong>Nivel ${this.world.levelNumber}/${this.world.totalLevels} · ${this.world.levelName}:</strong> ${this.world.levelSubtitle}. Busca la <strong>Llave 🔑</strong> y administra tus platillos.`
+    );
+  }
+
+  advanceToNextLevel() {
+    const nextData = this.world.advanceToNextLevel();
+    if (!nextData) return;
+
+    this.cooking.close();
+    this.modals.closeOverlays();
+    this.input.clearInputs();
+
+    this.player.spawnAt(this.world.spawn, { resetKey: true, recoverRatio: 0.25 });
+    this.world.revealAt(this.player.x, this.player.z);
+    this.scene3D.rebuildWorld(this.world);
+    this.audio.playSfx('fanfare');
+    this.saveGame({ silent: true });
+
+    this.hud.updateStats(
+      this.player,
+      this.world.getMissionText(this.player, this.gameState.rescued),
+      this.getStageLabel()
+    );
+    this.hud.showToast(`🌀 ¡Nivel ${nextData.number}/5: ${nextData.name}!`);
+    this.hud.setLog(
+      `<strong>Nivel ${nextData.number}/5 · ${nextData.name} (${nextData.size}×${nextData.size}):</strong> ${nextData.subtitle}. (+25% Corazón y Calma al cruzar el portal).`
     );
   }
 

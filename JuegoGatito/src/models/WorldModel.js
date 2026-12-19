@@ -1,44 +1,81 @@
-import {
-  CHESTS_DATA,
-  COOKING_STATIONS_DATA,
-  DOOR_COORDS,
-  FOUNTAIN_DATA,
-  MAP_SIZE,
-  MAP_TEMPLATE,
-  SAD_CAT_COORDS,
-  TILE_SIZE,
-  TILE_TYPES,
-} from '../data/mapData.js';
-import { ENEMIES_DATA } from '../data/enemiesData.js';
-import { LETTERS_DATA } from '../data/lettersData.js';
+import { TILE_SIZE, TILE_TYPES } from '../data/mapData.js';
+import { getLevelData, TOTAL_LEVELS } from '../data/levelsData.js';
 
 export class WorldModel {
   constructor(bus) {
     this.bus = bus;
-    this.size = MAP_SIZE;
     this.tileSize = TILE_SIZE;
+    this.levelIndex = 0;
+    this.levelData = null;
+    this.size = 0;
     this.map = [];
     this.visited = [];
     this.objects = [];
+    this.doorCoords = { gx: 0, gz: 0 };
+    this.goalCoords = { gx: 0, gz: 0 };
+    this.spawn = { gx: 1, gz: 1, yaw: -Math.PI / 2 };
+    this.theme = null;
+    this.lanterns = [];
+    this.pawHints = [];
+    this.isFinalLevel = false;
     this.reset();
   }
 
+  get levelNumber() {
+    return this.levelIndex + 1;
+  }
+
+  get totalLevels() {
+    return TOTAL_LEVELS;
+  }
+
+  get levelName() {
+    return this.levelData?.name || 'Jardín Nocturno';
+  }
+
+  get levelSubtitle() {
+    return this.levelData?.subtitle || '';
+  }
+
   reset() {
-    this.map = MAP_TEMPLATE.map((row) => [...row]);
+    this.loadLevel(0);
+  }
+
+  loadLevel(levelIndex = 0) {
+    const data = getLevelData(levelIndex);
+    this.levelIndex = data.index;
+    this.levelData = data;
+    this.size = data.size;
+    this.map = data.map.map((row) => [...row]);
     this.visited = Array.from({ length: this.size }, () => Array(this.size).fill(false));
+    this.doorCoords = { ...data.doorCoords };
+    this.goalCoords = { ...data.goalCoords };
+    this.spawn = { ...data.spawn };
+    this.theme = { ...data.theme };
+    this.lanterns = data.lanterns.map(([x, z]) => [x, z]);
+    this.pawHints = data.pawHints.map(([x, z]) => [x, z]);
+    this.isFinalLevel = Boolean(data.isFinalLevel);
 
     const entities = [
-      ...COOKING_STATIONS_DATA.map((s) => ({ ...s })),
-      ...LETTERS_DATA.map((l) => ({ ...l, collected: false })),
-      ...CHESTS_DATA.map((c) => ({ ...c, opened: false })),
-      { ...FOUNTAIN_DATA },
-      ...ENEMIES_DATA.map((e) => ({
+      ...data.cookingStations.map((s) => ({ ...s })),
+      ...data.letters.map((l) => ({ ...l, collected: false })),
+      ...data.chests.map((c) => ({ ...c, opened: false })),
+      { ...data.fountain },
+      ...data.enemies.map((e) => ({
         ...e,
         quotes: [...e.quotes],
         defeated: false,
         fleeCooldown: 0,
       })),
-      { id: 'sadcat-main', type: 'sadcat', gx: SAD_CAT_COORDS.gx, gz: SAD_CAT_COORDS.gz },
+      this.isFinalLevel
+        ? { id: 'sadcat-main', type: 'sadcat', gx: data.goalCoords.gx, gz: data.goalCoords.gz }
+        : {
+            id: `portal-l${data.number}`,
+            type: 'portal',
+            gx: data.goalCoords.gx,
+            gz: data.goalCoords.gz,
+            nextLevelNumber: data.number + 1,
+          },
     ];
 
     this.objects = entities.map((obj) => ({
@@ -48,6 +85,21 @@ export class WorldModel {
     }));
 
     this.bus?.emit('world:reset', this);
+    return data;
+  }
+
+  hasNextLevel() {
+    return this.levelIndex < TOTAL_LEVELS - 1;
+  }
+
+  advanceToNextLevel() {
+    if (!this.hasNextLevel()) return null;
+    return this.loadLevel(this.levelIndex + 1);
+  }
+
+  isStageGuardianDefeated() {
+    const guardian = this.objects.find((o) => o.type === 'enemy' && (o.isGuardian || o.isFinalBoss));
+    return !guardian || Boolean(guardian.defeated);
   }
 
   isSolid(gx, gz) {
@@ -90,12 +142,12 @@ export class WorldModel {
   }
 
   isDoorClosed() {
-    return this.map[DOOR_COORDS.gz][DOOR_COORDS.gx] === TILE_TYPES.SANCTUARY_DOOR;
+    return this.map[this.doorCoords.gz][this.doorCoords.gx] === TILE_TYPES.SANCTUARY_DOOR;
   }
 
   openSanctuaryDoor() {
     if (!this.isDoorClosed()) return false;
-    this.map[DOOR_COORDS.gz][DOOR_COORDS.gx] = TILE_TYPES.FLOOR;
+    this.map[this.doorCoords.gz][this.doorCoords.gx] = TILE_TYPES.FLOOR;
     this.bus?.emit('world:doorOpened');
     return true;
   }
@@ -129,9 +181,13 @@ export class WorldModel {
 
     if (
       this.isDoorClosed() &&
-      Math.hypot(px - DOOR_COORDS.gx * this.tileSize, pz - DOOR_COORDS.gz * this.tileSize) < 3.2
+      Math.hypot(px - this.doorCoords.gx * this.tileSize, pz - this.doorCoords.gz * this.tileSize) < 3.2
     ) {
-      interactable = { id: 'sanctuary-door', type: 'door' };
+      interactable = {
+        id: 'sanctuary-door',
+        type: 'door',
+        isFinalLevel: this.isFinalLevel,
+      };
     }
 
     for (const obj of this.objects) {
@@ -147,6 +203,7 @@ export class WorldModel {
         obj.type === 'chest' ||
         obj.type === 'letter' ||
         obj.type === 'fountain' ||
+        obj.type === 'portal' ||
         (obj.type === 'sadcat' && !rescued);
 
       if (canInteract && dist < 2.95) {
@@ -158,8 +215,8 @@ export class WorldModel {
   }
 
   getDirectionToSadCat(px, pz) {
-    const dx = SAD_CAT_COORDS.gx * this.tileSize - px;
-    const dz = SAD_CAT_COORDS.gz * this.tileSize - pz;
+    const dx = this.goalCoords.gx * this.tileSize - px;
+    const dz = this.goalCoords.gz * this.tileSize - pz;
     if (Math.abs(dz) > Math.abs(dx)) {
       return dz > 0 ? 'el sur' : 'el norte';
     }
@@ -168,14 +225,26 @@ export class WorldModel {
 
   getMissionText(player, rescued) {
     if (rescued) return '¡Disfruta el jardín junto a tu Gatote! 💖';
-    if (player.bossDefeated) return 'Acércate y abraza a tu Gatote Negro 🖤';
-    if (!this.isDoorClosed()) return 'Vence a La Soledad en la entrada del Santuario ⚔️';
-    if (player.hasKey) return 'Abre la Puerta del Santuario al sureste 🚪';
-    return 'Cocina platillos 🍳 y busca la Llave 🔑';
+
+    if (this.isFinalLevel) {
+      if (player.bossDefeated) return 'Acércate y abraza a tu Gatote Negro 🖤';
+      if (!this.isDoorClosed()) return 'Vence a La Soledad en el Santuario ⚔️';
+      if (player.hasKey) return 'Abre la Puerta del Santuario al sureste 🚪';
+      return 'Nivel 5/5 · Busca la Llave de la Confianza 🔑';
+    }
+
+    if (!this.isDoorClosed()) {
+      return this.isStageGuardianDefeated()
+        ? `¡Cruza el Portal al Nivel ${this.levelNumber + 1}! 🌀`
+        : 'Vence al Guardián para cruzar el Portal ⚔️';
+    }
+    if (player.hasKey) return `Abre la Puerta del Nivel ${this.levelNumber} al sureste 🚪`;
+    return `Nivel ${this.levelNumber}/${TOTAL_LEVELS} · Busca la Llave 🔑 y avanza`;
   }
 
   toJSON() {
     return {
+      levelIndex: this.levelIndex,
       doorOpen: !this.isDoorClosed(),
       visited: this.visited.map((row) => row.map((v) => (v ? 1 : 0))),
       openedChests: this.objects.filter((o) => o.type === 'chest' && o.opened).map((o) => o.id),
@@ -189,14 +258,20 @@ export class WorldModel {
   }
 
   fromJSON(data) {
-    this.reset();
+    const levelIdx = typeof data?.levelIndex === 'number' ? data.levelIndex : 0;
+    this.loadLevel(levelIdx);
     if (!data) return;
 
     if (data.doorOpen) {
-      this.map[DOOR_COORDS.gz][DOOR_COORDS.gx] = TILE_TYPES.FLOOR;
+      this.map[this.doorCoords.gz][this.doorCoords.gx] = TILE_TYPES.FLOOR;
     }
 
-    if (Array.isArray(data.visited) && data.visited.length === this.size) {
+    if (
+      Array.isArray(data.visited) &&
+      data.visited.length === this.size &&
+      Array.isArray(data.visited[0]) &&
+      data.visited[0].length === this.size
+    ) {
       this.visited = data.visited.map((row) => row.map((v) => Boolean(v)));
     }
 

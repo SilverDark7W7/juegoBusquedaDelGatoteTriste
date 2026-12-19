@@ -1,12 +1,5 @@
 import * as THREE from 'three';
-import {
-  LANTERN_COORDS,
-  MAP_SIZE,
-  PAW_HINT_COORDS,
-  SAD_CAT_COORDS,
-  TILE_SIZE,
-  TILE_TYPES,
-} from '../../data/mapData.js';
+import { TILE_SIZE, TILE_TYPES } from '../../data/mapData.js';
 import {
   createCobbleFloorTexture,
   createDarkHedgeTexture,
@@ -20,6 +13,7 @@ import {
   buildFirstPersonPaws,
   buildFountainMesh,
   buildLetterMesh,
+  buildLevelPortalMesh,
   buildReunionHearts3D,
   buildSadCatSanctuary,
   buildSusanaModel,
@@ -33,6 +27,12 @@ export class Scene3DView {
     this.renderer = null;
     this.worldGroup = null;
     this.playerLight = null;
+    this.hemiLight = null;
+    this.moonMesh = null;
+    this.moonHalo = null;
+    this.stars = null;
+    this.portalMesh = null;
+    this.currentGoalCoords = { gx: 12, gz: 12 };
 
     this.susana = null;
     this.susanaGroup = null;
@@ -77,7 +77,8 @@ export class Scene3DView {
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 
-    this.scene.add(new THREE.HemisphereLight(0xc2a8f5, 0x261a30, 0.75));
+    this.hemiLight = new THREE.HemisphereLight(0xc2a8f5, 0x261a30, 0.75);
+    this.scene.add(this.hemiLight);
     const moonDir = new THREE.DirectionalLight(0xe6d6ff, 0.55);
     moonDir.position.set(50, 42, 50);
     this.scene.add(moonDir);
@@ -98,56 +99,58 @@ export class Scene3DView {
     window.addEventListener('resize', () => this.onResize());
   }
 
-  buildSkyAndAmbient() {
-    const moon = new THREE.Mesh(
-      new THREE.SphereGeometry(6, 24, 24),
+  buildSkyAndAmbient(worldSize = 27) {
+    const span = worldSize * TILE_SIZE;
+    this.moonMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(6.5, 24, 24),
       new THREE.MeshBasicMaterial({ color: 0xfff5d6 })
     );
-    moon.position.set(MAP_SIZE * TILE_SIZE + 12, 28, MAP_SIZE * TILE_SIZE + 12);
-    this.scene.add(moon);
+    this.moonMesh.position.set(span + 14, 30, span + 14);
+    this.scene.add(this.moonMesh);
 
-    const moonHalo = new THREE.Sprite(
+    this.moonHalo = new THREE.Sprite(
       new THREE.SpriteMaterial({ map: createGlowTexture('rgba(245,220,255,0.85)'), transparent: true })
     );
-    moonHalo.scale.set(38, 38, 1);
-    moonHalo.position.copy(moon.position);
-    this.scene.add(moonHalo);
+    this.moonHalo.scale.set(40, 40, 1);
+    this.moonHalo.position.copy(this.moonMesh.position);
+    this.scene.add(this.moonHalo);
 
     const stGeo = new THREE.BufferGeometry();
-    const stPos = new Float32Array(260 * 3);
-    for (let i = 0; i < 260; i++) {
-      stPos[i * 3] = (Math.random() - 0.5) * 130 + (MAP_SIZE * TILE_SIZE) / 2;
-      stPos[i * 3 + 1] = 11 + Math.random() * 25;
-      stPos[i * 3 + 2] = (Math.random() - 0.5) * 130 + (MAP_SIZE * TILE_SIZE) / 2;
+    const stPos = new Float32Array(320 * 3);
+    for (let i = 0; i < 320; i++) {
+      stPos[i * 3] = (Math.random() - 0.5) * 180 + span / 2;
+      stPos[i * 3 + 1] = 12 + Math.random() * 28;
+      stPos[i * 3 + 2] = (Math.random() - 0.5) * 180 + span / 2;
     }
     stGeo.setAttribute('position', new THREE.BufferAttribute(stPos, 3));
-    this.scene.add(new THREE.Points(stGeo, new THREE.PointsMaterial({ color: 0xffe9b8, size: 0.28 })));
+    this.stars = new THREE.Points(stGeo, new THREE.PointsMaterial({ color: 0xffe9b8, size: 0.3 }));
+    this.scene.add(this.stars);
 
     const ffGeo = new THREE.BufferGeometry();
-    const ffPos = new Float32Array(80 * 3);
-    for (let i = 0; i < 80; i++) {
-      ffPos[i * 3] = Math.random() * MAP_SIZE * TILE_SIZE;
+    const ffPos = new Float32Array(110 * 3);
+    for (let i = 0; i < 110; i++) {
+      ffPos[i * 3] = Math.random() * span;
       ffPos[i * 3 + 1] = 0.6 + Math.random() * 2.5;
-      ffPos[i * 3 + 2] = Math.random() * MAP_SIZE * TILE_SIZE;
+      ffPos[i * 3 + 2] = Math.random() * span;
     }
     ffGeo.setAttribute('position', new THREE.BufferAttribute(ffPos, 3));
     this.fireflies = new THREE.Points(
       ffGeo,
-      new THREE.PointsMaterial({ color: 0xffe275, size: 0.16, transparent: true, opacity: 0.9 })
+      new THREE.PointsMaterial({ color: 0xffe275, size: 0.17, transparent: true, opacity: 0.9 })
     );
     this.scene.add(this.fireflies);
 
     const ptGeo = new THREE.BufferGeometry();
-    const ptPos = new Float32Array(60 * 3);
-    for (let i = 0; i < 60; i++) {
-      ptPos[i * 3] = Math.random() * MAP_SIZE * TILE_SIZE;
+    const ptPos = new Float32Array(80 * 3);
+    for (let i = 0; i < 80; i++) {
+      ptPos[i * 3] = Math.random() * span;
       ptPos[i * 3 + 1] = 0.8 + Math.random() * 4.5;
-      ptPos[i * 3 + 2] = Math.random() * MAP_SIZE * TILE_SIZE;
+      ptPos[i * 3 + 2] = Math.random() * span;
     }
     ptGeo.setAttribute('position', new THREE.BufferAttribute(ptPos, 3));
     this.petals = new THREE.Points(
       ptGeo,
-      new THREE.PointsMaterial({ color: 0xffa6d8, size: 0.15, transparent: true, opacity: 0.82 })
+      new THREE.PointsMaterial({ color: 0xffa6d8, size: 0.16, transparent: true, opacity: 0.82 })
     );
     this.scene.add(this.petals);
   }
@@ -167,8 +170,26 @@ export class Scene3DView {
     this.cookingSteams = [];
     this.fountainParticles = null;
     this.doorMesh = null;
+    this.sadCat = null;
+    this.portalMesh = null;
     this.heart3DGroup = null;
     this.objectMeshes.clear();
+    this.currentGoalCoords = { ...worldModel.goalCoords };
+
+    // Aplicar atmósfera visual propia del nivel (cada nivel más intenso/misterioso)
+    const theme = worldModel.theme || {};
+    this.scene.background = new THREE.Color(theme.bg ?? 0x100a20);
+    this.scene.fog = new THREE.FogExp2(theme.fog ?? 0x1b1130, theme.fogDensity ?? 0.048);
+    if (this.hemiLight) {
+      this.hemiLight.color.setHex(theme.hemiSky ?? 0xc2a8f5);
+      this.hemiLight.groundColor.setHex(theme.hemiGround ?? 0x261a30);
+    }
+    if (this.moonMesh) {
+      const span = worldModel.size * TILE_SIZE;
+      this.moonMesh.position.set(span + 14, 30, span + 14);
+      this.moonMesh.material.color.setHex(theme.moonColor ?? 0xfff5d6);
+      this.moonHalo?.position.copy(this.moonMesh.position);
+    }
 
     const stoneMat = new THREE.MeshStandardMaterial({
       map: createLunarStoneTexture(),
@@ -208,9 +229,9 @@ export class Scene3DView {
           this.doorMesh = new THREE.Mesh(
             new THREE.BoxGeometry(TILE_SIZE * 0.45, 3.4, TILE_SIZE),
             new THREE.MeshStandardMaterial({
-              color: 0x6e2a5c,
-              emissive: 0x5c184e,
-              emissiveIntensity: 0.75,
+              color: theme.doorColor ?? 0x6e2a5c,
+              emissive: theme.doorEmissive ?? 0x5c184e,
+              emissiveIntensity: 0.78,
               metalness: 0.45,
             })
           );
@@ -220,8 +241,8 @@ export class Scene3DView {
       }
     }
 
-    const pawMat = new THREE.MeshBasicMaterial({ color: 0xffb8dc, transparent: true, opacity: 0.5 });
-    PAW_HINT_COORDS.forEach(([px, pz]) => {
+    const pawMat = new THREE.MeshBasicMaterial({ color: 0xffb8dc, transparent: true, opacity: 0.48 });
+    (worldModel.pawHints || []).forEach(([px, pz]) => {
       const paw = new THREE.Mesh(new THREE.CircleGeometry(0.28, 10), pawMat);
       paw.rotation.x = -Math.PI / 2;
       paw.position.set(px * TILE_SIZE, 0.03, pz * TILE_SIZE);
@@ -229,13 +250,13 @@ export class Scene3DView {
     });
 
     const haloTex = createGlowTexture('rgba(255,208,115,0.85)');
-    LANTERN_COORDS.forEach(([lx, lz]) => {
+    (worldModel.lanterns || []).forEach(([lx, lz]) => {
       const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, transparent: true }));
       halo.scale.set(2.0, 2.0, 1);
       halo.position.set(lx * TILE_SIZE - 1.2, 2.4, lz * TILE_SIZE - 1.2);
       this.worldGroup.add(halo);
 
-      const light = new THREE.PointLight(0xffbd63, 0.85, 12);
+      const light = new THREE.PointLight(0xffbd63, 0.85, 13);
       light.position.set(lx * TILE_SIZE - 1.2, 2.4, lz * TILE_SIZE - 1.2);
       this.worldGroup.add(light);
       this.lanternLights.push(light);
@@ -266,12 +287,17 @@ export class Scene3DView {
         const mesh = buildEnemyMesh(obj.gx, obj.gz, obj.key, obj.isBoss);
         this.worldGroup.add(mesh);
         this.objectMeshes.set(obj.id, mesh);
+      } else if (obj.type === 'portal') {
+        const mesh = buildLevelPortalMesh(obj.gx, obj.gz, theme.portalGlow);
+        this.worldGroup.add(mesh);
+        this.portalMesh = mesh;
+        this.objectMeshes.set(obj.id, mesh);
+      } else if (obj.type === 'sadcat') {
+        this.sadCat = buildSadCatSanctuary(obj.gx, obj.gz);
+        this.worldGroup.add(this.sadCat.light);
+        this.worldGroup.add(this.sadCat.group);
       }
     });
-
-    this.sadCat = buildSadCatSanctuary(SAD_CAT_COORDS.gx, SAD_CAT_COORDS.gz);
-    this.worldGroup.add(this.sadCat.light);
-    this.worldGroup.add(this.sadCat.group);
   }
 
   removeObjectMesh(id) {
@@ -290,6 +316,14 @@ export class Scene3DView {
   }
 
   showReunionCelebration() {
+    if (this.portalMesh) {
+      const { outerRing, innerRing, vortex } = this.portalMesh.userData;
+      outerRing.rotation.z = now * 0.0012;
+      innerRing.rotation.z = -now * 0.0022;
+      innerRing.rotation.y = Math.sin(now * 0.002) * 0.45;
+      vortex.scale.setScalar(0.95 + Math.sin(now * 0.005) * 0.06);
+    }
+
     if (this.sadCat) {
       this.sadCat.tear.visible = false;
       this.sadCat.ears.forEach((ear, i) => {
@@ -300,7 +334,10 @@ export class Scene3DView {
     }
 
     if (!this.heart3DGroup) {
-      this.heart3DGroup = buildReunionHearts3D(SAD_CAT_COORDS.gx, SAD_CAT_COORDS.gz);
+      this.heart3DGroup = buildReunionHearts3D(
+        this.currentGoalCoords.gx,
+        this.currentGoalCoords.gz
+      );
       this.worldGroup.add(this.heart3DGroup);
     }
   }
@@ -377,12 +414,20 @@ export class Scene3DView {
     u.figure.rotation.z = Math.sin(t * 0.7) * 0.045;
 
     if (u.leftArm) {
-      u.leftArm.rotation.x = Math.sin(t * 1.4) * 0.22;
-      u.leftArm.rotation.z = Math.cos(t * 1.1) * 0.12;
+      if (u.key === 'desvelo') {
+        u.leftArm.rotation.z = Math.sin(t * 2.2) * 0.36;
+      } else {
+        u.leftArm.rotation.x = Math.sin(t * 1.4) * 0.22;
+        u.leftArm.rotation.z = Math.cos(t * 1.1) * 0.12;
+      }
     }
     if (u.rightArm) {
-      u.rightArm.rotation.x = Math.sin(t * 1.4 + Math.PI) * 0.22;
-      u.rightArm.rotation.z = -Math.cos(t * 1.1) * 0.12;
+      if (u.key === 'desvelo') {
+        u.rightArm.rotation.z = -Math.sin(t * 2.2) * 0.36;
+      } else {
+        u.rightArm.rotation.x = Math.sin(t * 1.4 + Math.PI) * 0.22;
+        u.rightArm.rotation.z = -Math.cos(t * 1.1) * 0.12;
+      }
     }
     if (u.head) {
       u.head.rotation.y = Math.sin(t * 0.9) * 0.14;
@@ -401,8 +446,8 @@ export class Scene3DView {
       }
     }
     if (u.orbitGroup) {
-      if (u.key === 'soledad') {
-        u.orbitGroup.rotation.z = now * 0.0009;
+      if (u.key === 'soledad' || u.key === 'nostalgia') {
+        u.orbitGroup.rotation.z = now * 0.001;
       } else {
         u.orbitGroup.rotation.y = now * 0.0018;
       }
@@ -489,6 +534,14 @@ export class Scene3DView {
     this.cookingSteams.forEach((s) => {
       s.position.y = (now * 0.0005) % 0.45;
     });
+
+    if (this.portalMesh) {
+      const { outerRing, innerRing, vortex } = this.portalMesh.userData;
+      outerRing.rotation.z = now * 0.0012;
+      innerRing.rotation.z = -now * 0.0022;
+      innerRing.rotation.y = Math.sin(now * 0.002) * 0.45;
+      vortex.scale.setScalar(0.95 + Math.sin(now * 0.005) * 0.06);
+    }
 
     if (this.sadCat) {
       this.sadCat.group.position.y = Math.sin(now * 0.0025) * 0.05;

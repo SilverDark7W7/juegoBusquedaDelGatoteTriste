@@ -44,6 +44,21 @@ export class PlayerModel {
     this.emitChange();
   }
 
+  spawnAt(spawn, { resetKey = true, recoverRatio = 0 } = {}) {
+    this.x = spawn.gx * TILE_SIZE;
+    this.z = spawn.gz * TILE_SIZE;
+    this.yaw = spawn.yaw ?? -Math.PI / 2;
+    this.pitch = 0;
+    this.bobPhase = 0;
+    this.stepAccum = 0;
+    if (resetKey) this.hasKey = false;
+    if (recoverRatio > 0) {
+      this.hp = Math.min(this.maxHp, this.hp + Math.round(this.maxHp * recoverRatio));
+      this.mp = Math.min(this.maxMp, this.mp + Math.round(this.maxMp * recoverRatio));
+    }
+    this.emitChange();
+  }
+
   emitChange() {
     this.bus?.emit('player:changed', this);
   }
@@ -163,6 +178,20 @@ export class PlayerModel {
       this.atk += 6;
     } else if (reward === 'key') {
       this.hasKey = true;
+    } else if (reward === 'elixir') {
+      this.maxHp += 15;
+      this.hp = Math.min(this.maxHp, this.hp + 15);
+      this.atk += 4;
+    } else if (reward === 'charm') {
+      this.maxHp += 20;
+      this.hp = Math.min(this.maxHp, this.hp + 20);
+      this.def += 4;
+    } else if (reward === 'blessing') {
+      this.maxHp += 25;
+      this.hp = this.maxHp;
+      this.mp = this.maxMp;
+      this.atk += 6;
+      this.def += 4;
     }
     this.emitChange();
   }

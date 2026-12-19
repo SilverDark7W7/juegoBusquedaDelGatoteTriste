@@ -1,5 +1,15 @@
 import { LASANA_SEQUENCE } from '../../models/CookingModel.js';
 
+function actionHintHtml(text, tone = 'amber') {
+  const styles = {
+    amber: 'bg-amber-500/20 border-amber-300/60 text-amber-100',
+    emerald: 'bg-emerald-500/25 border-emerald-300/80 text-emerald-100',
+    sky: 'bg-sky-500/20 border-sky-300/70 text-sky-100',
+    rose: 'bg-rose-500/25 border-rose-300/75 text-rose-100',
+  };
+  return `<div id="cook-live-hint" class="w-full max-w-sm px-2.5 py-1 rounded-xl border text-[11px] font-bold text-center transition-all ${styles[tone] || styles.amber}">${text}</div>`;
+}
+
 export class CookingView {
   constructor() {
     this.modal = document.getElementById('cooking-modal');
@@ -25,6 +35,19 @@ export class CookingView {
     this.modal.classList.add('hidden');
     this.modal.classList.remove('flex');
     this.stageEl.innerHTML = '';
+  }
+
+  setLiveHint(text, tone = 'amber') {
+    const el = this.stageEl.querySelector('#cook-live-hint');
+    if (!el) return;
+    const styles = {
+      amber: 'bg-amber-500/20 border-amber-300/60 text-amber-100',
+      emerald: 'bg-emerald-500/25 border-emerald-300/80 text-emerald-100',
+      sky: 'bg-sky-500/20 border-sky-300/70 text-sky-100',
+      rose: 'bg-rose-500/25 border-rose-300/75 text-rose-100',
+    };
+    el.className = `w-full max-w-sm px-2.5 py-1 rounded-xl border text-[11px] font-bold text-center transition-all ${styles[tone] || styles.amber}`;
+    el.textContent = text;
   }
 
   syncHeader(snapshot) {
@@ -62,21 +85,28 @@ export class CookingView {
   renderChocolatePhase1(snapshot, { onAddBar, onPourMilk }) {
     this.syncHeader(snapshot);
     const { barsAdded, milkLevel } = snapshot.state;
+    const barsLeft = barsAdded.filter((b) => !b).length;
 
     this.stageEl.innerHTML = `
       <div class="w-full flex flex-col items-center gap-2.5">
+        ${actionHintHtml(
+          barsLeft > 0
+            ? `👉 Toca las ${barsLeft} tabletas de chocolate y luego mantén pulsado 🥛 Verter`
+            : '👉 ¡Ahora mantén pulsado (o toca varias veces) 🥛 Verter hasta 100%!',
+          barsLeft > 0 ? 'amber' : 'emerald'
+        )}
         <div class="flex items-center justify-center gap-3 sm:gap-4 w-full">
           <div class="flex flex-col items-center gap-1.5">
-            <span class="text-[10px] font-bold text-amber-200 uppercase">Tabletas</span>
+            <span class="text-[10px] font-bold text-amber-200 uppercase">1. Tabletas</span>
             <div class="flex gap-1.5">
               ${barsAdded
                 .map(
                   (used, i) => `
-                  <button data-bar="${i}" ${used ? 'disabled' : ''} class="choc-bar-btn px-2.5 py-2 rounded-xl border text-xl transition-transform ${
+                  <button data-bar="${i}" ${used ? 'disabled' : ''} class="choc-bar-btn px-2.5 py-2 rounded-xl border-2 text-xl transition-transform ${
                     used
-                      ? 'bg-black/25 border-amber-900/40 opacity-30'
-                      : 'bg-[#542815] border-amber-400/70 hover:scale-110 active:scale-90 cursor-pointer shadow'
-                  }">🍫</button>`
+                      ? 'bg-emerald-950/35 border-emerald-400/50 opacity-45'
+                      : 'bg-[#542815] border-amber-300 ring-2 ring-amber-300/60 hover:scale-110 active:scale-90 cursor-pointer shadow animate-pulse'
+                  }">${used ? '✓' : '🍫'}</button>`
                 )
                 .join('')}
             </div>
@@ -90,14 +120,15 @@ export class CookingView {
           </div>
 
           <div class="flex flex-col items-center gap-1.5">
-            <span id="milk-pct-label" class="text-[10px] font-bold text-sky-200 uppercase">Leche ${Math.round(milkLevel)}%</span>
-            <button id="btn-pour-milk" ${milkLevel >= 100 ? 'disabled' : ''} class="rose-btn px-3 py-2 text-xs flex flex-col items-center">
+            <span id="milk-pct-label" class="text-[10px] font-bold text-sky-200 uppercase">2. Leche ${Math.round(milkLevel)}%</span>
+            <button id="btn-pour-milk" ${milkLevel >= 100 ? 'disabled' : ''} class="rose-btn px-3 py-2 text-xs flex flex-col items-center ${
+              barsLeft === 0 && milkLevel < 100 ? 'ring-2 ring-emerald-300 animate-pulse' : ''
+            }">
               <span class="text-xl leading-none">🥛</span>
-              <span class="mt-0.5">Verter</span>
+              <span class="mt-0.5">${milkLevel >= 100 ? '✓ Lista' : 'Mantener'}</span>
             </button>
           </div>
         </div>
-        <p class="text-[11px] text-purple-200/85">Toca las 3 tabletas y mantén pulsado <strong>Verter</strong> para llenar la olla.</p>
       </div>
     `;
 
@@ -124,7 +155,7 @@ export class CookingView {
           return;
         }
         onPourMilk();
-      }, 150);
+      }, 135);
     };
     pourBtn.addEventListener('pointerdown', startPour);
     pourBtn.addEventListener('pointerup', stopPour);
@@ -137,6 +168,7 @@ export class CookingView {
     this.syncHeader(snapshot);
     const { barsAdded, milkLevel } = snapshot.state;
     const barsCount = barsAdded.filter(Boolean).length;
+    const barsLeft = 3 - barsCount;
     const liquidColor =
       barsCount === 0 ? '#f6ebd4' : barsCount === 1 ? '#b8835a' : barsCount === 2 ? '#7c4523' : '#4a2310';
 
@@ -146,18 +178,35 @@ export class CookingView {
       liq.style.background = liquidColor;
     }
     const milkLabel = this.stageEl.querySelector('#milk-pct-label');
-    if (milkLabel) milkLabel.textContent = `Leche ${Math.round(milkLevel)}%`;
+    if (milkLabel) milkLabel.textContent = `2. Leche ${Math.round(milkLevel)}%`;
 
     const pourBtn = this.stageEl.querySelector('#btn-pour-milk');
-    if (pourBtn && milkLevel >= 100) pourBtn.disabled = true;
+    if (pourBtn) {
+      if (milkLevel >= 100) {
+        pourBtn.disabled = true;
+        pourBtn.classList.remove('ring-2', 'ring-emerald-300', 'animate-pulse');
+      } else if (barsLeft === 0) {
+        pourBtn.classList.add('ring-2', 'ring-emerald-300', 'animate-pulse');
+      }
+    }
 
     barsAdded.forEach((used, idx) => {
       const btn = this.stageEl.querySelector(`[data-bar="${idx}"]`);
       if (btn && used) {
         btn.disabled = true;
-        btn.classList.add('opacity-30');
+        btn.textContent = '✓';
+        btn.classList.remove('animate-pulse', 'ring-2', 'ring-amber-300/60');
+        btn.classList.add('opacity-45');
       }
     });
+
+    if (barsLeft > 0 && milkLevel < 100) {
+      this.setLiveHint(`👉 Faltan ${barsLeft} tabletas de chocolate y llenar la leche (${Math.round(milkLevel)}%)`, 'amber');
+    } else if (barsLeft > 0) {
+      this.setLiveHint(`👉 ¡Leche lista! Ahora toca las ${barsLeft} tabletas de 🍫`, 'emerald');
+    } else {
+      this.setLiveHint(`👉 ¡Mantén pulsado 🥛 Mantener hasta llenar la leche (${Math.round(milkLevel)}%)!`, 'emerald');
+    }
   }
 
   renderChocolatePhase2(snapshot, { onStokeFire, onWhisk }) {
@@ -166,22 +215,24 @@ export class CookingView {
 
     this.stageEl.innerHTML = `
       <div class="w-full flex flex-col items-center gap-2">
+        ${actionHintHtml('✨ ¡Fuego ideal! Mueve el dedo/mouse ⇄ sobre la olla o toca Batir', 'emerald')}
         <div class="w-full max-w-xs">
           <div class="flex justify-between text-[10px] font-bold mb-0.5">
             <span class="text-sky-300">Frío</span>
-            <span class="text-amber-300">✨ Llama Ideal (38–78°)</span>
-            <span class="text-rose-400">Muy Alto</span>
+            <span class="text-emerald-300">✨ ZONA IDEAL (38–78°)</span>
+            <span class="text-rose-400">Alto</span>
           </div>
           <div class="relative h-4 rounded-full bg-slate-900 border border-amber-400/50 overflow-hidden">
-            <div class="absolute top-0 bottom-0 left-[38%] w-[40%] bg-amber-400/35 border-x border-amber-300"></div>
+            <div class="absolute top-0 bottom-0 left-[38%] w-[40%] bg-emerald-400/35 border-x-2 border-emerald-300"></div>
             <div id="choc-heat-bar" class="h-full bg-gradient-to-r from-orange-500 to-amber-300 transition-all duration-75" style="width:${snapshot.state.heat}%"></div>
           </div>
         </div>
 
-        <div id="molinillo-zone" class="relative w-48 h-28 rounded-full bg-[#4a2310] border-4 border-amber-500/80 flex items-center justify-center cursor-ew-resize overflow-hidden touch-none">
-          <div id="choc-foam-ring" class="absolute inset-2 rounded-full border-4 border-amber-100/70 transition-opacity" style="opacity:${snapshot.state.foam / 100}"></div>
+        <div id="molinillo-zone" class="relative w-52 h-28 rounded-full bg-[#4a2310] border-4 border-amber-500/80 flex flex-col items-center justify-center cursor-ew-resize overflow-hidden touch-none">
+          <div id="choc-foam-ring" class="absolute inset-2 rounded-full border-4 border-amber-100/75 transition-opacity" style="opacity:${snapshot.state.foam / 100}"></div>
           <div id="molinillo-stick" class="text-4xl transition-transform pointer-events-none">🪵☕</div>
-          <span id="choc-foam-pct" class="absolute bottom-1 text-[10px] font-extrabold text-amber-100 bg-black/45 px-2 rounded-full">Espuma ${Math.round(snapshot.state.foam)}%</span>
+          <span class="text-[9px] font-bold text-amber-200/90 pointer-events-none">⇄ Desliza lado a lado</span>
+          <span id="choc-foam-pct" class="absolute bottom-1 text-[10px] font-extrabold text-amber-100 bg-black/55 px-2 rounded-full">Espuma ${Math.round(snapshot.state.foam)}%</span>
         </div>
 
         <div class="flex gap-2">
@@ -215,6 +266,7 @@ export class CookingView {
       },
       { passive: true }
     );
+    this.updateChocolateLive(snapshot);
   }
 
   animateMolinillo() {
@@ -230,14 +282,15 @@ export class CookingView {
 
     this.stageEl.innerHTML = `
       <div class="w-full flex flex-col items-center gap-2">
+        ${actionHintHtml('✨ Mantén la barra en la zona verde y toca 🧀 Sumergir Queso', 'emerald')}
         <div class="w-full max-w-xs">
           <div class="flex justify-between text-[10px] font-bold mb-0.5">
-            <span class="text-sky-300">Tibio</span>
-            <span class="text-amber-300">✨ Punto Queso (38–80°)</span>
+            <span class="text-sky-300">Frío</span>
+            <span class="text-emerald-300">✨ ZONA IDEAL (38–80°)</span>
             <span class="text-rose-400">Hervor</span>
           </div>
           <div class="relative h-4 rounded-full bg-slate-900 border border-amber-400/50 overflow-hidden">
-            <div class="absolute top-0 bottom-0 left-[38%] w-[42%] bg-amber-400/35 border-x border-amber-300"></div>
+            <div class="absolute top-0 bottom-0 left-[38%] w-[42%] bg-emerald-400/35 border-x-2 border-emerald-300"></div>
             <div id="choc-heat-bar" class="h-full bg-gradient-to-r from-orange-500 to-amber-300 transition-all duration-75" style="width:${heat}%"></div>
           </div>
         </div>
@@ -258,17 +311,48 @@ export class CookingView {
 
     this.stageEl.querySelector('#btn-choc-heat').addEventListener('click', onStokeFire);
     this.stageEl.querySelector('#btn-drop-cheese').addEventListener('click', onDropCheese);
+    this.updateChocolateLive(snapshot);
   }
 
   updateChocolateLive(snapshot, shakePot = false) {
     this.syncHeader(snapshot);
+    const { heat, foam } = snapshot.state;
+    const maxSweet = snapshot.phase === 3 ? 80 : 78;
+    const isCold = heat < 38;
+    const isHot = heat > maxSweet;
+    const inSweet = !isCold && !isHot;
+
     const bar = this.stageEl.querySelector('#choc-heat-bar');
-    if (bar) bar.style.width = `${snapshot.state.heat}%`;
+    if (bar) bar.style.width = `${heat}%`;
 
     const foamRing = this.stageEl.querySelector('#choc-foam-ring');
     const foamPct = this.stageEl.querySelector('#choc-foam-pct');
-    if (foamRing) foamRing.style.opacity = `${snapshot.state.foam / 100}`;
-    if (foamPct) foamPct.textContent = `Espuma ${Math.round(snapshot.state.foam)}%`;
+    if (foamRing) foamRing.style.opacity = `${foam / 100}`;
+    if (foamPct) foamPct.textContent = `Espuma ${Math.round(foam)}%`;
+
+    const heatBtn = this.stageEl.querySelector('#btn-choc-heat');
+    const actionBtn =
+      this.stageEl.querySelector('#btn-drop-cheese') || this.stageEl.querySelector('#btn-choc-whisk');
+
+    if (heatBtn) {
+      heatBtn.classList.toggle('ring-2', isCold);
+      heatBtn.classList.toggle('ring-amber-200', isCold);
+      heatBtn.classList.toggle('animate-pulse', isCold);
+    }
+    if (actionBtn) {
+      actionBtn.classList.toggle('ring-2', inSweet);
+      actionBtn.classList.toggle('ring-emerald-300', inSweet);
+    }
+
+    if (isCold) {
+      this.setLiveHint('❄️ ¡Fuego muy bajo! Pulsa 🔥 Avivar Llama primero', 'sky');
+    } else if (isHot) {
+      this.setLiveHint('🔥 ¡Muy caliente! Espera un segundo a que baje a la zona verde', 'rose');
+    } else if (snapshot.phase === 2) {
+      this.setLiveHint('✨ ¡Fuego ideal! Desliza ⇄ sobre la olla o toca 🌀 Batir', 'emerald');
+    } else {
+      this.setLiveHint('✨ ¡FUEGO IDEAL! Toca 🧀 Sumergir Queso ahora', 'emerald');
+    }
 
     if (shakePot) {
       const pot = this.stageEl.querySelector('#choc-cheese-pot') || this.stageEl.querySelector('#molinillo-zone');
@@ -289,25 +373,34 @@ export class CookingView {
 
     this.stageEl.innerHTML = `
       <div class="w-full max-w-xs flex flex-col items-center gap-2.5">
+        ${actionHintHtml(
+          shellPiece
+            ? '⚠️ ¡Cayó una cascarita! Toca el botón rojo para quitarla'
+            : '👉 Pulsa 🥚 Cascar cuando la barrita blanca cruce la ZONA VERDE',
+          shellPiece ? 'rose' : 'amber'
+        )}
+
         <div class="relative w-44 h-24 rounded-b-full bg-slate-800/90 border-4 border-pink-300/60 flex items-center justify-center gap-1.5">
           ${Array.from({ length: cracked })
             .map(() => '<span class="text-3xl">🍳</span>')
             .join('')}
           ${
             shellPiece
-              ? '<button id="btn-remove-shell" class="absolute -top-2 right-2 bg-amber-100 text-slate-900 text-xs font-extrabold px-2 py-1 rounded-full border-2 border-rose-500 animate-bounce cursor-pointer">🪨 ¡Quitar cascarita!</button>'
+              ? '<button id="btn-remove-shell" class="absolute -top-2 right-0 bg-rose-500 text-white text-xs font-extrabold px-2.5 py-1 rounded-full border-2 border-amber-200 animate-bounce cursor-pointer shadow">🪨 ¡Quitar cáscara!</button>'
               : ''
           }
           ${cracked === 0 ? '<span class="text-xs text-purple-200/75">Tazón listo</span>' : ''}
         </div>
 
         <div class="relative w-full h-5 bg-slate-900 rounded-full border border-amber-400/50 overflow-hidden">
-          <div class="absolute top-0 bottom-0 left-[34%] w-[32%] bg-emerald-400/45 border-x-2 border-emerald-300"></div>
-          <div id="egg-sweet-needle" class="absolute top-0 bottom-0 w-3 bg-amber-200 rounded-full shadow" style="left:${sweetPos}%"></div>
+          <div class="absolute top-0 bottom-0 left-[34%] w-[32%] bg-emerald-400/50 border-x-2 border-emerald-200"></div>
+          <div id="egg-sweet-needle" class="absolute top-0 bottom-0 w-3.5 bg-white rounded-full shadow-[0_0_8px_#fff]" style="left:${sweetPos}%"></div>
         </div>
 
-        <button id="btn-crack-egg" class="gold-btn px-6 py-2 text-xs sm:text-sm">
-          ${shellPiece ? '🪨 Quitar cascarita primero' : `🥚 Cascar Huevito (${cracked}/3)`}
+        <button id="btn-crack-egg" class="gold-btn px-6 py-2 text-xs sm:text-sm transition-transform ${
+          shellPiece ? 'opacity-65' : ''
+        }">
+          ${shellPiece ? '🪨 Quitar cascarita' : `🥚 Cascar Huevito (${cracked}/3)`}
         </button>
       </div>
     `;
@@ -315,11 +408,27 @@ export class CookingView {
     this.stageEl.querySelector('#btn-crack-egg').addEventListener('click', onCrack);
     const shellBtn = this.stageEl.querySelector('#btn-remove-shell');
     if (shellBtn) shellBtn.addEventListener('click', onRemoveShell);
+    this.updateHuevosPhase1Needle(sweetPos, shellPiece);
   }
 
-  updateHuevosPhase1Needle(pos) {
+  updateHuevosPhase1Needle(pos, hasShell = false) {
     const n = this.stageEl.querySelector('#egg-sweet-needle');
     if (n) n.style.left = `${pos}%`;
+    if (hasShell) return;
+
+    const inGreen = pos >= 34 && pos <= 66;
+    const btn = this.stageEl.querySelector('#btn-crack-egg');
+    if (btn && !btn.textContent.includes('cascarita')) {
+      btn.classList.toggle('ring-4', inGreen);
+      btn.classList.toggle('ring-emerald-300', inGreen);
+      btn.classList.toggle('scale-105', inGreen);
+      this.setLiveHint(
+        inGreen
+          ? '✨ ¡EN LA ZONA VERDE — TOCA 🥚 CASCAR AHORA!'
+          : '⏱️ Espera a que la barrita entre a la zona verde…',
+        inGreen ? 'emerald' : 'amber'
+      );
+    }
   }
 
   renderHuevosPhase2(snapshot, { onWhisk, onSeason }) {
@@ -329,16 +438,18 @@ export class CookingView {
 
     this.stageEl.innerHTML = `
       <div class="w-full flex flex-col items-center gap-2.5">
-        <div id="egg-whisk-bowl" class="relative w-44 h-28 rounded-full border-4 border-amber-300/75 flex items-center justify-center cursor-ew-resize touch-none transition-colors"
+        ${actionHintHtml('👉 1. Bate hasta 100% (⇄ o botón) · 2. Agrega Sal y Mantequilla', 'amber')}
+        <div id="egg-whisk-bowl" class="relative w-48 h-28 rounded-full border-4 border-amber-300/80 flex flex-col items-center justify-center cursor-ew-resize touch-none transition-colors"
              style="background: radial-gradient(circle, #ffe473 ${Math.max(25, whisk)}%, #f7b731 100%);">
           <span id="egg-fork" class="text-4xl transition-transform pointer-events-none">🍴</span>
-          <span id="egg-whisk-pct" class="absolute bottom-1 text-[10px] font-extrabold text-slate-900 bg-white/80 px-2 rounded-full">Batido ${Math.round(whisk)}%</span>
+          <span class="text-[9px] font-extrabold text-slate-900/80 pointer-events-none">⇄ Desliza o pulsa Batir</span>
+          <span id="egg-whisk-pct" class="absolute bottom-1 text-[10px] font-extrabold text-slate-900 bg-white/85 px-2 rounded-full">Batido ${Math.round(whisk)}%</span>
         </div>
 
         <div class="flex flex-wrap justify-center gap-2">
-          <button id="btn-egg-whisk" class="gold-btn px-3 py-1.5 text-xs">🌀 Batir</button>
-          <button id="btn-egg-salt" ${salted ? 'disabled' : ''} class="rose-btn px-3 py-1.5 text-xs">${salted ? '✅ Con Sal' : '🧂 Pizca de Sal'}</button>
-          <button id="btn-egg-butter" ${buttered ? 'disabled' : ''} class="pad-btn px-3 py-1.5 text-xs font-bold">${buttered ? '✅ Mantequilla' : '🧈 Mantequilla'}</button>
+          <button id="btn-egg-whisk" class="gold-btn px-3.5 py-1.5 text-xs ${whisk < 100 ? 'ring-2 ring-amber-200' : 'opacity-60'}">${whisk >= 100 ? '✅ Batido' : '🌀 Batir'}</button>
+          <button id="btn-egg-salt" ${salted ? 'disabled' : ''} class="rose-btn px-3.5 py-1.5 text-xs ${!salted ? 'ring-2 ring-pink-200' : 'opacity-50'}">${salted ? '✅ Con Sal' : '🧂 Añadir Sal'}</button>
+          <button id="btn-egg-butter" ${buttered ? 'disabled' : ''} class="pad-btn px-3.5 py-1.5 text-xs font-bold ${!buttered ? 'ring-2 ring-amber-300' : 'opacity-50'}">${buttered ? '✅ Mantequilla' : '🧈 Añadir Mantequilla'}</button>
         </div>
       </div>
     `;
@@ -373,6 +484,7 @@ export class CookingView {
       },
       { passive: true }
     );
+    this.updateHuevosPhase2Live(snapshot);
   }
 
   updateHuevosPhase2Live(snapshot) {
@@ -385,15 +497,34 @@ export class CookingView {
     }
     if (pct) pct.textContent = `Batido ${Math.round(whisk)}%`;
 
+    const whiskBtn = this.stageEl.querySelector('#btn-egg-whisk');
+    if (whiskBtn && whisk >= 100) {
+      whiskBtn.textContent = '✅ Batido';
+      whiskBtn.classList.remove('ring-2', 'ring-amber-200');
+      whiskBtn.classList.add('opacity-55');
+    }
+
     const saltBtn = this.stageEl.querySelector('#btn-egg-salt');
     if (saltBtn && salted) {
       saltBtn.disabled = true;
       saltBtn.textContent = '✅ Con Sal';
+      saltBtn.classList.remove('ring-2', 'ring-pink-200');
+      saltBtn.classList.add('opacity-50');
     }
     const butterBtn = this.stageEl.querySelector('#btn-egg-butter');
     if (butterBtn && buttered) {
       butterBtn.disabled = true;
       butterBtn.textContent = '✅ Mantequilla';
+      butterBtn.classList.remove('ring-2', 'ring-amber-300');
+      butterBtn.classList.add('opacity-50');
+    }
+
+    const pending = [];
+    if (whisk < 100) pending.push(`Batir (${Math.round(whisk)}%)`);
+    if (!salted) pending.push('🧂 Sal');
+    if (!buttered) pending.push('🧈 Mantequilla');
+    if (pending.length > 0) {
+      this.setLiveHint(`👉 Falta: ${pending.join(' · ')}`, whisk >= 100 ? 'emerald' : 'amber');
     }
   }
 
@@ -403,25 +534,12 @@ export class CookingView {
 
     this.stageEl.innerHTML = `
       <div class="w-full flex flex-col items-center gap-2">
-        <div id="egg-skillet" class="relative w-56 h-32 rounded-[2.2rem] bg-slate-900 border-4 border-amber-400/75 shadow-inner overflow-hidden touch-none">
+        ${actionHintHtml('👉 Espera a que cada bolita muestre 🥄 ¡YA! y tócala antes de que se queme', 'amber')}
+        <div id="egg-skillet" class="relative w-60 h-32 rounded-[2.2rem] bg-slate-900 border-4 border-amber-400/75 shadow-inner overflow-hidden touch-none">
           ${panSpots
             .map((spot) => {
-              const bg = spot.folded
-                ? '#ffd966'
-                : spot.cook > 100
-                  ? '#9c4a1a'
-                  : spot.cook >= 55
-                    ? '#ffc83d'
-                    : '#fff3b0';
-              const ring = spot.folded
-                ? 'border-emerald-300 opacity-85'
-                : spot.cook >= 55
-                  ? 'border-white animate-pulse scale-110'
-                  : 'border-amber-200/40';
-              return `<button data-spot="${spot.id}" class="pan-spot-btn absolute -translate-x-1/2 -translate-y-1/2 w-11 h-11 rounded-full border-2 font-bold text-xs flex items-center justify-center transition-all cursor-pointer"
-                style="left:${spot.x}%; top:${spot.y}%; background:${bg}; color:#2a1700;">
-                ${spot.folded ? '✨' : spot.cook >= 55 ? '🥄' : '…'}
-              </button>`;
+              return `<button data-spot="${spot.id}" class="pan-spot-btn absolute -translate-x-1/2 -translate-y-1/2 w-12 h-12 rounded-full border-2 font-extrabold text-[10px] leading-tight flex flex-col items-center justify-center transition-all cursor-pointer"
+                style="left:${spot.x}%; top:${spot.y}%;"></button>`;
             })
             .join('')}
         </div>
@@ -430,7 +548,11 @@ export class CookingView {
           <span class="text-[10px] font-bold text-amber-200">🔥 Sartén: <strong id="pan-heat-val">${Math.round(panHeat)}°</strong></span>
           <button id="btn-pan-heat" class="gold-btn px-3 py-1 text-xs">🔥 Subir Fuego</button>
         </div>
-        <p class="text-[10px] text-pink-200/90">Toca o desliza sobre cada burbuja con <strong>🥄</strong> cuando esté dorada para doblarla esponjosa.</p>
+        <div class="flex gap-3 text-[10px] text-purple-200/90">
+          <span>⏳ Cocinando</span>
+          <span class="text-emerald-300 font-bold">🥄 ¡Toca ya!</span>
+          <span class="text-amber-300">✓ Lista</span>
+        </div>
       </div>
     `;
 
@@ -457,27 +579,54 @@ export class CookingView {
     );
 
     this.stageEl.querySelector('#btn-pan-heat').addEventListener('click', onStokePan);
+    this.updateHuevosPhase3Spots(snapshot);
   }
 
   updateHuevosPhase3Spots(snapshot) {
     this.syncHeader(snapshot);
+    const { panSpots, panHeat } = snapshot.state;
     const heatEl = this.stageEl.querySelector('#pan-heat-val');
-    if (heatEl) heatEl.textContent = `${Math.round(snapshot.state.panHeat)}°`;
+    if (heatEl) heatEl.textContent = `${Math.round(panHeat)}°`;
 
-    snapshot.state.panSpots.forEach((spot) => {
+    let readyCount = 0;
+    let dangerCount = 0;
+
+    panSpots.forEach((spot) => {
       const btn = this.stageEl.querySelector(`[data-spot="${spot.id}"]`);
       if (!btn) return;
+      const isReady = !spot.folded && spot.cook >= 55 && spot.cook <= 100;
+      const isDanger = !spot.folded && spot.cook > 100;
+      if (isReady) readyCount++;
+      if (isDanger) dangerCount++;
+
       const bg = spot.folded
-        ? '#ffd966'
-        : spot.cook > 100
-          ? '#9c4a1a'
-          : spot.cook >= 55
-            ? '#ffc83d'
-            : '#fff3b0';
+        ? '#52b788'
+        : isDanger
+          ? '#d9480f'
+          : isReady
+            ? '#ffd43b'
+            : '#fff3bf';
       btn.style.background = bg;
-      btn.textContent = spot.folded ? '✨' : spot.cook >= 55 ? '🥄' : '…';
-      btn.classList.toggle('animate-pulse', !spot.folded && spot.cook >= 55);
+      btn.style.color = spot.folded || isDanger ? '#ffffff' : '#2a1700';
+      btn.style.borderColor = spot.folded ? '#b7e4c7' : isDanger ? '#ffc9c9' : isReady ? '#ffffff' : '#ffe066';
+      btn.innerHTML = spot.folded
+        ? '<span>✓</span>'
+        : isDanger
+          ? '<span>🔥</span><span>¡YA!</span>'
+          : isReady
+            ? '<span>🥄</span><span>¡YA!</span>'
+            : '<span>⏳</span>';
+      btn.classList.toggle('animate-pulse', isReady || isDanger);
+      btn.classList.toggle('scale-110', isReady || isDanger);
     });
+
+    if (dangerCount > 0) {
+      this.setLiveHint('🔥 ¡Toca YA las bolitas naranjas antes de que se quemen!', 'rose');
+    } else if (readyCount > 0) {
+      this.setLiveHint(`✨ ¡Hay ${readyCount} porción(es) listas! Tócalas con 🥄 ¡YA!`, 'emerald');
+    } else {
+      this.setLiveHint('⏳ Espera un segundito a que se doren y aparezca 🥄 ¡YA!', 'amber');
+    }
   }
 
   // ==========================================================
@@ -488,29 +637,31 @@ export class CookingView {
     const slicedThisDrag = new Set();
 
     this.stageEl.innerHTML = `
-      <div id="cutting-board" class="w-full max-w-sm bg-[#59361e] border-4 border-amber-700/80 rounded-2xl p-3 flex flex-col items-center gap-2 touch-none">
-        <div class="grid grid-cols-4 gap-2.5 w-full">
-          ${snapshot.state.tomatoes
-            .map((t) => {
-              const icon = t.cuts === 0 ? '🍅' : t.cuts === 1 ? '🔪🍅' : '✨';
-              const hint = t.cuts === 0 ? '2 cortes' : t.cuts === 1 ? '1 corte' : 'Picado';
-              return `<button data-tom="${t.id}" ${t.cuts >= 2 ? 'disabled' : ''} class="tom-slice-btn flex flex-col items-center justify-center p-2 rounded-xl border-2 border-dashed transition-all ${
-                t.cuts >= 2
-                  ? 'bg-emerald-950/40 border-emerald-400/50 opacity-50'
-                  : 'bg-amber-950/55 border-amber-300/70 hover:scale-105 cursor-crosshair'
-              }">
-                <span class="text-3xl pointer-events-none">${icon}</span>
-                <span class="text-[9px] font-bold text-amber-200 pointer-events-none">${hint}</span>
-              </button>`;
-            })
-            .join('')}
+      <div class="w-full flex flex-col items-center gap-2">
+        ${actionHintHtml('👉 Toca 2 veces cada tomate 🍅 (o desliza sobre ellos) para picarlos', 'amber')}
+        <div id="cutting-board" class="w-full max-w-sm bg-[#59361e] border-4 border-amber-700/80 rounded-2xl p-3 flex flex-col items-center gap-2 touch-none">
+          <div class="grid grid-cols-4 gap-2.5 w-full">
+            ${snapshot.state.tomatoes
+              .map((t) => {
+                const icon = t.cuts === 0 ? '🍅' : t.cuts === 1 ? '🔪🍅' : '✅';
+                const dots = t.cuts === 0 ? '○○' : t.cuts === 1 ? '●○' : '●●';
+                return `<button data-tom="${t.id}" ${t.cuts >= 2 ? 'disabled' : ''} class="tom-slice-btn flex flex-col items-center justify-center p-2 rounded-xl border-2 transition-all ${
+                  t.cuts >= 2
+                    ? 'bg-emerald-950/45 border-emerald-400/60 opacity-55'
+                    : 'bg-amber-950/60 border-amber-300 ring-1 ring-amber-200/50 hover:scale-105 active:scale-90 cursor-pointer'
+                }">
+                  <span class="text-3xl pointer-events-none">${icon}</span>
+                  <span class="text-[10px] font-extrabold text-amber-200 pointer-events-none">${dots}</span>
+                </button>`;
+              })
+              .join('')}
+          </div>
         </div>
-        <p class="text-[10px] text-amber-100/90">🔪 Desliza el dedo/mouse sobre cada tomate (o tócalo 2 veces) para picarlo en cubitos.</p>
       </div>
     `;
 
     const board = this.stageEl.querySelector('#cutting-board');
-    let pointerDown = false;
+    let dragging = false;
 
     const trySliceEl = (el) => {
       const btn = el?.closest?.('.tom-slice-btn');
@@ -523,39 +674,26 @@ export class CookingView {
 
     this.stageEl.querySelectorAll('.tom-slice-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
-        if (!slicedThisDrag.has(Number(btn.dataset.tom))) {
-          onSliceTomato(Number(btn.dataset.tom));
-        }
+        onSliceTomato(Number(btn.dataset.tom));
       });
     });
 
-    board.addEventListener('mousedown', () => {
-      pointerDown = true;
+    board.addEventListener('pointerdown', () => {
+      dragging = true;
       slicedThisDrag.clear();
     });
-    window.addEventListener('mouseup', () => {
-      pointerDown = false;
+    board.addEventListener('pointerup', () => {
+      dragging = false;
       slicedThisDrag.clear();
     });
-    board.addEventListener('mousemove', (e) => {
-      if (!pointerDown) return;
+    board.addEventListener('pointerleave', () => {
+      dragging = false;
+      slicedThisDrag.clear();
+    });
+    board.addEventListener('pointermove', (e) => {
+      if (!dragging || e.buttons === 0) return;
       trySliceEl(document.elementFromPoint(e.clientX, e.clientY));
     });
-    board.addEventListener(
-      'touchstart',
-      () => {
-        slicedThisDrag.clear();
-      },
-      { passive: true }
-    );
-    board.addEventListener(
-      'touchmove',
-      (e) => {
-        const t = e.touches[0];
-        if (t) trySliceEl(document.elementFromPoint(t.clientX, t.clientY));
-      },
-      { passive: true }
-    );
   }
 
   renderAtunPhase2(snapshot, { onPullCan, onFlakeTuna }) {
@@ -564,27 +702,32 @@ export class CookingView {
 
     this.stageEl.innerHTML = `
       <div class="w-full max-w-xs flex flex-col items-center gap-2.5">
+        ${actionHintHtml(
+          lidOpen < 100
+            ? '👉 Toca varias veces 💍 Tirar de la anilla para abrir la lata'
+            : '👉 ¡Lata abierta! Toca los 4 lomos de 🐟 para desmenuzarlos',
+          lidOpen < 100 ? 'amber' : 'emerald'
+        )}
         ${
           lidOpen < 100
             ? `
           <div class="w-44 h-24 rounded-2xl bg-slate-700 border-4 border-slate-300/80 flex flex-col items-center justify-center relative overflow-hidden">
-            <div class="absolute inset-y-0 left-0 bg-sky-950/90 transition-all" style="width:${lidOpen}%"></div>
+            <div class="absolute inset-y-0 left-0 bg-emerald-600/65 transition-all" style="width:${lidOpen}%"></div>
             <span class="relative z-10 text-3xl">🥫</span>
-            <span class="relative z-10 text-[10px] font-bold text-amber-200">Tapa abierta ${Math.round(lidOpen)}%</span>
+            <span class="relative z-10 text-[11px] font-extrabold text-white">Abierta ${Math.round(lidOpen)}%</span>
           </div>
-          <button id="btn-pull-can" class="gold-btn px-5 py-2 text-xs sm:text-sm">💍 Tirar de la anilla</button>
+          <button id="btn-pull-can" class="gold-btn px-5 py-2 text-xs sm:text-sm ring-2 ring-amber-200 animate-pulse">💍 Tirar de la anilla</button>
         `
             : `
-          <div class="text-xs font-bold text-emerald-300">✅ ¡Lata abierta! Desmenuza los 4 lomos de atún:</div>
           <div class="grid grid-cols-4 gap-2">
             ${flaked
               .map(
                 (done, i) => `
-              <button data-flake="${i}" ${done ? 'disabled' : ''} class="flake-btn p-2.5 rounded-xl border text-2xl transition-all ${
+              <button data-flake="${i}" ${done ? 'disabled' : ''} class="flake-btn p-2.5 rounded-xl border-2 text-2xl transition-all ${
                 done
-                  ? 'bg-emerald-950/40 border-emerald-400/50 opacity-45'
-                  : 'bg-rose-950/60 border-pink-300/70 hover:scale-110 cursor-pointer'
-              }">${done ? '✨' : '🐟'}</button>`
+                  ? 'bg-emerald-950/45 border-emerald-400/60 opacity-45'
+                  : 'bg-rose-950/60 border-pink-300 ring-2 ring-pink-300/60 hover:scale-110 cursor-pointer animate-pulse'
+              }">${done ? '✅' : '🐟'}</button>`
               )
               .join('')}
           </div>
@@ -608,19 +751,24 @@ export class CookingView {
 
     this.stageEl.innerHTML = `
       <div class="w-full max-w-xs flex flex-col items-center gap-2.5">
+        ${actionHintHtml(
+          readyToSeason
+            ? '✨ ¡Listo el salteado! Toca el botón para el toque final'
+            : `👉 Pulsa 🥄 Saltear cuando la barrita cruce la ZONA VERDE (${sauteHits}/3)`,
+          readyToSeason ? 'emerald' : 'amber'
+        )}
         <div id="atun-skillet" class="text-4xl transition-transform">🐟🍅🍳</div>
         ${
           !readyToSeason
             ? `
           <div class="relative w-full h-5 bg-slate-900 rounded-full border border-amber-400/50 overflow-hidden">
-            <div class="absolute top-0 bottom-0 left-[34%] w-[32%] bg-emerald-400/45 border-x-2 border-emerald-300"></div>
-            <div id="atun-needle" class="absolute top-0 bottom-0 w-3 bg-amber-200 rounded-full shadow" style="left:${mixPos}%"></div>
+            <div class="absolute top-0 bottom-0 left-[34%] w-[32%] bg-emerald-400/50 border-x-2 border-emerald-200"></div>
+            <div id="atun-needle" class="absolute top-0 bottom-0 w-3.5 bg-white rounded-full shadow-[0_0_8px_#fff]" style="left:${mixPos}%"></div>
           </div>
-          <button id="btn-atun-saute" class="gold-btn px-5 py-2 text-xs sm:text-sm">🥄 ¡Saltear en zona verde! (${sauteHits}/3)</button>
+          <button id="btn-atun-saute" class="gold-btn px-5 py-2 text-xs sm:text-sm transition-transform">🥄 Saltear (${sauteHits}/3)</button>
         `
             : `
-          <p class="text-xs text-emerald-300 font-bold">✨ ¡Sofreído al punto! Dale el toque final:</p>
-          <button id="btn-atun-season" class="rose-btn px-5 py-2 text-sm animate-bounce">🌿🍋 Espolvorear Orégano y Limón</button>
+          <button id="btn-atun-season" class="rose-btn px-5 py-2 text-sm ring-2 ring-emerald-300 animate-bounce">🌿🍋 Espolvorear Orégano y Limón</button>
         `
         }
       </div>
@@ -638,6 +786,7 @@ export class CookingView {
         }
         onSaute();
       });
+      this.updateAtunNeedle(mixPos);
     }
     const seasonBtn = this.stageEl.querySelector('#btn-atun-season');
     if (seasonBtn) seasonBtn.addEventListener('click', onFinishSeason);
@@ -646,6 +795,20 @@ export class CookingView {
   updateAtunNeedle(pos) {
     const n = this.stageEl.querySelector('#atun-needle');
     if (n) n.style.left = `${pos}%`;
+
+    const inGreen = pos >= 34 && pos <= 66;
+    const btn = this.stageEl.querySelector('#btn-atun-saute');
+    if (btn) {
+      btn.classList.toggle('ring-4', inGreen);
+      btn.classList.toggle('ring-emerald-300', inGreen);
+      btn.classList.toggle('scale-105', inGreen);
+      this.setLiveHint(
+        inGreen
+          ? '✨ ¡EN LA ZONA VERDE — TOCA 🥄 SALTEAR AHORA!'
+          : '⏱️ Espera a que la barrita blanca cruce el centro verde…',
+        inGreen ? 'emerald' : 'amber'
+      );
+    }
   }
 
   // ==========================================================
@@ -662,40 +825,46 @@ export class CookingView {
     };
     let lastSide = 0;
 
+    const btnState = (key) =>
+      expected?.key === key
+        ? 'ring-4 ring-emerald-300 scale-105 animate-pulse'
+        : 'opacity-40';
+
     this.stageEl.innerHTML = `
       <div class="w-full flex flex-col items-center gap-2">
-        <div class="text-xs text-amber-200">
-          Siguiente: <strong class="text-pink-300">${expected ? expected.label : 'Listo'}</strong>
-        </div>
+        ${actionHintHtml(
+          expected
+            ? expected.mode === 'tap'
+              ? `👉 Toca el botón resaltado: ${expected.label}`
+              : `👉 ${expected.label}: toca el botón resaltado o desliza ⇄ en el molde`
+            : '✅ ¡Capas completas!',
+          'emerald'
+        )}
 
-        <div id="lasana-dish" class="relative w-52 h-24 bg-slate-900/85 border-2 border-amber-400/70 rounded-xl flex flex-col-reverse p-1.5 gap-0.5 overflow-hidden touch-none ${
-          expected?.mode === 'spread' ? 'cursor-ew-resize ring-2 ring-pink-400/60' : ''
+        <div id="lasana-dish" class="relative w-56 h-24 bg-slate-900/85 border-2 border-amber-400/75 rounded-xl flex flex-col-reverse p-1.5 gap-0.5 overflow-hidden touch-none ${
+          expected?.mode === 'spread' ? 'cursor-ew-resize ring-2 ring-pink-400/70' : ''
         }">
           ${layers.map((k) => `<div class="w-full h-2.5 rounded ${layerColors[k]}"></div>`).join('')}
           ${
             expected?.mode === 'spread'
-              ? `<div class="absolute inset-x-1.5 top-1.5 h-3 bg-black/50 rounded-full overflow-hidden">
+              ? `<div class="absolute inset-x-1.5 top-1.5 h-3.5 bg-black/60 rounded-full overflow-hidden border border-white/25">
                   <div id="las-spread-bar" class="h-full ${layerColors[expected.key]} transition-all duration-75" style="width:${spreadPct}%"></div>
-                </div>`
+                </div>
+                <span class="absolute top-6 inset-x-0 text-center text-[9px] font-bold text-pink-100 pointer-events-none">⇄ Desliza aquí para esparcir</span>`
               : ''
           }
         </div>
 
         <div class="flex gap-2">
-          <button data-ing="pasta" class="las-act-btn gold-btn px-3 py-1.5 text-xs">🟨 Pasta</button>
-          <button data-ing="salsa" class="las-act-btn rose-btn px-3 py-1.5 text-xs">🍅 Boloñesa</button>
-          <button data-ing="bechamel" class="las-act-btn pad-btn px-3 py-1.5 text-xs font-bold">🥛 Bechamel</button>
+          <button data-ing="pasta" class="las-act-btn gold-btn px-3 py-1.5 text-xs transition-all ${btnState('pasta')}">${expected?.key === 'pasta' ? '👉 ' : ''}🟨 Pasta</button>
+          <button data-ing="salsa" class="las-act-btn rose-btn px-3 py-1.5 text-xs transition-all ${btnState('salsa')}">${expected?.key === 'salsa' ? '👉 ' : ''}🍅 Boloñesa</button>
+          <button data-ing="bechamel" class="las-act-btn pad-btn px-3 py-1.5 text-xs font-bold transition-all ${btnState('bechamel')}">${expected?.key === 'bechamel' ? '👉 ' : ''}🥛 Bechamel</button>
         </div>
-        ${
-          expected?.mode === 'spread'
-            ? '<p class="text-[10px] text-pink-200/85">Desliza el cucharón sobre el molde (o pulsa el ingrediente) para esparcir parejo.</p>'
-            : ''
-        }
       </div>
     `;
 
     this.stageEl.querySelectorAll('.las-act-btn').forEach((btn) => {
-      btn.addEventListener('click', () => onLayerAction(btn.dataset.ing, 34));
+      btn.addEventListener('click', () => onLayerAction(btn.dataset.ing, 35));
     });
 
     if (expected?.mode === 'spread') {
@@ -705,7 +874,7 @@ export class CookingView {
         const side = clientX < rect.left + rect.width / 2 ? -1 : 1;
         if (side !== lastSide) {
           lastSide = side;
-          onLayerAction(expected.key, 22);
+          onLayerAction(expected.key, 24);
         }
       };
       dish.addEventListener('mousemove', (e) => {
@@ -733,13 +902,15 @@ export class CookingView {
 
     this.stageEl.innerHTML = `
       <div class="w-full flex flex-col items-center gap-2.5">
-        <div id="grater-zone" class="relative w-44 h-28 rounded-2xl bg-gradient-to-b from-slate-400/35 to-slate-700/60 border-2 border-slate-300/70 flex flex-col items-center justify-center cursor-ns-resize touch-none overflow-hidden">
+        ${actionHintHtml('👉 Desliza ⇅ arriba y abajo sobre el rallador (o toca el botón Rallar)', 'amber')}
+        <div id="grater-zone" class="relative w-48 h-28 rounded-2xl bg-gradient-to-b from-slate-400/35 to-slate-700/60 border-2 border-amber-300/80 flex flex-col items-center justify-center cursor-ns-resize touch-none overflow-hidden">
           <div id="cheese-block" class="text-4xl transition-transform pointer-events-none">🧀</div>
-          <div class="text-[10px] font-extrabold text-amber-100 bg-black/50 px-2 py-0.5 rounded-full mt-1">
+          <span class="text-[9px] font-bold text-amber-200 pointer-events-none">⇅ Desliza arriba/abajo</span>
+          <div class="text-[10px] font-extrabold text-amber-100 bg-black/55 px-2 py-0.5 rounded-full mt-1">
             Queso rallado: <span id="grate-pct">${Math.round(snapshot.state.grated)}%</span>
           </div>
         </div>
-        <button id="btn-grate-tap" class="gold-btn px-5 py-1.5 text-xs">🧀 Rallar (o desliza arriba/abajo)</button>
+        <button id="btn-grate-tap" class="gold-btn px-5 py-1.5 text-xs ring-2 ring-amber-200">🧀 Rallar Queso</button>
       </div>
     `;
 
@@ -787,27 +958,29 @@ export class CookingView {
 
     this.stageEl.innerHTML = `
       <div class="w-full max-w-xs flex flex-col items-center gap-2">
+        ${actionHintHtml('⏳ Espera a que la barra llegue a la zona dorada y pulsa 🧤 ¡Sacar!', 'amber')}
         <div id="oven-window" class="relative w-52 h-24 rounded-2xl border-4 border-amber-500/75 bg-gradient-to-b from-orange-950/90 to-amber-900/70 flex flex-col items-center justify-end p-2 overflow-hidden">
           <div id="oven-lasana-top" class="w-40 h-9 rounded-lg border-2 border-amber-200/70 flex items-center justify-center text-xs font-extrabold text-slate-900 transition-colors"
                style="background:${this.getBakeColor(bake)}">
-            ${bake >= 62 && bake <= 86 ? '✨ ¡Dorado burbujeante!' : bake > 86 ? '🔥 ¡Cuidado!' : 'Horneando...'}
+            Horneando...
           </div>
         </div>
 
         <div class="relative w-full h-5 bg-slate-900 rounded-full border border-amber-400/50 overflow-hidden">
-          <div class="absolute top-0 bottom-0 left-[62%] w-[24%] bg-amber-400/55 border-x-2 border-yellow-200"></div>
+          <div class="absolute top-0 bottom-0 left-[62%] w-[24%] bg-emerald-400/55 border-x-2 border-emerald-200"></div>
           <div id="oven-bake-bar" class="h-full bg-gradient-to-r from-amber-300 via-orange-400 to-rose-500 transition-all duration-75" style="width:${bake}%"></div>
         </div>
 
         <div class="flex gap-2">
-          <button id="btn-oven-flame" class="rose-btn px-3 py-1.5 text-xs">${ovenHigh ? '🔥 Llama Alta' : '🕯️ Llama Suave'}</button>
-          <button id="btn-oven-pull" class="gold-btn px-4 py-1.5 text-xs sm:text-sm">🧤 ¡Sacar Gratinada!</button>
+          <button id="btn-oven-flame" class="rose-btn px-3 py-1.5 text-xs">${ovenHigh ? '🔥 Rápido' : '🕯️ Lento (preciso)'}</button>
+          <button id="btn-oven-pull" class="gold-btn px-4 py-1.5 text-xs sm:text-sm transition-transform">🧤 ¡Sacar Gratinada!</button>
         </div>
       </div>
     `;
 
     this.stageEl.querySelector('#btn-oven-flame').addEventListener('click', onToggleFlame);
     this.stageEl.querySelector('#btn-oven-pull').addEventListener('click', onPullOven);
+    this.updateLasanaOvenLive(snapshot);
   }
 
   getBakeColor(bake) {
@@ -820,22 +993,41 @@ export class CookingView {
   updateLasanaOvenLive(snapshot) {
     this.syncHeader(snapshot);
     const { bake, ovenHigh } = snapshot.state;
+    const inSweet = bake >= 62 && bake <= 86;
+    const tooHot = bake > 86;
+
     const bar = this.stageEl.querySelector('#oven-bake-bar');
     if (bar) bar.style.width = `${bake}%`;
 
     const top = this.stageEl.querySelector('#oven-lasana-top');
     if (top) {
       top.style.background = this.getBakeColor(bake);
-      top.textContent =
-        bake >= 62 && bake <= 86
-          ? '✨ ¡Dorado burbujeante!'
-          : bake > 86
-            ? '🔥 ¡Se está tostando!'
-            : 'Horneando...';
+      top.textContent = inSweet
+        ? '✨ ¡DORADO PERFECTO!'
+        : tooHot
+          ? '🔥 ¡Se pasó! Reintentando...'
+          : `Horneando (${Math.round(bake)}%)`;
     }
 
     const flameBtn = this.stageEl.querySelector('#btn-oven-flame');
-    if (flameBtn) flameBtn.textContent = ovenHigh ? '🔥 Llama Alta' : '🕯️ Llama Suave';
+    if (flameBtn) flameBtn.textContent = ovenHigh ? '🔥 Rápido' : '🕯️ Lento';
+
+    const pullBtn = this.stageEl.querySelector('#btn-oven-pull');
+    if (pullBtn) {
+      pullBtn.classList.toggle('ring-4', inSweet);
+      pullBtn.classList.toggle('ring-emerald-300', inSweet);
+      pullBtn.classList.toggle('scale-105', inSweet);
+      pullBtn.classList.toggle('animate-pulse', inSweet);
+      pullBtn.textContent = inSweet ? '✨ 🧤 ¡SÁCALA AHORA!' : '🧤 Sacar (espera zona verde)';
+    }
+
+    if (inSweet) {
+      this.setLiveHint('✨ ¡EN EL PUNTO PERFECTO! Pulsa 🧤 ¡SÁCALA AHORA!', 'emerald');
+    } else if (tooHot) {
+      this.setLiveHint('🔥 ¡Ups, se pasó un poquito! Espera a la siguiente pasada', 'rose');
+    } else {
+      this.setLiveHint('⏳ Espera a que la barra llegue a la zona verde (usa 🕯️ Lento si va rápido)', 'amber');
+    }
   }
 
   // ==========================================================

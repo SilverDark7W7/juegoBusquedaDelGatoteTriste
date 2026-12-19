@@ -110,7 +110,7 @@ export class CombatController {
   handleVictory(result) {
     const enemy = result.enemy;
     this.world.markObjectRemoved(enemy.id);
-    this.player.recordEnemyDefeat(enemy.isBoss);
+    this.player.recordEnemyDefeat(Boolean(enemy.isFinalBoss));
     const leveledUp = this.player.gainXp(enemy.xp);
     this.onAutoSave?.();
 
@@ -118,10 +118,13 @@ export class CombatController {
     this.hud.showToast(
       leveledUp ? `🌟 ¡Subiste a Nivel ${this.player.level}!` : `✨ ¡Disipaste a ${enemy.name}!`
     );
+    const extraMsg = enemy.isFinalBoss
+      ? ' ¡El camino hacia tu Gatote Negro está libre!'
+      : enemy.isGuardian
+        ? ' ¡El Portal al siguiente nivel está despejado!'
+        : '';
     this.hud.setLog(
-      `${result.moveName} Disipaste a <strong>${enemy.name}</strong> (+${enemy.xp} XP).${
-        enemy.isBoss ? ' ¡El camino al Santuario está libre!' : ''
-      }`
+      `${result.moveName} Disipaste a <strong>${enemy.name}</strong> (+${enemy.xp} XP).${extraMsg}`
     );
 
     this.close(GAME_PHASES.EXPLORING);
