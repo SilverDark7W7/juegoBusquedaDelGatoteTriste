@@ -1,10 +1,19 @@
 import { TILE_SIZE, TILE_TYPES } from '../data/mapData.js';
-import { getLevelData, TOTAL_LEVELS } from '../data/levelsData.js';
+import {
+  createCampaignLevels,
+  generateRunSeed,
+  getLevelData,
+  TOTAL_LEVELS,
+} from '../data/levelsData.js';
 
 export class WorldModel {
-  constructor(bus) {
+  constructor(bus, { runSeed = null } = {}) {
     this.bus = bus;
     this.tileSize = TILE_SIZE;
+    this.runSeed = 0;
+    this.backpackLevelIndex = 0;
+    this.backpackCollected = false;
+    this.levels = [];
     this.levelIndex = 0;
     this.levelData = null;
     this.size = 0;
@@ -18,7 +27,7 @@ export class WorldModel {
     this.lanterns = [];
     this.pawHints = [];
     this.isFinalLevel = false;
-    this.reset();
+    this.reset({ runSeed });
   }
 
   get levelNumber() {
@@ -37,12 +46,17 @@ export class WorldModel {
     return this.levelData?.subtitle || '';
   }
 
-  reset() {
+  reset({ runSeed = null } = {}) {
+    const campaign = createCampaignLevels(runSeed ?? generateRunSeed());
+    this.runSeed = campaign.runSeed;
+    this.backpackLevelIndex = campaign.backpackLevelIndex;
+    this.backpackCollected = false;
+    this.levels = campaign.levels;
     this.loadLevel(0);
   }
 
   loadLevel(levelIndex = 0) {
-    const data = getLevelData(levelIndex);
+    const data = getLevelData(levelIndex, this.levels);
     this.levelIndex = data.index;
     this.levelData = data;
     this.size = data.size;
@@ -60,6 +74,9 @@ export class WorldModel {
       ...data.cookingStations.map((s) => ({ ...s })),
       ...data.letters.map((l) => ({ ...l, collected: false })),
       ...data.chests.map((c) => ({ ...c, opened: false })),
+      ...(data.backpack && !this.backpackCollected
+        ? [{ ...data.backpack, collected: false }]
+        : []),
       { ...data.fountain },
       ...data.enemies.map((e) => ({
         ...e,
@@ -102,6 +119,20 @@ export class WorldModel {
     return !guardian || Boolean(guardian.defeated);
   }
 
+  getExploredPercentage() {
+    let totalFloor = 0;
+    let visitedFloor = 0;
+    for (let z = 0; z < this.size; z++) {
+      for (let x = 0; x < this.size; x++) {
+        if (this.map[z][x] === TILE_TYPES.FLOOR) {
+          totalFloor++;
+          if (this.visited[z][x]) visitedFloor++;
+        }
+      }
+    }
+    return totalFloor > 0 ? Math.round((visitedFloor / totalFloor) * 100) : 0;
+  }
+
   isSolid(gx, gz) {
     if (gx < 0 || gx >= this.size || gz < 0 || gz >= this.size) return true;
     const tile = this.map[gz][gx];
@@ -112,7 +143,7 @@ export class WorldModel {
     );
   }
 
-  collidesAt(nx, nz, radius = 0.65) {
+  collidesAt(nx, nz, radius = 0.62) {
     const corners = [
       [nx - radius, nz - radius],
       [nx + radius, nz - radius],
@@ -157,6 +188,10 @@ export class WorldModel {
     if (!obj) return;
     if (obj.type === 'chest') obj.opened = true;
     if (obj.type === 'letter') obj.collected = true;
+    if (obj.type === 'backpack') {
+      obj.collected = true;
+      this.backpackCollected = true;
+    }
     if (obj.type === 'enemy') obj.defeated = true;
     this.bus?.emit('world:objectRemoved', { id, object: obj });
   }
@@ -201,6 +236,7 @@ export class WorldModel {
       const canInteract =
         obj.type === 'cook' ||
         obj.type === 'chest' ||
+        obj.type === 'backpack' ||
         obj.type === 'letter' ||
         obj.type === 'fountain' ||
         obj.type === 'portal' ||
@@ -244,7 +280,9 @@ export class WorldModel {
 
   toJSON() {
     return {
+      runSeed: this.runSeed,
       levelIndex: this.levelIndex,
+      backpackCollected: this.backpackCollected,
       doorOpen: !this.isDoorClosed(),
       visited: this.visited.map((row) => row.map((v) => (v ? 1 : 0))),
       openedChests: this.objects.filter((o) => o.type === 'chest' && o.opened).map((o) => o.id),
@@ -258,6 +296,13 @@ export class WorldModel {
   }
 
   fromJSON(data) {
+    const savedSeed = typeof data?.runSeed === 'number' ? data.runSeed : generateRunSeed();
+    const campaign = createCampaignLevels(savedSeed);
+    this.runSeed = campaign.runSeed;
+    this.backpackLevelIndex = campaign.backpackLevelIndex;
+    this.backpackCollected = Boolean(data?.backpackCollected);
+    this.levels = campaign.levels;
+
     const levelIdx = typeof data?.levelIndex === 'number' ? data.levelIndex : 0;
     this.loadLevel(levelIdx);
     if (!data) return;
@@ -282,6 +327,7 @@ export class WorldModel {
     for (const obj of this.objects) {
       if (obj.type === 'chest' && openedSet.has(obj.id)) obj.opened = true;
       if (obj.type === 'letter' && collectedSet.has(obj.id)) obj.collected = true;
+      if (obj.type === 'backpack' && this.backpackCollected) obj.collected = true;
       if (obj.type === 'enemy' && defeatedSet.has(obj.id)) obj.defeated = true;
     }
   }

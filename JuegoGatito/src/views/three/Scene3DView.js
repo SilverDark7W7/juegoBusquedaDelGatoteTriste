@@ -1,12 +1,16 @@
 import * as THREE from 'three';
 import { TILE_SIZE, TILE_TYPES } from '../../data/mapData.js';
 import {
+  createCobbleFloorBumpTexture,
   createCobbleFloorTexture,
+  createDarkHedgeBumpTexture,
   createDarkHedgeTexture,
   createGlowTexture,
+  createLunarStoneBumpTexture,
   createLunarStoneTexture,
 } from './TextureFactory.js';
 import {
+  buildBackpackMesh,
   buildChestMesh,
   buildCookingStationMesh,
   buildEnemyMesh,
@@ -40,6 +44,8 @@ export class Scene3DView {
     this.fpPaws = null;
     this.fpPawsGroup = null;
     this.walkBlend = 0;
+    this.camSmoothPos = new THREE.Vector3();
+    this.camHasInit = false;
 
     this.fireflies = null;
     this.petals = null;
@@ -193,18 +199,31 @@ export class Scene3DView {
 
     const stoneMat = new THREE.MeshStandardMaterial({
       map: createLunarStoneTexture(),
-      roughness: 0.85,
+      bumpMap: createLunarStoneBumpTexture(),
+      bumpScale: 0.14,
+      roughness: 0.78,
+      metalness: 0.08,
     });
     const hedgeMat = new THREE.MeshStandardMaterial({
       map: createDarkHedgeTexture(),
-      roughness: 0.92,
+      bumpMap: createDarkHedgeBumpTexture(),
+      bumpScale: 0.18,
+      roughness: 0.88,
     });
     const floorTex = createCobbleFloorTexture();
     floorTex.repeat.set(worldModel.size, worldModel.size);
+    const floorBump = createCobbleFloorBumpTexture();
+    floorBump.repeat.set(worldModel.size, worldModel.size);
 
     const floor = new THREE.Mesh(
       new THREE.PlaneGeometry(worldModel.size * TILE_SIZE, worldModel.size * TILE_SIZE),
-      new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.78 })
+      new THREE.MeshStandardMaterial({
+        map: floorTex,
+        bumpMap: floorBump,
+        bumpScale: 0.1,
+        roughness: 0.72,
+        metalness: 0.08,
+      })
     );
     floor.rotation.x = -Math.PI / 2;
     floor.position.set(
@@ -276,6 +295,10 @@ export class Scene3DView {
         this.objectMeshes.set(obj.id, mesh);
       } else if (obj.type === 'chest') {
         const mesh = buildChestMesh(obj.gx, obj.gz);
+        this.worldGroup.add(mesh);
+        this.objectMeshes.set(obj.id, mesh);
+      } else if (obj.type === 'backpack') {
+        const mesh = buildBackpackMesh(obj.gx, obj.gz);
         this.worldGroup.add(mesh);
         this.objectMeshes.set(obj.id, mesh);
       } else if (obj.type === 'fountain') {
@@ -471,17 +494,26 @@ export class Scene3DView {
       while (dist > 0.6 && world.collidesAt(player.x + backX * dist, player.z + backZ * dist, 0.3)) {
         dist -= 0.25;
       }
-      this.camera.position.set(
-        player.x + backX * dist,
-        2.05 - player.pitch * 0.8,
-        player.z + backZ * dist
-      );
+      const targetCamX = player.x + backX * dist;
+      const targetCamY = 2.05 - player.pitch * 0.8;
+      const targetCamZ = player.z + backZ * dist;
+      if (!this.camHasInit) {
+        this.camSmoothPos.set(targetCamX, targetCamY, targetCamZ);
+        this.camHasInit = true;
+      } else {
+        const follow = Math.min(1, dt * 14);
+        this.camSmoothPos.x += (targetCamX - this.camSmoothPos.x) * follow;
+        this.camSmoothPos.y += (targetCamY - this.camSmoothPos.y) * follow;
+        this.camSmoothPos.z += (targetCamZ - this.camSmoothPos.z) * follow;
+      }
+      this.camera.position.copy(this.camSmoothPos);
       this.camera.lookAt(
         player.x - backX * 2.5,
         1.05 + player.pitch * 2.5,
         player.z - backZ * 2.5
       );
     } else {
+      this.camHasInit = false;
       this.susanaGroup.visible = false;
       this.fpPawsGroup.visible = true;
 
@@ -520,6 +552,11 @@ export class Scene3DView {
       } else if (obj.type === 'letter' && !obj.collected) {
         mesh.rotation.y += dt * 1.4;
         mesh.position.y = Math.sin(now * 0.003 + i) * 0.16;
+      } else if (obj.type === 'backpack' && !obj.collected) {
+        if (mesh.userData?.holder) {
+          mesh.userData.holder.rotation.y += dt * 1.6;
+          mesh.userData.holder.position.y = 1.05 + Math.sin(now * 0.004) * 0.16;
+        }
       } else if (obj.type === 'enemy' && !obj.defeated) {
         this.animateEnemyMesh(mesh, now, i, player);
       }

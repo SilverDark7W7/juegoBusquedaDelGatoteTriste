@@ -7,6 +7,7 @@ export class HudView {
     this.portraitEl = document.getElementById('hud-susana-portrait');
 
     this.levelEl = document.getElementById('ui-level');
+    this.livesEl = document.getElementById('ui-lives');
     this.atkEl = document.getElementById('ui-atk');
     this.defEl = document.getElementById('ui-def');
     this.hpEl = document.getElementById('ui-hp');
@@ -21,10 +22,14 @@ export class HudView {
 
     this.missionEl = document.getElementById('ui-mission');
     this.stageEl = document.getElementById('ui-stage');
+    this.bagIconEl = document.getElementById('ui-bag-icon');
+    this.foodCountEl = document.getElementById('ui-food-count');
+    this.foodCapEl = document.getElementById('ui-food-cap');
     this.recipesEl = document.getElementById('ui-recipes');
     this.lettersEl = document.getElementById('ui-letters');
     this.compassEl = document.getElementById('ui-compass');
 
+    this.iconBag = document.getElementById('icon-bag');
     this.iconKey = document.getElementById('icon-key');
     this.iconBow = document.getElementById('icon-bow');
     this.iconThread = document.getElementById('icon-thread');
@@ -54,6 +59,7 @@ export class HudView {
 
   updateStats(player, missionText, stageLabel = null) {
     this.levelEl.textContent = player.level;
+    if (this.livesEl) this.livesEl.textContent = player.lives;
     this.atkEl.textContent = player.atk;
     this.defEl.textContent = player.def;
 
@@ -69,12 +75,22 @@ export class HudView {
     this.nextXpEl.textContent = player.nextXp;
     this.xpBar.style.width = `${Math.min(100, (player.xp / player.nextXp) * 100)}%`;
 
+    if (this.bagIconEl) this.bagIconEl.textContent = player.hasBackpack ? '🎒' : '🧺';
+    if (this.foodCountEl) this.foodCountEl.textContent = player.getTotalFoodCount();
+    if (this.foodCapEl) this.foodCapEl.textContent = player.getMaxFoodCapacity();
+
     this.recipesEl.textContent = player.getCookedCount();
     this.lettersEl.textContent = player.letters.length;
     this.compassEl.textContent = player.getCompass();
     this.missionEl.textContent = missionText;
     if (this.stageEl && stageLabel) {
       this.stageEl.textContent = stageLabel;
+    }
+
+    if (this.iconBag) {
+      this.iconBag.className = player.hasBackpack
+        ? 'text-sm drop-shadow-[0_0_6px_hotpink]'
+        : 'opacity-25 grayscale text-xs';
     }
 
     this.iconKey.className = player.hasKey
@@ -120,6 +136,7 @@ export class HudView {
     const labels = {
       cook: `🔥 [E] o clic para cocinar: ${interactable.title}`,
       chest: '🎁 [E] / Tocar para abrir cofre',
+      backpack: '🎒 [E] / Tocar para recoger la Mochila (lleva hasta 10 comidas)',
       letter: '💌 [E] / Tocar para leer Cartita del Corazón',
       fountain: '⛲ [E] / Tocar para beber de la Fuente',
       portal: `🌀 [E] / Tocar para avanzar al Nivel ${interactable.nextLevelNumber}/5`,

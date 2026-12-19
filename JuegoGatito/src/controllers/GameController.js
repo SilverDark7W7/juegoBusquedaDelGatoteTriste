@@ -44,6 +44,8 @@ export class GameController {
         onRotate: (dx, dy, sens) => this.player.rotate(dx, dy, sens),
         onInteract: () => this.exploration.interact(),
         onToggleCamera: () => this.exploration.toggleCamera(),
+        onToggleMap: () => this.toggleBigMap(),
+        onToggleStats: () => this.toggleStats(),
         onToggleJournal: () => this.modals.toggleJournal(this.player.letters),
         onToggleCookbook: () => this.modals.toggleCookbook(this.player),
         onMeow: () => this.exploration.meow(),
@@ -157,6 +159,22 @@ export class GameController {
       this.exploration.meow();
     });
 
+    document.getElementById('btn-open-map')?.addEventListener('click', () => {
+      this.toggleBigMap();
+    });
+
+    document.getElementById('btn-close-map')?.addEventListener('click', () => {
+      this.toggleBigMap();
+    });
+
+    document.getElementById('btn-open-stats')?.addEventListener('click', () => {
+      this.toggleStats();
+    });
+
+    document.getElementById('btn-close-stats')?.addEventListener('click', () => {
+      this.toggleStats();
+    });
+
     document.getElementById('btn-journal').addEventListener('click', () => {
       this.modals.toggleJournal(this.player.letters);
     });
@@ -203,9 +221,38 @@ export class GameController {
       this.resetGame();
     });
 
+    document.getElementById('btn-revive-life')?.addEventListener('click', () => {
+      this.modals.closeDefeat();
+      this.player.reviveAfterLifeLoss(this.world.spawn);
+      this.exploration.resetVelocity();
+      this.gameState.setPhase(GAME_PHASES.EXPLORING);
+      this.saveGame({ silent: true });
+      this.hud.showToast(`✨ Susana continúa con ❤️ ${this.player.lives}/${this.player.maxLives} vidas`);
+      this.hud.setLog('Susana recupera el aliento en la entrada del mapa con HP, MP y PP llenos.');
+    });
+
     document.getElementById('btn-retry-load')?.addEventListener('click', () => {
       this.modals.closeDefeat();
       this.loadSavedGame();
+    });
+  }
+
+  toggleBigMap() {
+    if (!this.gameState.isStarted) return;
+    this.input.exitPointerLock();
+    this.modals.toggleBigMap(this.world, this.player, this.gameState, this.minimap);
+  }
+
+  toggleStats() {
+    if (!this.gameState.isStarted) return;
+    this.input.exitPointerLock();
+    this.modals.toggleStats(this.player, this.world, (foodKey) => {
+      const eaten = this.player.consumeFood(foodKey);
+      if (eaten) {
+        this.audio.playSfx('heal');
+        this.hud.showToast(`${eaten.emoji} Comiste ${eaten.name} (${eaten.shortEffect})`);
+        this.saveGame({ silent: true });
+      }
     });
   }
 
@@ -279,6 +326,7 @@ export class GameController {
     this.input.clearInputs();
     this.world.reset();
     this.player.reset();
+    this.exploration.resetVelocity();
     this.gameState.reset({ keepStarted: true });
     this.world.revealAt(this.player.x, this.player.z);
     this.scene3D.rebuildWorld(this.world);
@@ -337,6 +385,9 @@ export class GameController {
         player: this.player,
         gameState: this.gameState,
       });
+      if (this.modals.isBigMapOpen) {
+        this.modals.syncBigMap(this.world, this.player, this.gameState, this.minimap);
+      }
     }
 
     this.scene3D.render({

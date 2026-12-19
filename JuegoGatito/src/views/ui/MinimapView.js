@@ -7,8 +7,13 @@ export class MinimapView {
   }
 
   render({ world, player, gameState }) {
-    const ctx = this.ctx;
-    const size = this.canvas.width;
+    this.renderToCanvas(this.canvas, { world, player, gameState });
+  }
+
+  renderToCanvas(targetCanvas, { world, player, gameState }) {
+    if (!targetCanvas) return;
+    const ctx = targetCanvas.getContext('2d');
+    const size = targetCanvas.width;
     const cell = size / world.size;
 
     ctx.fillStyle = '#0e0717';
@@ -38,7 +43,7 @@ export class MinimapView {
       ctx.arc(
         (goal.gx + 0.5) * cell,
         (goal.gz + 0.5) * cell,
-        Math.max(2, (1.1 - gameState.meowPulse / 2.2) * 26),
+        Math.max(2, (1.1 - gameState.meowPulse / 2.2) * (size * 0.18)),
         0,
         Math.PI * 2
       );
@@ -61,17 +66,20 @@ export class MinimapView {
               : '#ff7b7b'
             : obj.type === 'chest'
               ? '#ffd95e'
-              : obj.type === 'fountain'
-                ? '#8be9fd'
-                : obj.type === 'letter'
-                  ? '#ffa6d8'
-                  : obj.type === 'portal'
-                    ? '#5cf2ff'
-                    : '#ffffff';
+              : obj.type === 'backpack'
+                ? '#ff5fa2'
+                : obj.type === 'fountain'
+                  ? '#8be9fd'
+                  : obj.type === 'letter'
+                    ? '#ffa6d8'
+                    : obj.type === 'portal'
+                      ? '#5cf2ff'
+                      : '#ffffff';
 
       ctx.fillStyle = color;
       ctx.beginPath();
-      ctx.arc((obj.gx + 0.5) * cell, (obj.gz + 0.5) * cell, cell * 0.32, 0, Math.PI * 2);
+      const radius = obj.type === 'backpack' || obj.isBoss ? cell * 0.42 : cell * 0.34;
+      ctx.arc((obj.gx + 0.5) * cell, (obj.gz + 0.5) * cell, radius, 0, Math.PI * 2);
       ctx.fill();
     });
 
@@ -91,7 +99,7 @@ export class MinimapView {
     ctx.rotate(dirAng);
     ctx.fillStyle = '#ffffff';
     ctx.beginPath();
-    ctx.moveTo(cell * 0.45, 0);
+    ctx.moveTo(cell * 0.48, 0);
     ctx.lineTo(-cell * 0.28, -cell * 0.28);
     ctx.lineTo(-cell * 0.28, cell * 0.28);
     ctx.closePath();

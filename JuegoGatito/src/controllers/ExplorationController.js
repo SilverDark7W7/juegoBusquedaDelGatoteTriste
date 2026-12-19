@@ -25,16 +25,32 @@ export class ExplorationController {
     this.onAutoSave = onAutoSave;
 
     this.nearbyInteractable = null;
+    this.velX = 0;
+    this.velZ = 0;
+    this.turnVel = 0;
+  }
+
+  resetVelocity() {
+    this.velX = 0;
+    this.velZ = 0;
+    this.turnVel = 0;
   }
 
   update(dt) {
-    if (!this.gameState.canExplore) return false;
+    if (!this.gameState.canExplore) {
+      this.resetVelocity();
+      return false;
+    }
 
     this.world.tickCooldowns(dt);
 
-    const { turn, forward, strafe } = this.input.getMovementAxes();
-    if (turn !== 0) {
-      this.player.yaw += turn * this.player.turnSpeed * dt;
+    const { turn, forward, strafe, sprint } = this.input.getMovementAxes();
+
+    // Giro suavizado con inercia ligera
+    const targetTurn = turn * this.player.turnSpeed;
+    this.turnVel += (targetTurn - this.turnVel) * Math.min(1, dt * 16);
+    if (Math.abs(this.turnVel) > 0.005) {
+      this.player.yaw += this.turnVel * dt;
     }
 
     const fx = -Math.sin(this.player.yaw);
@@ -42,26 +58,47 @@ export class ExplorationController {
     const rx = Math.cos(this.player.yaw);
     const rz = -Math.sin(this.player.yaw);
 
-    let vx = fx * forward + rx * strafe;
-    let vz = fz * forward + rz * strafe;
-    const len = Math.hypot(vx, vz);
+    let dirX = fx * forward + rx * strafe;
+    let dirZ = fz * forward + rz * strafe;
+    const len = Math.hypot(dirX, dirZ);
 
-    let moving = false;
+    const maxSpeed = sprint ? this.player.sprintSpeed : this.player.speed;
+    let targetVx = 0;
+    let targetVz = 0;
     if (len > 0.01) {
-      moving = true;
       const scale = Math.min(1, len);
-      vx = (vx / len) * this.player.speed * scale * dt;
-      vz = (vz / len) * this.player.speed * scale * dt;
+      targetVx = (dirX / len) * maxSpeed * scale;
+      targetVz = (dirZ / len) * maxSpeed * scale;
+    }
 
-      if (!this.world.collidesAt(this.player.x + vx, this.player.z, this.player.radius)) {
-        this.player.x += vx;
+    // Aceleración responsiva y frenado suave (movilidad fluida)
+    const accel = len > 0.01 ? 16 : 13;
+    const blend = Math.min(1, dt * accel);
+    this.velX += (targetVx - this.velX) * blend;
+    this.velZ += (targetVz - this.velZ) * blend;
+
+    const speedNow = Math.hypot(this.velX, this.velZ);
+    const moving = speedNow > 0.25;
+
+    if (speedNow > 0.02) {
+      const dx = this.velX * dt;
+      const dz = this.velZ * dt;
+
+      // Deslizamiento suave en paredes (X y Z independientes + ligero empuje en esquinas)
+      if (!this.world.collidesAt(this.player.x + dx, this.player.z, this.player.radius)) {
+        this.player.x += dx;
+      } else {
+        this.velX *= 0.25;
       }
-      if (!this.world.collidesAt(this.player.x, this.player.z + vz, this.player.radius)) {
-        this.player.z += vz;
+      if (!this.world.collidesAt(this.player.x, this.player.z + dz, this.player.radius)) {
+        this.player.z += dz;
+      } else {
+        this.velZ *= 0.25;
       }
 
-      this.player.bobPhase += dt * 10;
-      this.player.stepAccum += dt;
+      const speedRatio = speedNow / this.player.speed;
+      this.player.bobPhase += dt * (9.5 * Math.max(0.45, speedRatio));
+      this.player.stepAccum += dt * Math.max(0.6, speedRatio);
       if (this.player.stepAccum > 0.42) {
         this.player.stepAccum = 0;
         this.audio.playSfx('step');
@@ -128,6 +165,17 @@ export class ExplorationController {
         this.hud.setInteractPrompt(null, this.player.hasKey);
         this.onAdvanceLevel?.();
       }
+    } else if (obj.type === 'backpack') {
+      this.world.markObjectRemoved(obj.id);
+      this.player.grantBackpack();
+      this.audio.playSfx('fanfare');
+      this.onAutoSave?.();
+      this.hud.showToast('🎒 ¡Encontraste la Mochila! Ahora puedes llevar hasta 10 comidas.');
+      this.hud.setLog(
+        '🎒 ¡Susana equipó la <strong>Mochila Aventurera</strong>! Tu capacidad de comida subió de 2 a <strong>10 porciones</strong>.'
+      );
+      this.nearbyInteractable = null;
+      this.hud.setInteractPrompt(null, this.player.hasKey);
     } else if (obj.type === 'chest') {
       this.world.markObjectRemoved(obj.id);
       this.player.grantRelic(obj.reward);

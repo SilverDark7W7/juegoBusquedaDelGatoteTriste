@@ -1,5 +1,6 @@
 import { RECIPES_DATA, RECIPE_KEYS } from '../../data/recipesData.js';
-import { REUNION_COVER_SVG, START_COVER_SVG } from './PortraitsSvg.js';
+import { MOVE_KEYS, MOVES_DATA } from '../../models/PlayerModel.js';
+import { REUNION_COVER_SVG, START_COVER_SVG, SUSANA_PORTRAIT_SVG } from './PortraitsSvg.js';
 
 export class ModalsView {
   constructor() {
@@ -12,12 +13,24 @@ export class ModalsView {
     this.journalModal = document.getElementById('journal-modal');
     this.journalList = document.getElementById('journal-list');
 
+    this.mapModal = document.getElementById('map-modal');
+    this.bigMapCanvas = document.getElementById('big-map-canvas');
+    this.bigMapTitle = document.getElementById('big-map-title');
+    this.bigMapMeta = document.getElementById('big-map-meta');
+
+    this.statsModal = document.getElementById('stats-modal');
+    this.statsContent = document.getElementById('stats-modal-content');
+
     this.reunionModal = document.getElementById('reunion-modal');
     this.reunionIllustration = document.getElementById('reunion-illustration');
     this.reunionDialogue = document.getElementById('reunion-dialogue');
     this.reunionStats = document.getElementById('reunion-stats');
 
     this.defeatModal = document.getElementById('defeat-modal');
+    this.defeatIcon = document.getElementById('defeat-icon');
+    this.defeatTitle = document.getElementById('defeat-title');
+    this.defeatDesc = document.getElementById('defeat-desc');
+    this.btnReviveLife = document.getElementById('btn-revive-life');
     this.btnRetryLoad = document.getElementById('btn-retry-load');
     this.saveResumeBox = document.getElementById('save-resume-box');
     this.saveSummaryText = document.getElementById('save-summary-text');
@@ -25,6 +38,10 @@ export class ModalsView {
 
     if (this.startIllustration) this.startIllustration.innerHTML = START_COVER_SVG;
     if (this.reunionIllustration) this.reunionIllustration.innerHTML = REUNION_COVER_SVG;
+  }
+
+  get isBigMapOpen() {
+    return this.mapModal && !this.mapModal.classList.contains('hidden');
   }
 
   renderSaveSummary(summary) {
@@ -39,15 +56,150 @@ export class ModalsView {
       hour: '2-digit',
       minute: '2-digit',
     });
-    this.saveSummaryText.innerHTML = `💾 <strong>Partida guardada (${timeStr}):</strong> Mapa ${summary.stageNumber || 1}/5 · Susana Nv.${summary.level} · 🍳 ${summary.cookedCount}/4 · 💌 ${summary.lettersCount}/5 · ⚔️ ${summary.defeatedCount}${
-      summary.rescued ? ' · 💖 Reunidos' : ''
-    }`;
+    this.saveSummaryText.innerHTML = `💾 <strong>Partida guardada (${timeStr}):</strong> Mapa ${summary.stageNumber || 1}/5 · ❤️ ${summary.lives ?? 7}/7 · Nv.${summary.level} · ${summary.hasBackpack ? '🎒 Mochila' : '🧺 Sin mochila'} · 🍳 ${summary.cookedCount}/4`;
     this.saveResumeBox.classList.remove('hidden');
     this.btnStart.classList.add('hidden');
   }
 
   hideStartScreen() {
     this.startScreen.classList.add('hidden');
+  }
+
+  toggleBigMap(world, player, gameState, minimapView) {
+    if (!this.mapModal) return;
+    if (!this.mapModal.classList.contains('hidden')) {
+      this.mapModal.classList.add('hidden');
+      this.mapModal.classList.remove('flex');
+      return;
+    }
+
+    this.closeOverlays();
+    this.syncBigMap(world, player, gameState, minimapView);
+    this.mapModal.classList.remove('hidden');
+    this.mapModal.classList.add('flex');
+  }
+
+  syncBigMap(world, player, gameState, minimapView) {
+    if (!this.bigMapCanvas) return;
+    minimapView.renderToCanvas(this.bigMapCanvas, { world, player, gameState });
+    const enemiesLeft = world.objects.filter((o) => o.type === 'enemy' && !o.defeated).length;
+    if (this.bigMapTitle) {
+      this.bigMapTitle.textContent = `🗺️ Mapa ${world.levelNumber}/${world.totalLevels} · ${world.levelName}`;
+    }
+    if (this.bigMapMeta) {
+      this.bigMapMeta.textContent = `${world.size}×${world.size} · Explorado ${world.getExploredPercentage()}% · Enemigos restantes: ${enemiesLeft}`;
+    }
+  }
+
+  toggleStats(player, world, onEatFood) {
+    if (!this.statsModal) return;
+    if (!this.statsModal.classList.contains('hidden')) {
+      this.statsModal.classList.add('hidden');
+      this.statsModal.classList.remove('flex');
+      return;
+    }
+
+    this.closeOverlays();
+    this.renderStatsContent(player, world, onEatFood);
+    this.statsModal.classList.remove('hidden');
+    this.statsModal.classList.add('flex');
+  }
+
+  renderStatsContent(player, world, onEatFood) {
+    if (!this.statsContent) return;
+    const hearts = '❤️'.repeat(player.lives) + '🖤'.repeat(Math.max(0, player.maxLives - player.lives));
+    const cap = player.getMaxFoodCapacity();
+    const totalFood = player.getTotalFoodCount();
+
+    const movesHtml = MOVE_KEYS.map((k) => {
+      const m = MOVES_DATA[k];
+      const cur = player.pp[k] ?? 0;
+      const pct = Math.round((cur / m.maxPp) * 100);
+      return `<div class="bg-black/35 rounded-lg p-1.5 border border-purple-400/25">
+        <div class="flex justify-between font-bold text-[11px]">
+          <span>${m.emoji} ${m.name}</span>
+          <span class="${cur === 0 ? 'text-rose-400' : 'text-emerald-300'}">PP ${cur}/${m.maxPp}</span>
+        </div>
+        <div class="bar-bg h-1.5 mt-1"><div class="h-full bg-gradient-to-r from-pink-400 to-amber-300" style="width:${pct}%"></div></div>
+      </div>`;
+    }).join('');
+
+    const foodsHtml = RECIPE_KEYS.map((key) => {
+      const count = player.foods[key];
+      const f = RECIPES_DATA[key];
+      return `<button data-eat-food="${key}" ${count <= 0 ? 'disabled' : ''} class="stats-eat-btn pad-btn p-2 text-left text-[10px] font-bold ${count <= 0 ? 'opacity-35' : 'border-amber-300/60'}">
+        <div class="flex justify-between"><span>${f.emoji} ${f.name.split(' ')[0]}</span><span class="text-amber-200">x${count}</span></div>
+        <div class="text-[9px] text-emerald-200/90 mt-0.5">${f.shortEffect}</div>
+      </button>`;
+    }).join('');
+
+    this.statsContent.innerHTML = `
+      <div class="flex items-center gap-3 bg-black/35 p-2.5 rounded-xl border border-pink-400/35">
+        <div class="w-14 h-14 rounded-full bg-indigo-950/90 border-2 border-pink-300/80 flex items-center justify-center shrink-0">
+          ${SUSANA_PORTRAIT_SVG('w-12 h-12')}
+        </div>
+        <div class="flex-1 min-w-0">
+          <div class="font-title font-bold text-amber-200 text-sm">Susana · Nivel ${player.level}</div>
+          <div class="text-[11px] text-pink-200">Mapa ${world.levelNumber}/${world.totalLevels}: ${world.levelName}</div>
+          <div class="text-xs mt-0.5" title="Vidas restantes">${hearts} (${player.lives}/${player.maxLives})</div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-3 gap-1.5 text-center">
+        <div class="bg-black/35 rounded-xl p-2 border border-rose-400/30">
+          <div class="text-[10px] text-rose-200">💗 Corazón</div>
+          <div class="font-bold text-amber-100">${player.hp}/${player.maxHp}</div>
+        </div>
+        <div class="bg-black/35 rounded-xl p-2 border border-violet-400/30">
+          <div class="text-[10px] text-violet-200">✨ Calma</div>
+          <div class="font-bold text-amber-100">${player.mp}/${player.maxMp}</div>
+        </div>
+        <div class="bg-black/35 rounded-xl p-2 border border-amber-400/30">
+          <div class="text-[10px] text-amber-200">🌟 XP</div>
+          <div class="font-bold text-amber-100">${player.xp}/${player.nextXp}</div>
+        </div>
+        <div class="bg-black/35 rounded-xl p-2 border border-pink-400/25">
+          <div class="text-[10px] text-pink-200">⚔️ Valentía</div>
+          <div class="font-bold text-amber-100">${player.atk}</div>
+        </div>
+        <div class="bg-black/35 rounded-xl p-2 border border-sky-400/25">
+          <div class="text-[10px] text-sky-200">🛡️ Defensa</div>
+          <div class="font-bold text-amber-100">${player.def}</div>
+        </div>
+        <div class="bg-black/35 rounded-xl p-2 border border-yellow-400/25">
+          <div class="text-[10px] text-yellow-200">⚡ Crítico</div>
+          <div class="font-bold text-amber-100">${Math.round(player.critChance * 100)}%</div>
+        </div>
+      </div>
+
+      <div>
+        <div class="text-[11px] font-bold text-amber-200 mb-1">⚔️ Movimientos y PP</div>
+        <div class="grid grid-cols-2 gap-1.5">${movesHtml}</div>
+      </div>
+
+      <div>
+        <div class="flex items-center justify-between text-[11px] font-bold mb-1">
+          <span class="text-amber-200">${player.hasBackpack ? '🎒 Mochila Aventurera' : '🧺 Cesta (busca la Mochila en Mapa 1 o 2)'}</span>
+          <span class="text-pink-200">${totalFood}/${cap} comidas</span>
+        </div>
+        <div class="grid grid-cols-2 gap-1.5">${foodsHtml}</div>
+      </div>
+
+      <div class="flex flex-wrap gap-1.5 pt-1 border-t border-purple-500/30 text-[10px]">
+        <span class="px-2 py-0.5 rounded-full bg-black/40 border ${player.hasBackpack ? 'border-pink-400 text-pink-200' : 'border-purple-700/40 opacity-45'}">🎒 Mochila</span>
+        <span class="px-2 py-0.5 rounded-full bg-black/40 border ${player.hasKey ? 'border-amber-400 text-amber-200' : 'border-purple-700/40 opacity-45'}">🔑 Llave</span>
+        <span class="px-2 py-0.5 rounded-full bg-black/40 border ${player.hasBow ? 'border-pink-400 text-pink-200' : 'border-purple-700/40 opacity-45'}">🎀 Moño</span>
+        <span class="px-2 py-0.5 rounded-full bg-black/40 border ${player.hasThread ? 'border-rose-400 text-rose-200' : 'border-purple-700/40 opacity-45'}">🧵 Hilo Rojo</span>
+        <span class="px-2 py-0.5 rounded-full bg-black/40 border border-purple-400/40 text-purple-200">⚔️ ${player.defeated} vencidos</span>
+      </div>
+    `;
+
+    this.statsContent.querySelectorAll('.stats-eat-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        onEatFood?.(btn.dataset.eatFood);
+        this.renderStatsContent(player, world, onEatFood);
+      });
+    });
   }
 
   toggleJournal(letters) {
@@ -57,6 +209,7 @@ export class ModalsView {
       return;
     }
 
+    this.closeOverlays();
     this.journalList.innerHTML =
       letters.length === 0
         ? '<p class="text-purple-300/75 italic">Aún no has encontrado Cartitas del Corazón en el laberinto…</p>'
@@ -78,6 +231,7 @@ export class ModalsView {
       return;
     }
 
+    this.closeOverlays();
     this.cookbookList.innerHTML = RECIPE_KEYS.map((key) => {
       const f = RECIPES_DATA[key];
       const done = player.cooked[key];
@@ -86,7 +240,8 @@ export class ModalsView {
           <span>${f.emoji} ${f.name}</span>
           <span>${done ? `✅ (${player.foods[key]} en cesta)` : '🔒 Por descubrir'}</span>
         </div>
-        <div class="text-[11px] text-pink-200/90 mt-1">${f.upgrade}</div>
+        <div class="text-[11px] text-emerald-200/90 mt-0.5">${f.desc}</div>
+        <div class="text-[10px] text-pink-200/85 mt-0.5">${f.upgrade}</div>
       </div>`;
     }).join('');
 
@@ -105,7 +260,7 @@ export class ModalsView {
       <p><strong class="text-pink-300">Susana 🤍🎀:</strong> “¡Por fin te encontré, mi gatote hermoso! Ya no tienes que pelear solo contra el vacío ni la tristeza. Aquí estoy contigo.”</p>
       <p><strong class="text-amber-200">Gatote Negro 🖤:</strong> ${foodLine}</p>
     `;
-    this.reunionStats.innerHTML = `Nivel: <strong>${player.level}</strong> · Platillos cocinados: <strong>${cookedNames.length}/4</strong> · Cartitas: <strong>${player.letters.length}/5</strong> · Sombras disipadas: <strong>${player.defeated}/5</strong>`;
+    this.reunionStats.innerHTML = `Nivel: <strong>${player.level}</strong> · Vidas: <strong>❤️ ${player.lives}/${player.maxLives}</strong> · Platillos: <strong>${cookedNames.length}/4</strong> · Cartitas: <strong>${player.letters.length}/5</strong> · Sombras: <strong>${player.defeated}</strong>`;
 
     this.spawnFloatingHearts();
     this.reunionModal.classList.remove('hidden');
@@ -117,10 +272,29 @@ export class ModalsView {
     this.reunionModal.classList.remove('flex');
   }
 
-  openDefeat(hasSave = false) {
+  openDefeat({ hasSave = false, remainingLives = 0, maxLives = 7 } = {}) {
+    const isGameOver = remainingLives <= 0;
+
+    if (this.defeatIcon) this.defeatIcon.textContent = isGameOver ? '💀🌙' : '😿💔';
+    if (this.defeatTitle) {
+      this.defeatTitle.textContent = isGameOver
+        ? '¡Sin vidas restantes (0/7)!'
+        : `Perdiste 1 vida (❤️ ${remainingLives}/${maxLives})`;
+    }
+    if (this.defeatDesc) {
+      this.defeatDesc.innerHTML = isGameOver
+        ? 'Susana se quedó sin sus 7 vidas. <strong>Debes recargar tu última partida guardada</strong> (o iniciar una nueva aventura con mapas procedurales nuevos).'
+        : `Las sombras vencieron a Susana, pero aún le quedan <strong>${remainingLives} de ${maxLives} vidas</strong>. Puedes reaparecer al inicio del mapa actual o cargar tu último guardado.`;
+    }
+
+    if (this.btnReviveLife) {
+      this.btnReviveLife.classList.toggle('hidden', isGameOver);
+      this.btnReviveLife.textContent = `✨ Continuar (${remainingLives}/${maxLives} vidas)`;
+    }
     if (this.btnRetryLoad) {
       this.btnRetryLoad.classList.toggle('hidden', !hasSave);
     }
+
     this.defeatModal.classList.remove('hidden');
     this.defeatModal.classList.add('flex');
   }
@@ -131,10 +305,14 @@ export class ModalsView {
   }
 
   closeOverlays() {
-    this.journalModal.classList.add('hidden');
-    this.journalModal.classList.remove('flex');
-    this.cookbookModal.classList.add('hidden');
-    this.cookbookModal.classList.remove('flex');
+    this.journalModal?.classList.add('hidden');
+    this.journalModal?.classList.remove('flex');
+    this.cookbookModal?.classList.add('hidden');
+    this.cookbookModal?.classList.remove('flex');
+    this.mapModal?.classList.add('hidden');
+    this.mapModal?.classList.remove('flex');
+    this.statsModal?.classList.add('hidden');
+    this.statsModal?.classList.remove('flex');
   }
 
   spawnFloatingHearts() {

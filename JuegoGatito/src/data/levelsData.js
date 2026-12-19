@@ -173,7 +173,20 @@ function computeReachableCells(grid, start) {
   return { cells, dist };
 }
 
-function pickFarthestCell(candidates, avoidList, usedKeys) {
+export function generateRunSeed() {
+  return ((Date.now() & 0xffffffff) ^ Math.floor(Math.random() * 0xffffffff)) >>> 0 || 1337;
+}
+
+function shuffleWithRng(arr, rng) {
+  const copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+function pickFarthestCell(candidates, avoidList, usedKeys, rng = null) {
   let best = null;
   let bestScore = -Infinity;
   for (const c of candidates) {
@@ -184,7 +197,8 @@ function pickFarthestCell(candidates, avoidList, usedKeys) {
       const d = manhattan(c, a);
       if (d < minAvoid) minAvoid = d;
     }
-    const score = minAvoid * 10 + c.dist * 0.35;
+    const jitter = rng ? rng() * 3.2 : 0;
+    const score = minAvoid * 10 + c.dist * 0.35 + jitter;
     if (score > bestScore) {
       bestScore = score;
       best = c;
@@ -378,11 +392,13 @@ const LEVEL_SPECS = [
   },
 ];
 
-function buildLevelData(spec) {
+function buildLevelData(spec, { runSeed = 0, includeBackpack = false } = {}) {
+  const derivedSeed = ((spec.seed ^ Math.imul(runSeed + 1, 2654435761)) >>> 0) || spec.seed;
+  const rng = mulberry32(derivedSeed + 991);
   const spawn = { gx: 1, gz: 1, yaw: -Math.PI / 2 };
   const { grid, doorCoords, guardianCoords, goalCoords, chamberX0, chamberZ0 } = buildMazeGrid({
     size: spec.size,
-    seed: spec.seed,
+    seed: derivedSeed,
     braidChance: spec.braidChance,
     hedgeChance: spec.hedgeChance,
   });
@@ -400,7 +416,7 @@ function buildLevelData(spec) {
   const farCells = cells.filter((c) => manhattan(c, spawn) >= Math.floor(spec.size * 0.45));
 
   // 1. Cofre con la Llave del nivel (lejos del spawn y de la puerta)
-  const keyPos = pickFarthestCell(farCells.length ? farCells : safeCells, [spawn, doorCoords], used);
+  const keyPos = pickFarthestCell(farCells.length ? farCells : safeCells, [spawn, doorCoords], used, rng);
   const chests = [
     {
       id: `chest-key-l${spec.number}`,
@@ -413,7 +429,7 @@ function buildLevelData(spec) {
   ];
 
   // 2. Cofre de reliquia/mejora en otro extremo del mapa
-  const bonusPos = pickFarthestCell(safeCells, [spawn, keyPos, doorCoords], used);
+  const bonusPos = pickFarthestCell(safeCells, [spawn, keyPos, doorCoords], used, rng);
   chests.push({
     id: spec.bonusChest.id,
     type: 'chest',
@@ -423,15 +439,35 @@ function buildLevelData(spec) {
     label: spec.bonusChest.label,
   });
 
-  // 3. Cocinas: pocas y MUY separadas entre sí (extremos opuestos del mapa)
+  // 3. Mochila ÚNICA (solo aparece en 1 lugar aleatorio del Nivel 1 o Nivel 2 en toda la partida)
+  let backpack = null;
+  if (includeBackpack) {
+    const bagCandidates = safeCells.filter((c) => !used.has(`${c.gx},${c.gz}`));
+    const bagPos =
+      bagCandidates.length > 0
+        ? bagCandidates[Math.floor(rng() * bagCandidates.length)]
+        : pickFarthestCell(safeCells, [spawn, keyPos], used, rng);
+    if (bagPos) {
+      used.add(`${bagPos.gx},${bagPos.gz}`);
+      backpack = {
+        id: 'backpack-unique',
+        type: 'backpack',
+        gx: bagPos.gx,
+        gz: bagPos.gz,
+        label: '🎒 Mochila Aventurera (ahora puedes llevar hasta 10 comidas)',
+      };
+    }
+  }
+
+  // 4. Cocinas: pocas y MUY separadas entre sí (extremos opuestos del mapa)
   const cookingStations = [];
   const baseAvoid = [spawn, doorCoords, keyPos];
-  spec.cookingRecipes.forEach((recipe, idx) => {
+  const recipesOrder = shuffleWithRng(spec.cookingRecipes, rng);
+  recipesOrder.forEach((recipe, idx) => {
     let pos;
     if (idx === 0) {
-      pos = pickFarthestCell(safeCells, baseAvoid, used);
+      pos = pickFarthestCell(safeCells, baseAvoid, used, rng);
     } else {
-      // Para la 2ª cocina priorizamos máxima distancia respecto a las cocinas previas
       let best = null;
       let bestScore = -Infinity;
       for (const c of safeCells) {
@@ -439,13 +475,13 @@ function buildLevelData(spec) {
         if (used.has(key)) continue;
         const minCookDist = Math.min(...cookingStations.map((s) => manhattan(c, s)));
         const minBase = Math.min(...baseAvoid.map((a) => manhattan(c, a)));
-        const score = minCookDist * 20 + minBase * 4;
+        const score = minCookDist * 22 + minBase * 4 + rng() * 2;
         if (score > bestScore) {
           bestScore = score;
           best = c;
         }
       }
-      pos = best || pickFarthestCell(safeCells, baseAvoid, used);
+      pos = best || pickFarthestCell(safeCells, baseAvoid, used, rng);
       if (pos) used.add(`${pos.gx},${pos.gz}`);
     }
     cookingStations.push({
@@ -458,8 +494,8 @@ function buildLevelData(spec) {
     });
   });
 
-  // 4. Fuente curativa en zona media del mapa
-  const midTarget = Math.floor(spec.size * 0.55);
+  // 5. Fuente curativa en zona media del mapa
+  const midTarget = Math.floor(spec.size * (0.45 + rng() * 0.2));
   const midCandidates = [...safeCells].sort(
     (a, b) => Math.abs(a.dist - midTarget) - Math.abs(b.dist - midTarget)
   );
@@ -472,9 +508,9 @@ function buildLevelData(spec) {
     gz: fountainPos.gz,
   };
 
-  // 5. Cartita del Corazón (1 por nivel = 5 en total)
+  // 6. Cartita del Corazón (1 por nivel = 5 en total)
   const letterTemplate = LETTERS_DATA[spec.index] || LETTERS_DATA[0];
-  const letterPos = pickFarthestCell(safeCells, [spawn, ...cookingStations, fountainPos], used);
+  const letterPos = pickFarthestCell(safeCells, [spawn, ...cookingStations, fountainPos], used, rng);
   const letters = [
     {
       id: letterTemplate.id,
@@ -485,11 +521,12 @@ function buildLevelData(spec) {
     },
   ];
 
-  // 6. Enemigos distribuidos por todo el laberinto con buena separación
+  // 7. Enemigos distribuidos por todo el laberinto con orden aleatorio
   const enemies = [];
   const enemyAvoid = [spawn, ...cookingStations, fountainPos];
-  spec.enemies.forEach((key, idx) => {
-    const pos = pickFarthestCell(safeCells, enemyAvoid, used);
+  const shuffledEnemies = shuffleWithRng(spec.enemies, rng);
+  shuffledEnemies.forEach((key, idx) => {
+    const pos = pickFarthestCell(safeCells, enemyAvoid, used, rng);
     if (!pos) return;
     enemyAvoid.push(pos);
     enemies.push(
@@ -542,6 +579,7 @@ function buildLevelData(spec) {
     name: spec.name,
     subtitle: spec.subtitle,
     size: spec.size,
+    seed: derivedSeed,
     theme: spec.theme,
     map: grid,
     spawn,
@@ -551,6 +589,7 @@ function buildLevelData(spec) {
     isFinalLevel: spec.isFinalLevel,
     cookingStations,
     chests,
+    backpack,
     fountain,
     letters,
     enemies,
@@ -559,9 +598,23 @@ function buildLevelData(spec) {
   };
 }
 
-export const LEVELS_DATA = LEVEL_SPECS.map(buildLevelData);
+export function createCampaignLevels(runSeed = generateRunSeed()) {
+  const seed = (Number(runSeed) >>> 0) || 1337;
+  const campaignRng = mulberry32(seed ^ 0x9e3779b9);
+  // La ÚNICA mochila del juego aparece aleatoriamente en el Mapa 1 (index 0) o Mapa 2 (index 1)
+  const backpackLevelIndex = campaignRng() < 0.5 ? 0 : 1;
+  const levels = LEVEL_SPECS.map((spec) =>
+    buildLevelData(spec, {
+      runSeed: seed,
+      includeBackpack: spec.index === backpackLevelIndex,
+    })
+  );
+  return { runSeed: seed, backpackLevelIndex, levels };
+}
 
-export function getLevelData(levelIndex = 0) {
-  const clamped = Math.max(0, Math.min(LEVELS_DATA.length - 1, levelIndex));
-  return LEVELS_DATA[clamped];
+export const LEVELS_DATA = createCampaignLevels(424242).levels;
+
+export function getLevelData(levelIndex = 0, levels = LEVELS_DATA) {
+  const clamped = Math.max(0, Math.min(levels.length - 1, levelIndex));
+  return levels[clamped];
 }

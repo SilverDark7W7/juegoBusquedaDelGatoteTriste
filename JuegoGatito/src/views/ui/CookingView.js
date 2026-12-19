@@ -50,6 +50,24 @@ export class CookingView {
     el.textContent = text;
   }
 
+  spawnBurst(container, icons = ['✨'], count = 4) {
+    if (!container) return;
+    for (let i = 0; i < count; i++) {
+      const p = document.createElement('span');
+      p.textContent = icons[i % icons.length];
+      p.className = 'pointer-events-none absolute text-sm transition-all duration-500 z-20';
+      p.style.left = `${30 + Math.random() * 40}%`;
+      p.style.top = `${35 + Math.random() * 30}%`;
+      p.style.opacity = '1';
+      container.appendChild(p);
+      requestAnimationFrame(() => {
+        p.style.transform = `translate(${(Math.random() - 0.5) * 60}px, ${-25 - Math.random() * 35}px) scale(1.2)`;
+        p.style.opacity = '0';
+      });
+      setTimeout(() => p.remove(), 520);
+    }
+  }
+
   syncHeader(snapshot) {
     this.subtitleEl.textContent = snapshot.subtitle;
     this.updateProgress(snapshot.progress, snapshot.label);
@@ -102,17 +120,17 @@ export class CookingView {
               ${barsAdded
                 .map(
                   (used, i) => `
-                  <button data-bar="${i}" ${used ? 'disabled' : ''} class="choc-bar-btn px-2.5 py-2 rounded-xl border-2 text-xl transition-transform ${
+                  <button data-bar="${i}" draggable="${!used}" ${used ? 'disabled' : ''} class="choc-bar-btn px-2.5 py-2 rounded-xl border-2 text-xl transition-transform ${
                     used
                       ? 'bg-emerald-950/35 border-emerald-400/50 opacity-45'
-                      : 'bg-[#542815] border-amber-300 ring-2 ring-amber-300/60 hover:scale-110 active:scale-90 cursor-pointer shadow animate-pulse'
+                      : 'bg-[#542815] border-amber-300 ring-2 ring-amber-300/60 hover:scale-110 active:scale-90 cursor-grab shadow animate-pulse'
                   }">${used ? '✓' : '🍫'}</button>`
                 )
                 .join('')}
             </div>
           </div>
 
-          <div class="relative w-32 sm:w-36 h-24 sm:h-28 rounded-b-[2rem] bg-[#2a1728] border-4 border-amber-600/80 overflow-hidden shadow-inner flex items-end justify-center">
+          <div id="choc-pot-drop" class="relative w-32 sm:w-36 h-24 sm:h-28 rounded-b-[2rem] bg-[#2a1728] border-4 border-amber-600/80 overflow-hidden shadow-inner flex items-end justify-center transition-all">
             <div id="choc-liquid" class="w-full transition-all duration-150 relative" style="height:${Math.max(12, milkLevel * 0.82)}%; background:#f6ebd4;">
               <div class="absolute inset-x-0 top-0 h-2 bg-white/25 rounded-full"></div>
             </div>
@@ -132,9 +150,36 @@ export class CookingView {
       </div>
     `;
 
+    const potDrop = this.stageEl.querySelector('#choc-pot-drop');
     this.stageEl.querySelectorAll('.choc-bar-btn').forEach((btn) => {
-      btn.addEventListener('click', () => onAddBar(Number(btn.dataset.bar)));
+      const idx = Number(btn.dataset.bar);
+      btn.addEventListener('click', () => {
+        this.spawnBurst(potDrop, ['🍫', '💧', '✨'], 3);
+        onAddBar(idx);
+      });
+      btn.addEventListener('dragstart', (e) => {
+        e.dataTransfer?.setData('text/plain', String(idx));
+      });
     });
+
+    if (potDrop) {
+      potDrop.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        potDrop.classList.add('ring-4', 'ring-amber-300');
+      });
+      potDrop.addEventListener('dragleave', () => {
+        potDrop.classList.remove('ring-4', 'ring-amber-300');
+      });
+      potDrop.addEventListener('drop', (e) => {
+        e.preventDefault();
+        potDrop.classList.remove('ring-4', 'ring-amber-300');
+        const idx = Number(e.dataTransfer?.getData('text/plain'));
+        if (!Number.isNaN(idx)) {
+          this.spawnBurst(potDrop, ['🍫', '💧', '✨'], 4);
+          onAddBar(idx);
+        }
+      });
+    }
 
     const pourBtn = this.stageEl.querySelector('#btn-pour-milk');
     let pourTimer = null;
@@ -251,10 +296,15 @@ export class CookingView {
     const zone = this.stageEl.querySelector('#molinillo-zone');
     const handleMove = (clientX) => {
       const rect = zone.getBoundingClientRect();
+      const rel = (clientX - rect.left) / rect.width - 0.5;
+      const stick = this.stageEl.querySelector('#molinillo-stick');
+      if (stick) {
+        stick.style.transform = `translateX(${rel * 36}px) rotate(${rel * 38}deg) scale(1.08)`;
+      }
       const side = clientX < rect.left + rect.width / 2 ? -1 : 1;
       if (side !== lastSide) {
         lastSide = side;
-        this.animateMolinillo();
+        this.spawnBurst(zone, ['🫧', '♨️'], 2);
         onWhisk();
       }
     };
@@ -295,11 +345,24 @@ export class CookingView {
           </div>
         </div>
 
-        <div id="choc-cheese-pot" class="relative w-44 h-24 rounded-b-[2rem] bg-[#4a2310] border-4 border-amber-500/80 flex items-center justify-center gap-1 overflow-hidden">
+        <div class="flex gap-1.5">
+          ${Array.from({ length: cheeseTarget })
+            .map((_, idx) => {
+              const done = idx < cheeseMelted;
+              return `<button class="cheese-cube-btn px-2.5 py-1.5 rounded-xl border-2 text-xl transition-transform ${
+                done
+                  ? 'bg-emerald-950/35 border-emerald-400/50 opacity-35'
+                  : 'bg-amber-500/25 border-amber-300 hover:scale-110 active:scale-90 cursor-pointer'
+              }" ${done ? 'disabled' : ''}>${done ? '✓' : '🧀'}</button>`;
+            })
+            .join('')}
+        </div>
+
+        <div id="choc-cheese-pot" class="relative w-44 h-20 rounded-b-[2rem] bg-[#4a2310] border-4 border-amber-500/80 flex items-center justify-center gap-1 overflow-hidden">
           ${Array.from({ length: cheeseMelted })
             .map(() => '<span class="text-2xl animate-pulse">🧀</span>')
             .join('')}
-          ${cheeseMelted === 0 ? '<span class="text-xs text-amber-200/75">¡Listo para el queso!</span>' : ''}
+          ${cheeseMelted === 0 ? '<span class="text-xs text-amber-200/75">Toca un cubito 🧀 arriba</span>' : ''}
         </div>
 
         <div class="flex gap-2">
@@ -309,8 +372,16 @@ export class CookingView {
       </div>
     `;
 
+    const pot = this.stageEl.querySelector('#choc-cheese-pot');
+    const triggerCheese = () => {
+      this.spawnBurst(pot, ['🧀', '✨', '♨️'], 3);
+      onDropCheese();
+    };
     this.stageEl.querySelector('#btn-choc-heat').addEventListener('click', onStokeFire);
-    this.stageEl.querySelector('#btn-drop-cheese').addEventListener('click', onDropCheese);
+    this.stageEl.querySelector('#btn-drop-cheese').addEventListener('click', triggerCheese);
+    this.stageEl.querySelectorAll('.cheese-cube-btn').forEach((btn) => {
+      btn.addEventListener('click', triggerCheese);
+    });
     this.updateChocolateLive(snapshot);
   }
 
@@ -674,6 +745,7 @@ export class CookingView {
 
     this.stageEl.querySelectorAll('.tom-slice-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
+        this.spawnBurst(board, ['🔪', '💧', '✨'], 3);
         onSliceTomato(Number(btn.dataset.tom));
       });
     });
@@ -711,12 +783,13 @@ export class CookingView {
         ${
           lidOpen < 100
             ? `
-          <div class="w-44 h-24 rounded-2xl bg-slate-700 border-4 border-slate-300/80 flex flex-col items-center justify-center relative overflow-hidden">
+          <div class="w-48 h-24 rounded-2xl bg-slate-700 border-4 border-slate-300/80 flex flex-col items-center justify-center relative overflow-hidden">
             <div class="absolute inset-y-0 left-0 bg-emerald-600/65 transition-all" style="width:${lidOpen}%"></div>
             <span class="relative z-10 text-3xl">🥫</span>
             <span class="relative z-10 text-[11px] font-extrabold text-white">Abierta ${Math.round(lidOpen)}%</span>
           </div>
-          <button id="btn-pull-can" class="gold-btn px-5 py-2 text-xs sm:text-sm ring-2 ring-amber-200 animate-pulse">💍 Tirar de la anilla</button>
+          <input id="can-pull-slider" type="range" min="0" max="100" value="${Math.round(lidOpen)}" class="w-48 accent-amber-400 cursor-ew-resize" aria-label="Desliza para abrir la lata" />
+          <button id="btn-pull-can" class="gold-btn px-5 py-1.5 text-xs sm:text-sm ring-2 ring-amber-200 animate-pulse">💍 Tirar o deslizar la anilla</button>
         `
             : `
           <div class="grid grid-cols-4 gap-2">
@@ -738,6 +811,15 @@ export class CookingView {
 
     const pullBtn = this.stageEl.querySelector('#btn-pull-can');
     if (pullBtn) pullBtn.addEventListener('click', onPullCan);
+
+    const slider = this.stageEl.querySelector('#can-pull-slider');
+    if (slider) {
+      slider.addEventListener('input', () => {
+        if (Number(slider.value) >= lidOpen + 18) {
+          onPullCan();
+        }
+      });
+    }
 
     this.stageEl.querySelectorAll('.flake-btn').forEach((btn) => {
       btn.addEventListener('click', () => onFlakeTuna(Number(btn.dataset.flake)));
@@ -929,10 +1011,15 @@ export class CookingView {
     const zone = this.stageEl.querySelector('#grater-zone');
     const handleMoveY = (clientY) => {
       const rect = zone.getBoundingClientRect();
+      const rel = (clientY - rect.top) / rect.height - 0.5;
+      const blk = this.stageEl.querySelector('#cheese-block');
+      if (blk) {
+        blk.style.transform = `translateY(${rel * 34}px) scale(1.08)`;
+      }
       const half = clientY < rect.top + rect.height / 2 ? -1 : 1;
       if (half !== lastY) {
         lastY = half;
-        animateCheese();
+        this.spawnBurst(zone, ['🧀', '✨'], 2);
         onGrate();
       }
     };
@@ -1033,7 +1120,7 @@ export class CookingView {
   // ==========================================================
   // PANTALLA DE PLATILLO TERMINADO
   // ==========================================================
-  renderCompletion({ recipe, firstTime, portions, rating, onDone }) {
+  renderCompletion({ recipe, firstTime, portions, capped = false, capacity = 2, hasBackpack = false, rating, onDone }) {
     this.updateProgress(100, '¡Platillo listo con mucho amor!');
     this.stageEl.innerHTML = `
       <div class="flex flex-col items-center gap-1.5">
@@ -1041,14 +1128,22 @@ export class CookingView {
         <div class="text-sm font-extrabold text-amber-300">${rating.stars} ${rating.title}</div>
         <h3 class="font-title text-lg sm:text-xl font-bold text-amber-100">¡${recipe.name} listo!</h3>
         <p class="text-xs text-pink-200">
-          Obtuviste <strong>+${portions} porciones</strong>${rating.bonusPortion ? ' (¡+1 extra por Obra Maestra!)' : ''}.
+          Guardaste <strong>+${portions} porciones</strong>${rating.bonusPortion && !capped ? ' (¡+1 extra por Obra Maestra!)' : ''}.
         </p>
+        ${
+          capped
+            ? `<div class="text-[11px] bg-rose-950/65 border border-rose-400/60 rounded-xl p-1.5 text-rose-100">
+                ${hasBackpack ? `🎒 Tu mochila está llena (${capacity}/${capacity}).` : `🧺 Sin mochila solo puedes llevar ${capacity} comidas. ¡Busca la 🎒 Mochila en el Mapa 1 o 2 para llevar hasta 10!`}
+              </div>`
+            : ''
+        }
         ${
           firstTime
             ? `<div class="text-[11px] bg-amber-900/50 border border-amber-400/50 rounded-xl p-2 text-amber-100"><strong>Mejora Permanente:</strong> ${recipe.upgrade}</div>`
             : ''
         }
-        <button id="btn-cook-done" class="gold-btn px-6 py-2 text-xs sm:text-sm mt-1">¡Guardar en mi cesta!</button>
+        <div class="text-[10px] text-emerald-200/90">Efecto en batalla: <strong>${recipe.desc}</strong></div>
+        <button id="btn-cook-done" class="gold-btn px-6 py-2 text-xs sm:text-sm mt-1">¡Guardar en mi ${hasBackpack ? 'mochila' : 'cesta'}!</button>
       </div>
     `;
     this.stageEl.querySelector('#btn-cook-done').addEventListener('click', onDone);

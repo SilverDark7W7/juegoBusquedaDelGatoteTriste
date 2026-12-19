@@ -35,23 +35,50 @@ describe('CombatModel', () => {
     expect(combat.performAction('flee', player).outcome).toBe('fled');
   });
 
-  it('reduces enemy HP and triggers victory when enemy reaches 0 HP', () => {
+  it('reduces enemy HP, consumes PP, blocks spamming at 0 PP, and supports food buffs', () => {
     const bus = new EventBus();
     const player = new PlayerModel(bus);
     const combat = new CombatModel(bus);
 
+    player.grantBackpack();
+    player.completeRecipe('chocolate');
+    player.completeRecipe('huevos');
+
     combat.start({
       id: 'mob',
+      key: 'celos',
       name: 'Los Celos',
-      hp: 10,
-      maxHp: 30,
-      atk: 8,
+      hp: 100,
+      maxHp: 100,
+      atk: 12,
       xp: 25,
       isBoss: false,
       quotes: ['...'],
     });
-    const res = combat.performAction('hug', player, () => 0.5);
-    expect(res.outcome).toBe('victory');
+
+    const ppBefore = player.pp.hug;
+    const res1 = combat.performAction('hug', player, () => 0.5);
+    expect(res1.outcome).toBe('turn');
+    expect(player.pp.hug).toBe(ppBefore - 1);
+
+    // Agotar PP impide spamear el ataque
+    player.pp.hug = 0;
+    expect(combat.performAction('hug', player, () => 0.5).outcome).toBe('invalid');
+
+    // Comer chocolate restaura PP y activa escudo defensivo
+    const foodRes = combat.useFood('chocolate', player, () => 0.5);
+    expect(foodRes.action).toBe('food');
+    expect(player.pp.hug).toBeGreaterThan(0);
+    expect(combat.susanaDefBuffTurns).toBeGreaterThan(0);
+
+    // Comer huevos activa buff ofensivo distinto
+    combat.useFood('huevos', player, () => 0.5);
+    expect(combat.susanaAtkBuffTurns).toBeGreaterThan(0);
+
+    // Victoria al llegar a 0 HP
+    combat.enemy.hp = 5;
+    const fin = combat.performAction('hug', player, () => 0.5);
+    expect(fin.outcome).toBe('victory');
     expect(combat.enemy.hp).toBe(0);
   });
 });

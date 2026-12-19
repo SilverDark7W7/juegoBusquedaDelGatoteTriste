@@ -31,6 +31,9 @@ describe('SaveModel', () => {
 
     player.x = 20;
     player.z = 28;
+    player.grantBackpack();
+    player.loseLife();
+    player.spendMoveCost('words');
     player.grantRelic('key');
     player.grantRelic('bow');
     player.completeRecipe('chocolate', { bonusPortion: true });
@@ -46,6 +49,8 @@ describe('SaveModel', () => {
 
     const summary = saveModel.getSummary();
     expect(summary.stageNumber).toBe(3);
+    expect(summary.lives).toBe(6);
+    expect(summary.hasBackpack).toBe(true);
     expect(summary.cookedCount).toBe(1);
     expect(summary.lettersCount).toBe(1);
 
@@ -57,6 +62,10 @@ describe('SaveModel', () => {
     restoredWorld.fromJSON(loaded.world);
 
     expect(restoredWorld.levelNumber).toBe(3);
+    expect(restoredWorld.runSeed).toBe(world.runSeed);
+    expect(restoredPlayer.lives).toBe(6);
+    expect(restoredPlayer.hasBackpack).toBe(true);
+    expect(restoredPlayer.pp.words).toBe(5);
     expect(restoredPlayer.x).toBe(20);
     expect(restoredPlayer.z).toBe(28);
     expect(restoredPlayer.hasKey).toBe(true);

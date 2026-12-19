@@ -1,39 +1,79 @@
 import { describe, it, expect } from 'vitest';
 import { EventBus } from '../src/core/EventBus.js';
-import { PlayerModel } from '../src/models/PlayerModel.js';
+import {
+  FOOD_CAP_NO_BACKPACK,
+  FOOD_CAP_WITH_BACKPACK,
+  MAX_LIVES,
+  MOVES_DATA,
+  PlayerModel,
+} from '../src/models/PlayerModel.js';
 
 describe('PlayerModel', () => {
-  it('initializes with Susana base stats and East compass direction', () => {
+  it('initializes with Susana base stats, 7 lives, full PP, and East compass direction', () => {
     const player = new PlayerModel(new EventBus());
     expect(player.level).toBe(1);
+    expect(player.lives).toBe(MAX_LIVES);
     expect(player.hp).toBe(65);
     expect(player.mp).toBe(35);
+    expect(player.hasBackpack).toBe(false);
+    expect(player.getMaxFoodCapacity()).toBe(FOOD_CAP_NO_BACKPACK);
+    expect(player.pp.hug).toBe(MOVES_DATA.hug.maxPp);
     expect(player.getCompass()).toBe('E');
   });
 
-  it('levels up and restores HP/MP when gaining enough XP', () => {
+  it('tracks 7 lives down to 0 and restores stats on level up', () => {
     const player = new PlayerModel(new EventBus());
+    for (let i = 6; i >= 0; i--) {
+      expect(player.loseLife()).toBe(i);
+    }
+    expect(player.loseLife()).toBe(0);
+
     player.takeDamage(20);
+    player.spendMoveCost('hug');
     const leveledUp = player.gainXp(40);
     expect(leveledUp).toBe(true);
     expect(player.level).toBe(2);
     expect(player.hp).toBe(player.maxHp);
+    expect(player.pp.hug).toBe(MOVES_DATA.hug.maxPp);
     expect(player.atk).toBe(14);
   });
 
-  it('applies permanent recipe upgrade only on first cook and grants 2 portions each time', () => {
+  it('caps food at 2 without backpack and expands to 10 with backpack', () => {
     const player = new PlayerModel(new EventBus());
     const initialMaxHp = player.maxHp;
 
-    const first = player.completeRecipe('chocolate');
+    // Sin mochila: máximo 2 comidas
+    const first = player.completeRecipe('chocolate', { bonusPortion: true });
     expect(first.firstTime).toBe(true);
-    expect(player.foods.chocolate).toBe(2);
+    expect(first.portions).toBe(2);
+    expect(first.capped).toBe(true);
+    expect(player.getTotalFoodCount()).toBe(2);
     expect(player.maxHp).toBe(initialMaxHp + 25);
+
+    // Con mochila: hasta 10 comidas
+    player.grantBackpack();
+    expect(player.getMaxFoodCapacity()).toBe(FOOD_CAP_WITH_BACKPACK);
 
     const second = player.completeRecipe('chocolate');
     expect(second.firstTime).toBe(false);
+    expect(second.portions).toBe(2);
     expect(player.foods.chocolate).toBe(4);
     expect(player.maxHp).toBe(initialMaxHp + 25);
+  });
+
+  it('restores PP and applies distinct food effects when consuming food', () => {
+    const player = new PlayerModel(new EventBus());
+    player.grantBackpack();
+    player.completeRecipe('chocolate');
+    player.spendMoveCost('hug');
+    player.spendMoveCost('hug');
+    player.spendMoveCost('words');
+    expect(player.pp.hug).toBe(MOVES_DATA.hug.maxPp - 2);
+    expect(player.pp.words).toBe(MOVES_DATA.words.maxPp - 1);
+
+    player.consumeFood('chocolate');
+    expect(player.pp.hug).toBe(MOVES_DATA.hug.maxPp);
+    expect(player.pp.words).toBe(MOVES_DATA.words.maxPp);
   });
 
   it('grants relics and updates stats properly', () => {

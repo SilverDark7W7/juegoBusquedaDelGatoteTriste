@@ -135,7 +135,13 @@ export class InputController {
         this.callbacks.onToggleCamera?.();
       } else if (key === 'm') {
         e.preventDefault();
+        this.callbacks.onToggleMap?.();
+      } else if (key === 'j') {
+        e.preventDefault();
         this.callbacks.onToggleJournal?.();
+      } else if (key === 'p' || key === 'tab') {
+        e.preventDefault();
+        this.callbacks.onToggleStats?.();
       } else if (key === 'c') {
         e.preventDefault();
         this.callbacks.onToggleCookbook?.();
@@ -261,8 +267,9 @@ export class InputController {
     // Combine with analog virtual joystick (-y is forward, +x is strafe right)
     forward = Math.max(-1, Math.min(1, forward - this.joystick.y));
     strafe = Math.max(-1, Math.min(1, strafe + this.joystick.x));
+    const sprint = Boolean(this.keys['shift']);
 
-    return { turn, forward, strafe };
+    return { turn, forward, strafe, sprint };
   }
 
   clearInputs() {

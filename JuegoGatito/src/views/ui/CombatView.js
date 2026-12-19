@@ -1,6 +1,13 @@
 import { ENEMY_SVGS } from '../../data/enemiesData.js';
 import { RECIPES_DATA, RECIPE_KEYS } from '../../data/recipesData.js';
+import { MOVES_DATA } from '../../models/PlayerModel.js';
 import { SUSANA_PORTRAIT_SVG } from './PortraitsSvg.js';
+
+function hpBarGradient(ratio) {
+  if (ratio > 0.5) return 'linear-gradient(90deg, #22c55e, #86efac)';
+  if (ratio > 0.22) return 'linear-gradient(90deg, #f59e0b, #fde047)';
+  return 'linear-gradient(90deg, #e11d48, #fb7185)';
+}
 
 export class CombatView {
   constructor() {
@@ -19,11 +26,16 @@ export class CombatView {
 
     this.susanaBox = document.getElementById('susana-combat-box');
     this.susanaBuffTag = document.getElementById('susana-buff-tag');
+    this.susanaHpText = document.getElementById('combat-susana-hp');
+    this.susanaHpBar = document.getElementById('combat-susana-hp-bar');
+    this.susanaMpText = document.getElementById('combat-susana-mp');
+    this.susanaLivesText = document.getElementById('combat-susana-lives');
 
     this.cmdHug = document.getElementById('cmd-hug');
     this.cmdWords = document.getElementById('cmd-words');
     this.cmdPurr = document.getElementById('cmd-purr');
     this.cmdTrust = document.getElementById('cmd-trust');
+    this.cmdStruggle = document.getElementById('cmd-struggle');
     this.cmdFlee = document.getElementById('cmd-flee');
     this.btnToggleFood = document.getElementById('btn-toggle-food');
     this.foodPanel = document.getElementById('combat-food-panel');
@@ -38,11 +50,11 @@ export class CombatView {
       ? '👑 Jefe Final · Miedo al Abandono'
       : enemy.isGuardian
         ? '⚔️ Guardián del Nivel'
-        : 'Sombra del Corazón';
+        : 'Sombra Salvaje del Corazón';
     this.enemyName.textContent = enemy.name;
     this.enemyArt.innerHTML = ENEMY_SVGS[enemy.key] || '';
     this.enemyQuote.textContent = enemy.quotes[0] || '';
-    this.combatLog.textContent = `¡${enemy.name} intenta nublar el camino de Susana!`;
+    this.combatLog.innerHTML = `¡Un <strong>${enemy.name}</strong> salvaje apareció! Elige tu movimiento o abre tu mochila.`;
     this.cmdFlee.style.display = enemy.isBoss ? 'none' : 'inline-block';
 
     this.foodPanel.classList.add('hidden');
@@ -60,23 +72,73 @@ export class CombatView {
     this.modal.classList.remove('flex');
   }
 
+  renderMoveButton(btn, moveKey, player, combatModel) {
+    if (!btn) return;
+    const m = MOVES_DATA[moveKey];
+    const curPp = player.pp[moveKey] ?? 0;
+    const canUse = player.canUseMove(moveKey);
+    const ppColor =
+      curPp === 0 ? 'text-rose-400' : curPp <= Math.ceil(m.maxPp * 0.35) ? 'text-amber-300' : 'text-emerald-200';
+    const effBadge = combatModel.isSuperEffective(moveKey)
+      ? '<span class="text-[9px] font-black text-yellow-200">⚡Efectivo</span>'
+      : '';
+
+    btn.disabled = !canUse;
+    btn.innerHTML = `
+      <div class="flex items-center justify-between w-full gap-1">
+        <span class="font-extrabold truncate">${m.emoji} ${m.name}</span>
+        <span class="text-[9px] px-1.5 py-0.5 rounded-full border ${m.typeClass}">${m.type}</span>
+      </div>
+      <div class="flex items-center justify-between w-full text-[10px] mt-0.5 opacity-95">
+        <span class="font-extrabold ${ppColor}">PP ${curPp}/${m.maxPp}</span>
+        <span>${effBadge || (m.mpCost > 0 ? `${m.mpCost} MP` : '0 MP')}</span>
+      </div>
+    `;
+  }
+
   update(combatModel, player) {
     const enemy = combatModel.enemy;
     if (!enemy) return;
 
+    const enemyRatio = Math.max(0, enemy.hp / enemy.maxHp);
     this.enemyHp.textContent = enemy.hp;
     this.enemyMaxHp.textContent = enemy.maxHp;
-    this.enemyHpBar.style.width = `${Math.max(0, (enemy.hp / enemy.maxHp) * 100)}%`;
+    this.enemyHpBar.style.width = `${enemyRatio * 100}%`;
+    this.enemyHpBar.style.background = hpBarGradient(enemyRatio);
     this.enemyStatus.textContent =
-      combatModel.enemyAtkDebuff > 0
-        ? `✨ Debilitado (-${combatModel.enemyAtkDebuff} ATQ)`
-        : '';
-    this.susanaBuffTag.textContent =
-      combatModel.susanaBuffTurns > 0 ? `✨ Energía (${combatModel.susanaBuffTurns}t)` : '';
+      combatModel.enemyAtkDebuff > 0 ? `⬇️ ATQ -${combatModel.enemyAtkDebuff}` : '';
 
-    this.cmdWords.disabled = player.mp < 8;
-    this.cmdPurr.disabled = player.mp < 10;
-    this.cmdTrust.disabled = player.mp < 14;
+    // Placa de estado de Susana estilo Pokémon
+    const susanaRatio = Math.max(0, player.hp / player.maxHp);
+    if (this.susanaHpText) this.susanaHpText.textContent = `${player.hp}/${player.maxHp}`;
+    if (this.susanaHpBar) {
+      this.susanaHpBar.style.width = `${susanaRatio * 100}%`;
+      this.susanaHpBar.style.background = hpBarGradient(susanaRatio);
+    }
+    if (this.susanaMpText) this.susanaMpText.textContent = `MP ${player.mp}/${player.maxMp}`;
+    if (this.susanaLivesText) this.susanaLivesText.textContent = `❤️ ${player.lives}/${player.maxLives}`;
+
+    const buffs = [];
+    if (combatModel.susanaAtkBuffTurns > 0) buffs.push(`⚔️+ATQ(${combatModel.susanaAtkBuffTurns})`);
+    if (combatModel.susanaDefBuffTurns > 0) buffs.push(`🛡️+DEF(${combatModel.susanaDefBuffTurns})`);
+    if (combatModel.susanaCritBuffTurns > 0) buffs.push(`⚡+CRIT(${combatModel.susanaCritBuffTurns})`);
+    this.susanaBuffTag.textContent = buffs.join(' ');
+
+    this.renderMoveButton(this.cmdHug, 'hug', player, combatModel);
+    this.renderMoveButton(this.cmdWords, 'words', player, combatModel);
+    this.renderMoveButton(this.cmdPurr, 'purr', player, combatModel);
+    this.renderMoveButton(this.cmdTrust, 'trust', player, combatModel);
+
+    const anyUsable = ['hug', 'words', 'purr', 'trust'].some((k) => player.canUseMove(k));
+    if (this.cmdStruggle) {
+      this.cmdStruggle.classList.toggle('hidden', anyUsable);
+    }
+
+    if (this.btnToggleFood) {
+      const cap = player.getMaxFoodCapacity();
+      const total = player.getTotalFoodCount();
+      this.btnToggleFood.textContent = `${player.hasBackpack ? '🎒' : '🧺'} Comida (${total}/${cap})`;
+    }
   }
 
   setTurnFeedback({ quote, logHtml }) {
@@ -85,14 +147,24 @@ export class CombatView {
   }
 
   renderFoodPanel(player, onUseFood) {
-    this.foodPanel.innerHTML = RECIPE_KEYS.map((key) => {
+    const cap = player.getMaxFoodCapacity();
+    const total = player.getTotalFoodCount();
+    const itemsHtml = RECIPE_KEYS.map((key) => {
       const count = player.foods[key];
       const f = RECIPES_DATA[key];
-      return `<button data-food="${key}" ${count <= 0 ? 'disabled' : ''} class="food-use-btn pad-btn py-1.5 px-2 text-[11px] font-bold text-left ${count <= 0 ? 'opacity-40' : ''}">
-        ${f.emoji} ${f.name.split(' ')[0]} (${count})
-        <div class="text-[9px] text-amber-200/80">${f.desc}</div>
+      return `<button data-food="${key}" ${count <= 0 ? 'disabled' : ''} class="food-use-btn pad-btn py-1.5 px-2 text-[10px] font-bold text-left ${count <= 0 ? 'opacity-35' : 'border-amber-300/60'}">
+        <div class="flex justify-between"><span>${f.emoji} ${f.name.split(' ')[0]}</span><span class="text-amber-200">x${count}</span></div>
+        <div class="text-[9px] text-emerald-200/90 mt-0.5">${f.shortEffect}</div>
       </button>`;
     }).join('');
+
+    this.foodPanel.innerHTML = `
+      <div class="col-span-2 flex justify-between text-[10px] text-amber-200/90 font-bold px-1">
+        <span>${player.hasBackpack ? '🎒 Mochila equipada' : '🧺 Sin mochila (máx 2)'}</span>
+        <span>${total}/${cap} comidas</span>
+      </div>
+      ${itemsHtml}
+    `;
 
     this.foodPanel.querySelectorAll('.food-use-btn').forEach((btn) => {
       btn.addEventListener('click', () => onUseFood(btn.dataset.food));

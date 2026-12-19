@@ -67,12 +67,18 @@ export class CookingController {
       recipe: result.recipe,
       firstTime: result.firstTime,
       portions: result.portions,
+      capped: result.capped,
+      capacity: result.capacity,
+      hasBackpack: this.player.hasBackpack,
       rating: snapshot.rating,
       onDone: () => {
         this.close();
-        this.hud.showToast(`🍳 ¡Cocinaste ${result.recipe.name} (${snapshot.rating.stars})!`);
+        const capNote = result.capped
+          ? ` (${result.totalFood}/${result.capacity} máx${this.player.hasBackpack ? '' : ' · ¡busca la 🎒 Mochila!'})`
+          : '';
+        this.hud.showToast(`🍳 ¡Cocinaste ${result.recipe.name} (${snapshot.rating.stars})!${capNote}`);
         this.hud.setLog(
-          `Susana preparó <strong>${result.recipe.name}</strong> (${snapshot.rating.title}) y guardó +${result.portions} porciones.`
+          `Susana preparó <strong>${result.recipe.name}</strong> (${snapshot.rating.title}) y guardó +${result.portions} porciones (${result.totalFood}/${result.capacity}).`
         );
       },
     });

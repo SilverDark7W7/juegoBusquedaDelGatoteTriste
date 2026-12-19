@@ -2,13 +2,62 @@ import { PLAYER_SPAWN, TILE_SIZE } from '../data/mapData.js';
 import { RECIPES_DATA, RECIPE_KEYS } from '../data/recipesData.js';
 
 export const MAX_PITCH = (42 * Math.PI) / 180;
+export const MAX_LIVES = 7;
+export const FOOD_CAP_NO_BACKPACK = 2;
+export const FOOD_CAP_WITH_BACKPACK = 10;
+
+export const MOVES_DATA = Object.freeze({
+  hug: {
+    key: 'hug',
+    name: 'Abrazo Valiente',
+    emoji: '🐾',
+    type: 'Físico',
+    typeClass: 'bg-amber-500/30 text-amber-200 border-amber-300/60',
+    maxPp: 10,
+    mpCost: 0,
+    desc: 'Golpe físico confiable',
+  },
+  words: {
+    key: 'words',
+    name: 'Palabras Bonitas',
+    emoji: '💌',
+    type: 'Cariño',
+    typeClass: 'bg-pink-500/30 text-pink-200 border-pink-300/60',
+    maxPp: 6,
+    mpCost: 6,
+    desc: 'Ataque especial sincero',
+  },
+  purr: {
+    key: 'purr',
+    name: 'Ronroneo',
+    emoji: '💗',
+    type: 'Calma',
+    typeClass: 'bg-emerald-500/30 text-emerald-200 border-emerald-300/60',
+    maxPp: 5,
+    mpCost: 8,
+    desc: 'Recupera Corazón (HP)',
+  },
+  trust: {
+    key: 'trust',
+    name: 'Luz de Confianza',
+    emoji: '✨',
+    type: 'Luz',
+    typeClass: 'bg-violet-500/35 text-yellow-200 border-yellow-300/60',
+    maxPp: 3,
+    mpCost: 12,
+    desc: 'Daño alto y baja ATQ rival',
+  },
+});
+
+export const MOVE_KEYS = Object.keys(MOVES_DATA);
 
 export class PlayerModel {
   constructor(bus) {
     this.bus = bus;
-    this.radius = 0.65;
-    this.speed = 5.6;
-    this.turnSpeed = 2.25;
+    this.radius = 0.62;
+    this.speed = 6.2;
+    this.sprintSpeed = 8.0;
+    this.turnSpeed = 2.45;
     this.reset();
   }
 
@@ -21,6 +70,8 @@ export class PlayerModel {
     this.stepAccum = 0;
 
     this.level = 1;
+    this.lives = MAX_LIVES;
+    this.maxLives = MAX_LIVES;
     this.hp = 65;
     this.maxHp = 65;
     this.mp = 35;
@@ -31,17 +82,102 @@ export class PlayerModel {
     this.def = 3;
     this.critChance = 0.1;
 
+    this.pp = {
+      hug: MOVES_DATA.hug.maxPp,
+      words: MOVES_DATA.words.maxPp,
+      purr: MOVES_DATA.purr.maxPp,
+      trust: MOVES_DATA.trust.maxPp,
+    };
+
     this.foods = { chocolate: 0, huevos: 0, atun: 0, lasana: 0 };
     this.cooked = { chocolate: false, huevos: false, atun: false, lasana: false };
 
     this.hasKey = false;
     this.hasBow = false;
     this.hasThread = false;
+    this.hasBackpack = false;
     this.letters = [];
     this.defeated = 0;
     this.bossDefeated = false;
 
     this.emitChange();
+  }
+
+  getMaxFoodCapacity() {
+    return this.hasBackpack ? FOOD_CAP_WITH_BACKPACK : FOOD_CAP_NO_BACKPACK;
+  }
+
+  getTotalFoodCount() {
+    return RECIPE_KEYS.reduce((sum, k) => sum + (this.foods[k] || 0), 0);
+  }
+
+  getRemainingFoodSpace() {
+    return Math.max(0, this.getMaxFoodCapacity() - this.getTotalFoodCount());
+  }
+
+  grantBackpack() {
+    this.hasBackpack = true;
+    this.emitChange();
+  }
+
+  loseLife() {
+    this.lives = Math.max(0, this.lives - 1);
+    this.emitChange();
+    return this.lives;
+  }
+
+  reviveAfterLifeLoss(spawn) {
+    this.hp = this.maxHp;
+    this.mp = this.maxMp;
+    this.restoreAllPp(false);
+    if (spawn) {
+      this.x = spawn.gx * TILE_SIZE;
+      this.z = spawn.gz * TILE_SIZE;
+      this.yaw = spawn.yaw ?? -Math.PI / 2;
+      this.pitch = 0;
+    }
+    this.emitChange();
+  }
+
+  canUseMove(moveKey) {
+    const move = MOVES_DATA[moveKey];
+    if (!move) return false;
+    return (this.pp[moveKey] || 0) > 0 && this.mp >= move.mpCost;
+  }
+
+  hasAnyMovePp() {
+    return MOVE_KEYS.some((k) => (this.pp[k] || 0) > 0);
+  }
+
+  spendMoveCost(moveKey) {
+    const move = MOVES_DATA[moveKey];
+    if (!move) return false;
+    if ((this.pp[moveKey] || 0) <= 0 || this.mp < move.mpCost) return false;
+    this.pp[moveKey] -= 1;
+    this.mp -= move.mpCost;
+    this.emitChange();
+    return true;
+  }
+
+  restorePp(amount, moveKeys = null, emit = true) {
+    const targets = Array.isArray(moveKeys) ? moveKeys : MOVE_KEYS;
+    let totalRestored = 0;
+    for (const k of targets) {
+      const max = MOVES_DATA[k]?.maxPp ?? 0;
+      const before = this.pp[k] ?? 0;
+      const after = Math.min(max, before + amount);
+      this.pp[k] = after;
+      totalRestored += after - before;
+    }
+    if (emit) this.emitChange();
+    return totalRestored;
+  }
+
+  restoreAllPp(emit = true) {
+    for (const k of MOVE_KEYS) {
+      this.pp[k] = MOVES_DATA[k].maxPp;
+    }
+    if (emit) this.emitChange();
   }
 
   spawnAt(spawn, { resetKey = true, recoverRatio = 0 } = {}) {
@@ -55,6 +191,7 @@ export class PlayerModel {
     if (recoverRatio > 0) {
       this.hp = Math.min(this.maxHp, this.hp + Math.round(this.maxHp * recoverRatio));
       this.mp = Math.min(this.maxMp, this.mp + Math.round(this.maxMp * recoverRatio));
+      this.restorePp(2, null, false);
     }
     this.emitChange();
   }
@@ -92,6 +229,7 @@ export class PlayerModel {
   fullRestore() {
     this.hp = this.maxHp;
     this.mp = this.maxMp;
+    this.restoreAllPp(false);
     this.emitChange();
   }
 
@@ -121,6 +259,7 @@ export class PlayerModel {
       this.mp = this.maxMp;
       this.atk += 3;
       this.def += 1;
+      this.restoreAllPp(false);
       leveledUp = true;
     }
     this.emitChange();
@@ -132,9 +271,13 @@ export class PlayerModel {
     if (!recipe) return null;
 
     const firstTime = !this.cooked[recipeKey];
-    const portions = bonusPortion ? 3 : 2;
+    const desired = bonusPortion ? 3 : 2;
+    const freeSpace = this.getRemainingFoodSpace();
+    const added = Math.min(desired, freeSpace);
+    const capped = added < desired;
+
     this.cooked[recipeKey] = true;
-    this.foods[recipeKey] += portions;
+    this.foods[recipeKey] += added;
 
     if (firstTime) {
       const b = recipe.statBonus;
@@ -152,11 +295,20 @@ export class PlayerModel {
       if (b.fullRestore) {
         this.hp = this.maxHp;
         this.mp = this.maxMp;
+        this.restoreAllPp(false);
       }
     }
 
     this.emitChange();
-    return { firstTime, recipe, portions };
+    return {
+      firstTime,
+      recipe,
+      portions: added,
+      desiredPortions: desired,
+      capped,
+      capacity: this.getMaxFoodCapacity(),
+      totalFood: this.getTotalFoodCount(),
+    };
   }
 
   consumeFood(recipeKey) {
@@ -165,6 +317,9 @@ export class PlayerModel {
     this.foods[recipeKey] -= 1;
     this.hp = Math.min(this.maxHp, this.hp + recipe.hp);
     this.mp = Math.min(this.maxMp, this.mp + recipe.mp);
+    if (recipe.ppRestore) {
+      this.restorePp(recipe.ppRestore, recipe.ppMoves || null, false);
+    }
     this.emitChange();
     return recipe;
   }
@@ -178,6 +333,8 @@ export class PlayerModel {
       this.atk += 6;
     } else if (reward === 'key') {
       this.hasKey = true;
+    } else if (reward === 'backpack') {
+      this.hasBackpack = true;
     } else if (reward === 'elixir') {
       this.maxHp += 15;
       this.hp = Math.min(this.maxHp, this.hp + 15);
@@ -192,6 +349,7 @@ export class PlayerModel {
       this.mp = this.maxMp;
       this.atk += 6;
       this.def += 4;
+      this.restoreAllPp(false);
     }
     this.emitChange();
   }
@@ -223,6 +381,8 @@ export class PlayerModel {
       yaw: this.yaw,
       pitch: this.pitch,
       level: this.level,
+      lives: this.lives,
+      maxLives: this.maxLives,
       hp: this.hp,
       maxHp: this.maxHp,
       mp: this.mp,
@@ -232,11 +392,13 @@ export class PlayerModel {
       atk: this.atk,
       def: this.def,
       critChance: this.critChance,
+      pp: { ...this.pp },
       foods: { ...this.foods },
       cooked: { ...this.cooked },
       hasKey: this.hasKey,
       hasBow: this.hasBow,
       hasThread: this.hasThread,
+      hasBackpack: this.hasBackpack,
       letters: [...this.letters],
       defeated: this.defeated,
       bossDefeated: this.bossDefeated,
@@ -253,6 +415,8 @@ export class PlayerModel {
     this.stepAccum = 0;
 
     this.level = data.level ?? 1;
+    this.maxLives = data.maxLives ?? MAX_LIVES;
+    this.lives = Math.max(0, Math.min(this.maxLives, data.lives ?? MAX_LIVES));
     this.maxHp = data.maxHp ?? 65;
     this.hp = Math.min(this.maxHp, data.hp ?? this.maxHp);
     this.maxMp = data.maxMp ?? 35;
@@ -262,6 +426,13 @@ export class PlayerModel {
     this.atk = data.atk ?? 11;
     this.def = data.def ?? 3;
     this.critChance = data.critChance ?? 0.1;
+
+    this.pp = {
+      hug: data.pp?.hug ?? MOVES_DATA.hug.maxPp,
+      words: data.pp?.words ?? MOVES_DATA.words.maxPp,
+      purr: data.pp?.purr ?? MOVES_DATA.purr.maxPp,
+      trust: data.pp?.trust ?? MOVES_DATA.trust.maxPp,
+    };
 
     this.foods = {
       chocolate: data.foods?.chocolate ?? 0,
@@ -279,6 +450,7 @@ export class PlayerModel {
     this.hasKey = Boolean(data.hasKey);
     this.hasBow = Boolean(data.hasBow);
     this.hasThread = Boolean(data.hasThread);
+    this.hasBackpack = Boolean(data.hasBackpack);
     this.letters = Array.isArray(data.letters) ? [...data.letters] : [];
     this.defeated = data.defeated ?? 0;
     this.bossDefeated = Boolean(data.bossDefeated);

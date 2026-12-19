@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { EventBus } from '../src/core/EventBus.js';
 import { WorldModel } from '../src/models/WorldModel.js';
-import { LEVELS_DATA, TOTAL_LEVELS } from '../src/data/levelsData.js';
+import { createCampaignLevels, TOTAL_LEVELS } from '../src/data/levelsData.js';
 import { TILE_SIZE, TILE_TYPES } from '../src/data/mapData.js';
 
 function bfsReachable(grid, start, { passThroughDoor = false } = {}) {
@@ -34,44 +34,56 @@ function bfsReachable(grid, start, { passThroughDoor = false } = {}) {
   return seen;
 }
 
-describe('WorldModel & 5-Level Progressive Campaign', () => {
-  it('provides 5 progressively larger and harder levels with spaced cooking stations and 11 enemy types', () => {
-    expect(LEVELS_DATA).toHaveLength(TOTAL_LEVELS);
-    const allEnemyTypes = new Set();
+describe('WorldModel & 5-Level Random Procedural Campaign', () => {
+  it('generates different procedural layouts per runSeed and places EXACTLY ONE backpack in Map 1 or Map 2', () => {
+    const runA = createCampaignLevels(111111);
+    const runB = createCampaignLevels(987654);
 
-    for (let i = 0; i < LEVELS_DATA.length; i++) {
-      const lvl = LEVELS_DATA[i];
-      if (i > 0) {
-        expect(lvl.size).toBeGreaterThan(LEVELS_DATA[i - 1].size);
-        expect(lvl.enemies.length).toBeGreaterThan(LEVELS_DATA[i - 1].enemies.length);
+    // Los laberintos cambian entre reinicios/semillas
+    expect(JSON.stringify(runA.levels[0].map)).not.toBe(JSON.stringify(runB.levels[0].map));
+
+    for (const run of [runA, runB]) {
+      expect(run.levels).toHaveLength(TOTAL_LEVELS);
+      expect([0, 1]).toContain(run.backpackLevelIndex);
+
+      const backpacks = run.levels.filter((l) => Boolean(l.backpack));
+      expect(backpacks).toHaveLength(1);
+      expect(backpacks[0].index).toBe(run.backpackLevelIndex);
+
+      const allEnemyTypes = new Set();
+      for (let i = 0; i < run.levels.length; i++) {
+        const lvl = run.levels[i];
+        if (i > 0) {
+          expect(lvl.size).toBeGreaterThan(run.levels[i - 1].size);
+          expect(lvl.enemies.length).toBeGreaterThan(run.levels[i - 1].enemies.length);
+        }
+
+        expect(lvl.cookingStations.length).toBeLessThanOrEqual(i < 2 ? 2 : 1);
+        if (lvl.cookingStations.length === 2) {
+          const [a, b] = lvl.cookingStations;
+          expect(Math.hypot(a.gx - b.gx, a.gz - b.gz)).toBeGreaterThanOrEqual(12);
+        }
+
+        const beforeDoor = bfsReachable(lvl.map, lvl.spawn, { passThroughDoor: false });
+        const afterDoor = bfsReachable(lvl.map, lvl.spawn, { passThroughDoor: true });
+
+        lvl.chests.forEach((c) => expect(beforeDoor.has(`${c.gx},${c.gz}`)).toBe(true));
+        if (lvl.backpack) {
+          expect(beforeDoor.has(`${lvl.backpack.gx},${lvl.backpack.gz}`)).toBe(true);
+        }
+        lvl.cookingStations.forEach((s) => expect(beforeDoor.has(`${s.gx},${s.gz}`)).toBe(true));
+        lvl.letters.forEach((l) => expect(beforeDoor.has(`${l.gx},${l.gz}`)).toBe(true));
+        expect(beforeDoor.has(`${lvl.fountain.gx},${lvl.fountain.gz}`)).toBe(true);
+        expect(beforeDoor.has(`${lvl.goalCoords.gx},${lvl.goalCoords.gz}`)).toBe(false);
+        expect(afterDoor.has(`${lvl.goalCoords.gx},${lvl.goalCoords.gz}`)).toBe(true);
+
+        lvl.enemies.forEach((e) => {
+          allEnemyTypes.add(e.key);
+          expect(afterDoor.has(`${e.gx},${e.gz}`)).toBe(true);
+        });
       }
-
-      // Fewer cooking stations: at most 2 in early levels, 1 in levels 3-5
-      expect(lvl.cookingStations.length).toBeLessThanOrEqual(i < 2 ? 2 : 1);
-      if (lvl.cookingStations.length === 2) {
-        const [a, b] = lvl.cookingStations;
-        const dist = Math.hypot(a.gx - b.gx, a.gz - b.gz);
-        expect(dist).toBeGreaterThanOrEqual(12);
-      }
-
-      // Every non-chamber object reachable before opening door; goal reachable once door opens
-      const beforeDoor = bfsReachable(lvl.map, lvl.spawn, { passThroughDoor: false });
-      const afterDoor = bfsReachable(lvl.map, lvl.spawn, { passThroughDoor: true });
-
-      lvl.chests.forEach((c) => expect(beforeDoor.has(`${c.gx},${c.gz}`)).toBe(true));
-      lvl.cookingStations.forEach((s) => expect(beforeDoor.has(`${s.gx},${s.gz}`)).toBe(true));
-      lvl.letters.forEach((l) => expect(beforeDoor.has(`${l.gx},${l.gz}`)).toBe(true));
-      expect(beforeDoor.has(`${lvl.fountain.gx},${lvl.fountain.gz}`)).toBe(true);
-      expect(beforeDoor.has(`${lvl.goalCoords.gx},${lvl.goalCoords.gz}`)).toBe(false);
-      expect(afterDoor.has(`${lvl.goalCoords.gx},${lvl.goalCoords.gz}`)).toBe(true);
-
-      lvl.enemies.forEach((e) => {
-        allEnemyTypes.add(e.key);
-        expect(afterDoor.has(`${e.gx},${e.gz}`)).toBe(true);
-      });
+      expect(allEnemyTypes.size).toBe(11);
     }
-
-    expect(allEnemyTypes.size).toBe(11);
   });
 
   it('blocks solid walls and closed level door until opened, and advances through all 5 levels', () => {

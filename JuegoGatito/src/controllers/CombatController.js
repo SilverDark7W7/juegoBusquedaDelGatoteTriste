@@ -34,6 +34,7 @@ export class CombatController {
     this.view.cmdWords.addEventListener('click', () => this.handleAction('words'));
     this.view.cmdPurr.addEventListener('click', () => this.handleAction('purr'));
     this.view.cmdTrust.addEventListener('click', () => this.handleAction('trust'));
+    this.view.cmdStruggle?.addEventListener('click', () => this.handleAction('struggle'));
     this.view.cmdFlee.addEventListener('click', () => this.handleAction('flee'));
     this.view.btnToggleFood.addEventListener('click', () => {
       this.view.toggleFoodPanel(this.player, (foodKey) => this.handleFood(foodKey));
@@ -102,8 +103,13 @@ export class CombatController {
     this.view.update(this.model, this.player);
 
     if (result.outcome === 'defeat') {
+      const remainingLives = this.player.loseLife();
       this.close(GAME_PHASES.DEFEAT);
-      this.modals.openDefeat(Boolean(this.hasSave?.()));
+      this.modals.openDefeat({
+        hasSave: Boolean(this.hasSave?.()),
+        remainingLives,
+        maxLives: this.player.maxLives,
+      });
     }
   }
 

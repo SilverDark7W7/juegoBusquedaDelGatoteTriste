@@ -1296,6 +1296,75 @@ export function buildLetterMesh(gx, gz) {
   return group;
 }
 
+export function buildBackpackMesh(gx, gz) {
+  const group = new THREE.Group();
+  const bagMat = new THREE.MeshStandardMaterial({
+    color: 0xff5fa2,
+    roughness: 0.42,
+    emissive: 0x5c1134,
+    emissiveIntensity: 0.35,
+  });
+  const trimMat = new THREE.MeshStandardMaterial({
+    color: 0xffe49e,
+    metalness: 0.65,
+    roughness: 0.3,
+  });
+  const strapMat = new THREE.MeshStandardMaterial({
+    color: 0x7c2d58,
+    roughness: 0.6,
+  });
+
+  const holder = new THREE.Group();
+  holder.position.y = 1.05;
+  group.add(holder);
+
+  const pack = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.78, 0.42), bagMat);
+  holder.add(pack);
+
+  const topRound = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.21, 0.68, 12), bagMat);
+  topRound.rotation.z = Math.PI / 2;
+  topRound.position.y = 0.38;
+  holder.add(topRound);
+
+  // Orejitas de gatito en la mochila
+  [-0.18, 0.18].forEach((ox) => {
+    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.22, 4), trimMat);
+    ear.position.set(ox, 0.62, 0);
+    holder.add(ear);
+  });
+
+  // Bolsillo frontal + broche dorado
+  const pocket = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.34, 0.14), strapMat);
+  pocket.position.set(0, -0.12, 0.24);
+  holder.add(pocket);
+
+  const clasp = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), trimMat);
+  clasp.position.set(0, 0.08, 0.28);
+  holder.add(clasp);
+
+  // Correas atrás
+  [-0.2, 0.2].forEach((sx) => {
+    const strap = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.68, 0.08), strapMat);
+    strap.position.set(sx, 0, -0.24);
+    holder.add(strap);
+  });
+
+  const light = new THREE.PointLight(0xffb5da, 1.4, 12);
+  light.position.set(0, 1.35, 0);
+  group.add(light);
+
+  const glow = new THREE.Sprite(
+    new THREE.SpriteMaterial({ map: createGlowTexture('rgba(255,170,220,0.92)'), transparent: true })
+  );
+  glow.scale.set(2.8, 2.8, 1);
+  glow.position.y = 1.1;
+  group.add(glow);
+
+  group.userData = { holder };
+  group.position.set(gx * TILE_SIZE, 0, gz * TILE_SIZE);
+  return group;
+}
+
 export function buildChestMesh(gx, gz) {
   const group = new THREE.Group();
   const base = new THREE.Mesh(
