@@ -160,6 +160,10 @@ export class GameController {
       this.scene3D.triggerMagicPropVisual(id, object);
       syncHud();
     });
+    this.bus.on('world:secretUnlocked', ({ id }) => {
+      this.scene3D.unlockSecretChestVisual(id);
+      syncHud();
+    });
   }
 
   bindUiButtons() {
@@ -255,6 +259,13 @@ export class GameController {
       const enabled = this.scene3D.toggleBloom();
       e.currentTarget.classList.toggle('opacity-45', !enabled);
       this.hud.showToast(enabled ? '✨ Brillo mágico (Bloom) activado' : '✨ Brillo mágico desactivado');
+    });
+
+    document.getElementById('btn-quality')?.addEventListener('click', (e) => {
+      const next = this.scene3D.cycleQuality();
+      const labels = { high: '⚡ Alto', medium: '⚡ Medio', low: '⚡ Ligero' };
+      e.currentTarget.textContent = labels[next] || '⚡ Alto';
+      this.hud.showToast(`🎮 Gráficos en modo ${labels[next]}`);
     });
 
     document.getElementById('btn-keep-walking').addEventListener('click', () => {
@@ -413,6 +424,8 @@ export class GameController {
     this.cooking.close();
     this.modals.closeOverlays();
     this.input.clearInputs();
+    this.exploration.resetVelocity();
+    this.exploration.lastBiomeKey = null;
 
     this.player.spawnAt(this.world.spawn, { resetKey: true, recoverRatio: 0.25 });
     this.world.revealAt(this.player.x, this.player.z);
@@ -425,10 +438,16 @@ export class GameController {
       this.world.getMissionText(this.player, this.gameState.rescued),
       this.getStageLabel()
     );
-    this.hud.showToast(`🌀 ¡Nivel ${nextData.number}/5: ${nextData.name}!`);
-    this.hud.setLog(
-      `<strong>Nivel ${nextData.number}/5 · ${nextData.name} (${nextData.size}×${nextData.size}):</strong> ${nextData.subtitle}. (+25% Corazón y Calma al cruzar el portal).`
-    );
+
+    // Mini-escena narrativa emotiva al cruzar el portal
+    this.gameState.setPhase(GAME_PHASES.REUNION);
+    this.modals.openStoryInterlude(nextData, () => {
+      this.gameState.setPhase(GAME_PHASES.EXPLORING);
+      this.hud.showToast(`🌀 ¡Nivel ${nextData.number}/5: ${nextData.name}!`);
+      this.hud.setLog(
+        `<strong>Nivel ${nextData.number}/5 · ${nextData.name} (${nextData.size}×${nextData.size}):</strong> ${nextData.subtitle}.`
+      );
+    });
   }
 
   triggerReunion() {

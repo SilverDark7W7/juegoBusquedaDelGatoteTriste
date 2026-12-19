@@ -214,15 +214,46 @@ export class ExplorationController {
       this.player.restoreMp(6);
       const leveled = this.player.gainXp(10);
       this.gameState.triggerMeowPulse();
-      this.audio.playSfx('ding');
+      this.audio.playSfx(pressed.unlockedSecret ? 'fanfare' : 'ding');
       this.onAutoSave?.();
-      this.hud.showToast(
-        leveled
-          ? `🪨 ¡Botón Rúnico activado! Subiste a Nivel ${this.player.level}`
-          : '🪨 ¡Botón Rúnico presionado! (+10 XP y ubicación revelada en el mapa)'
-      );
+      if (pressed.unlockedSecret) {
+        this.hud.showToast('✨ ¡Puzle Rúnico completado! El Cofre Secreto (+1 ❤️) se desbloqueó en el mapa');
+        this.hud.setLog(
+          '🪨✨ Todos los <strong>Botones Rúnicos</strong> activados: ¡el sello del <strong>Cofre Secreto</strong> se rompió y apareció en tu mapa!'
+        );
+      } else {
+        this.hud.showToast(
+          leveled
+            ? `🪨 ¡Botón Rúnico activado! Subiste a Nivel ${this.player.level}`
+            : '🪨 ¡Botón Rúnico presionado! (+10 XP · busca el otro botón para el Cofre Secreto)'
+        );
+        this.hud.setLog(
+          '🪨 La piedra rúnica se hunde con un eco mágico y revela tu camino en el <strong>Mapa 🗺️</strong>.'
+        );
+      }
+      this.nearbyInteractable = null;
+      this.hud.setInteractPrompt(null, this.player.hasKey);
+      return;
+    }
+
+    if (obj.type === 'secret_chest') {
+      if (obj.sealed) {
+        const remaining = this.world.objects.filter(
+          (o) => o.type === 'rune_switch' && !o.pressed
+        ).length;
+        this.hud.showToast(
+          `🔒 Sello Rúnico activo: presiona ${remaining} Botón(es) Rúnico(s) 🪨 en este mapa para romperlo.`
+        );
+        return;
+      }
+      this.world.markObjectRemoved(obj.id);
+      const res = this.player.grantSecretReward();
+      this.audio.playSfx('fanfare');
+      this.onAutoSave?.();
+      const lifeText = res.gainedLife ? `¡+1 ❤️ Vida (${res.lives}/${res.maxLives}) y ` : '¡';
+      this.hud.showToast(`💖 ${lifeText}+10 HP Máx, +3 ATQ, +2 PP!`);
       this.hud.setLog(
-        '🪨 La piedra rúnica se hunde con un eco mágico y revela en tu <strong>Mapa 🗺️</strong> el camino hacia la Llave.'
+        `💖 Abriste el <strong>Cofre Secreto Rúnico</strong>: ${res.gainedLife ? 'recuperaste <strong>+1 ❤️ Vida</strong>, ' : ''}+10 HP Máx, +3 ATQ y +2 PP a todos tus ataques.`
       );
       this.nearbyInteractable = null;
       this.hud.setInteractPrompt(null, this.player.hasKey);

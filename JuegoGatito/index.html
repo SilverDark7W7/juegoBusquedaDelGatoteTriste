@@ -117,6 +117,7 @@
                         <button id="btn-music" title="Cajita de música" class="pad-btn px-1.5 py-1 text-xs font-bold">🎵</button>
                         <button id="btn-sfx" title="Sonidos" class="pad-btn px-1.5 py-1 text-xs font-bold">🔊</button>
                         <button id="btn-bloom" title="Activar/Desactivar Brillo Mágico 3D" class="pad-btn px-1.5 py-1 text-xs font-bold">✨</button>
+                        <button id="btn-quality" title="Calidad gráfica (Alto / Medio / Ligero)" class="pad-btn px-2 py-1 text-[10px] font-bold">⚡ Alto</button>
                         <button id="btn-fullscreen" title="Pantalla completa" class="pad-btn px-1.5 py-1 text-xs font-bold">⛶</button>
                     </div>
                     <div id="btn-open-map" role="button" tabindex="0" title="Toca para abrir el mapa completo (M)" class="hud-minimap-card glass-panel p-1.5 flex flex-col items-center shrink-0 cursor-pointer hover:brightness-110 transition-all">
@@ -344,6 +345,17 @@
                 <button id="btn-close-journal" class="pad-btn px-2.5 py-1 text-xs font-bold">✕</button>
             </div>
             <div id="journal-list" class="space-y-2 text-xs sm:text-sm text-purple-100/95 max-h-60 overflow-y-auto pr-1"></div>
+        </div>
+    </div>
+
+    <!-- Modal Transición Narrativa entre Niveles -->
+    <div id="story-modal" class="fixed inset-0 z-40 hidden items-center justify-center bg-black/82 backdrop-blur-md p-3">
+        <div class="modal-scroll glass-panel max-w-md w-full p-5 text-center">
+            <div id="story-badge" class="text-[11px] uppercase tracking-widest text-pink-300 font-bold mb-1">🌀 Portal Estelar</div>
+            <h2 id="story-title" class="font-display text-xl sm:text-2xl font-bold text-amber-200 mb-2">Nivel 2 · Laberinto de la Bruma</h2>
+            <div id="story-lines" class="space-y-2 text-left bg-black/40 rounded-xl p-3 border border-pink-400/35 mb-3 text-xs sm:text-sm text-purple-100 leading-relaxed"></div>
+            <div id="story-meta" class="text-[11px] text-amber-200/90 mb-3.5"></div>
+            <button id="btn-story-continue" class="gold-btn px-7 py-2 text-sm glow-pulse">🐾 Adentrarse en el laberinto</button>
         </div>
     </div>
 

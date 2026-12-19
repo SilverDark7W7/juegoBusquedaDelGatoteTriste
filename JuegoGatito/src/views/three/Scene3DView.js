@@ -11,6 +11,7 @@ import {
 } from './TextureFactory.js';
 import {
   buildBackpackMesh,
+  buildBiomeDecorMesh,
   buildChestMesh,
   buildCookingStationMesh,
   buildEnemyMesh,
@@ -23,6 +24,7 @@ import {
   buildReunionHearts3D,
   buildRuneSwitchMesh,
   buildSadCatSanctuary,
+  buildSecretChestMesh,
   buildSusanaModel,
 } from './ModelFactory.js';
 import { ModelLoader } from './ModelLoader.js';
@@ -36,6 +38,11 @@ export class Scene3DView {
     this.composer = null;
     this.bloomPass = null;
     this.bloomEnabled = true;
+    this.qualityMode = 'high';
+    this.weatherParticles = null;
+    this.weatherMat = null;
+    this.weatherMode = 'garden';
+    this.decorGroup = null;
     this.modelLoader = new ModelLoader();
     this.worldGroup = null;
     this.fxGroup = null;
@@ -159,6 +166,43 @@ export class Scene3DView {
   toggleBloom() {
     this.bloomEnabled = !this.bloomEnabled;
     return this.bloomEnabled;
+  }
+
+  cycleQuality() {
+    const order = ['high', 'medium', 'low'];
+    const next = order[(order.indexOf(this.qualityMode) + 1) % order.length];
+    this.setQuality(next);
+    return next;
+  }
+
+  setQuality(mode = 'high') {
+    this.qualityMode = mode;
+    if (mode === 'high') {
+      this.bloomEnabled = true;
+      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      if (this.weatherParticles) this.weatherParticles.visible = true;
+      if (this.decorGroup) this.decorGroup.visible = true;
+    } else if (mode === 'medium') {
+      this.bloomEnabled = true;
+      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.25));
+      if (this.weatherParticles) this.weatherParticles.visible = true;
+      if (this.decorGroup) this.decorGroup.visible = true;
+    } else {
+      this.bloomEnabled = false;
+      this.renderer.setPixelRatio(1);
+      if (this.weatherParticles) this.weatherParticles.visible = false;
+      if (this.decorGroup) this.decorGroup.visible = false;
+    }
+    this.onResize();
+  }
+
+  unlockSecretChestVisual(id) {
+    const mesh = this.objectMeshes.get(id);
+    if (!mesh || !mesh.userData) return;
+    mesh.userData.sealed = false;
+    if (mesh.userData.sealDome) mesh.userData.sealDome.visible = false;
+    this.spawnMagicBurst3D(mesh.position.x, 1.1, mesh.position.z, 0xffe47a, 28);
+    this.spawnShockwaveRing3D(mesh.position.x, 0.1, mesh.position.z, 0xffe47a);
   }
 
   setHoveredObject(hit) {
@@ -323,6 +367,25 @@ export class Scene3DView {
       new THREE.PointsMaterial({ color: 0xffa6d8, size: 0.16, transparent: true, opacity: 0.82 })
     );
     this.scene.add(this.petals);
+
+    // Partículas climáticas locales que se adaptan al bioma actual alrededor de Susana
+    const wCount = 90;
+    const wGeo = new THREE.BufferGeometry();
+    const wPos = new Float32Array(wCount * 3);
+    for (let i = 0; i < wCount; i++) {
+      wPos[i * 3] = (Math.random() - 0.5) * 18;
+      wPos[i * 3 + 1] = 0.2 + Math.random() * 5.2;
+      wPos[i * 3 + 2] = (Math.random() - 0.5) * 18;
+    }
+    wGeo.setAttribute('position', new THREE.BufferAttribute(wPos, 3));
+    this.weatherMat = new THREE.PointsMaterial({
+      color: 0xffb8dc,
+      size: 0.18,
+      transparent: true,
+      opacity: 0.85,
+    });
+    this.weatherParticles = new THREE.Points(wGeo, this.weatherMat);
+    this.scene.add(this.weatherParticles);
   }
 
   onResize() {
@@ -498,6 +561,16 @@ export class Scene3DView {
         mesh.userData.interactType = 'chest';
         this.worldGroup.add(mesh);
         this.objectMeshes.set(obj.id, mesh);
+      } else if (obj.type === 'secret_chest') {
+        const mesh = buildSecretChestMesh(obj.gx, obj.gz);
+        mesh.userData.interactId = obj.id;
+        mesh.userData.interactType = 'secret_chest';
+        mesh.userData.sealed = Boolean(obj.sealed);
+        if (!obj.sealed && mesh.userData.sealDome) {
+          mesh.userData.sealDome.visible = false;
+        }
+        this.worldGroup.add(mesh);
+        this.objectMeshes.set(obj.id, mesh);
       } else if (obj.type === 'backpack') {
         const mesh = buildBackpackMesh(obj.gx, obj.gz);
         mesh.userData.interactId = obj.id;
@@ -552,6 +625,14 @@ export class Scene3DView {
         this.modelLoader.tryAttachCustomModel('sadcat', this.sadCat.group, { targetHeight: 2.3 });
       }
     });
+
+    // Decoraciones 3D por bioma (hongos brillantes, cristales de hielo, rosas, candelabros)
+    this.decorGroup = new THREE.Group();
+    (worldModel.decorations || []).forEach((d) => {
+      this.decorGroup.add(buildBiomeDecorMesh(d.gx, d.gz, d.biome, d.offsetX, d.offsetZ));
+    });
+    this.decorGroup.visible = this.qualityMode !== 'low';
+    this.worldGroup.add(this.decorGroup);
   }
 
   removeObjectMesh(id) {
@@ -816,20 +897,56 @@ export class Scene3DView {
 
     this.playerLight.position.set(player.x, 2.0, player.z);
 
-    // Transición suave del color de niebla al cruzar a otra sección de bioma dentro del mapa
+    // Transición suave del color de niebla + clima 3D propio de cada bioma
     if (this.scene.fog && world?.getBiomeAt) {
       const curBiome = world.getBiomeAt(player.x, player.z);
       if (curBiome?.fog) {
         this.fogTargetColor.setHex(curBiome.fog);
         this.scene.fog.color.lerp(this.fogTargetColor, Math.min(1, dt * 2.2));
       }
+      if (curBiome && this.weatherParticles && this.weatherParticles.visible) {
+        this.weatherMode = curBiome.key;
+        const weatherColors = {
+          garden: 0xffa6d8,
+          mist: 0x99ecff,
+          forest: 0x7effb2,
+          ice_ruins: 0xe6f8ff,
+          eclipse: 0xff73a8,
+        };
+        this.weatherMat.color.setHex(weatherColors[curBiome.key] || 0xffa6d8);
+        this.weatherParticles.position.set(player.x, 0, player.z);
+
+        const posAttr = this.weatherParticles.geometry.attributes.position;
+        const vy =
+          curBiome.key === 'ice_ruins'
+            ? -1.45
+            : curBiome.key === 'forest' || curBiome.key === 'eclipse'
+              ? 0.95
+              : curBiome.key === 'mist'
+                ? -0.35
+                : -0.65;
+        for (let i = 0; i < posAttr.count; i++) {
+          let y = posAttr.getY(i) + vy * dt;
+          let x = posAttr.getX(i) + Math.sin(now * 0.0012 + i) * 0.35 * dt;
+          if (y < 0.2) y = 5.4;
+          if (y > 5.5) y = 0.25;
+          if (x > 9) x = -9;
+          if (x < -9) x = 9;
+          posAttr.setXYZ(i, x, y, posAttr.getZ(i));
+        }
+        posAttr.needsUpdate = true;
+      }
     }
 
     world.objects.forEach((obj, i) => {
       const mesh = this.objectMeshes.get(obj.id);
       if (!mesh) return;
-      if (obj.type === 'chest' && !obj.opened) {
+      if ((obj.type === 'chest' || obj.type === 'secret_chest') && !obj.opened) {
         mesh.rotation.y = Math.sin(now * 0.002 + i) * 0.25;
+        if (mesh.userData?.sealDome && mesh.userData.sealed) {
+          mesh.userData.sealDome.rotation.y += dt * 1.1;
+          mesh.userData.sealDome.rotation.x += dt * 0.55;
+        }
       } else if (obj.type === 'letter' && !obj.collected) {
         mesh.rotation.y += dt * 1.4;
         mesh.position.y = Math.sin(now * 0.003 + i) * 0.16;

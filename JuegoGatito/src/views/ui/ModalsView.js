@@ -25,6 +25,13 @@ export class ModalsView {
     this.backpackTitle = document.getElementById('backpack-modal-title');
     this.backpackContent = document.getElementById('backpack-modal-content');
 
+    this.storyModal = document.getElementById('story-modal');
+    this.storyBadge = document.getElementById('story-badge');
+    this.storyTitle = document.getElementById('story-title');
+    this.storyLines = document.getElementById('story-lines');
+    this.storyMeta = document.getElementById('story-meta');
+    this.btnStoryContinue = document.getElementById('btn-story-continue');
+
     this.reunionModal = document.getElementById('reunion-modal');
     this.reunionIllustration = document.getElementById('reunion-illustration');
     this.reunionDialogue = document.getElementById('reunion-dialogue');
@@ -116,10 +123,10 @@ export class ModalsView {
     const totalFood = player.getTotalFoodCount();
 
     const movesHtml = MOVE_KEYS.map((k) => {
-      const m = MOVES_DATA[k];
+      const m = player.getMoveInfo ? player.getMoveInfo(k) : MOVES_DATA[k];
       const cur = player.pp[k] ?? 0;
       const pct = Math.round((cur / m.maxPp) * 100);
-      return `<div class="bg-black/35 rounded-lg p-1.5 border border-purple-400/25">
+      return `<div class="bg-black/35 rounded-lg p-1.5 border ${m.evolved ? 'border-amber-400/55' : 'border-purple-400/25'}">
         <div class="flex justify-between font-bold text-[11px]">
           <span>${m.emoji} ${m.name}</span>
           <span class="${cur === 0 ? 'text-rose-400' : 'text-emerald-300'}">PP ${cur}/${m.maxPp}</span>
@@ -388,6 +395,60 @@ export class ModalsView {
     this.cookbookModal.classList.add('flex');
   }
 
+  openStoryInterlude(levelData, onContinue) {
+    if (!this.storyModal) {
+      onContinue?.();
+      return;
+    }
+
+    const stories = {
+      2: [
+        '<strong class="text-pink-300">Susana 🤍🎀:</strong> “La neblina se vuelve más fría, pero todavía siento el calor de tus huellitas adelante…”',
+        '<strong class="text-amber-200">Eco del Gatote 🖤:</strong> “<em>…Susana… ¿eres tú? La bruma intenta borrarme los recuerdos, pero escucho tu cascabel…</em>”',
+      ],
+      3: [
+        '<strong class="text-pink-300">Susana 🤍🎀:</strong> “El bosque es más espeso y quedan pocos fogoncitos. Cuidaré cada comida que preparé para nosotros.”',
+        '<strong class="text-amber-200">Eco del Gatote 🖤:</strong> “<em>…Las sombras son más fuertes aquí, mi gatita valiente… por favor no te sueltes…</em>”',
+      ],
+      4: [
+        '<strong class="text-pink-300">Susana 🤍🎀:</strong> “Ruinas de hielo y olvido… ¡ningún muro helado me va a detener cuando estoy tan cerca de abrazarte!”',
+        '<strong class="text-amber-200">Eco del Gatote 🖤:</strong> “<em>…Ya casi puedo ver el brillo de tu moño rosa a través de la escarcha…</em>”',
+      ],
+      5: [
+        '<strong class="text-pink-300">Susana 🤍🎀:</strong> “El último laberinto. Detrás de La Soledad estás tú esperándome bajo la luna llena. ¡Allá voy, mi amor!”',
+        '<strong class="text-amber-200">Eco del Gatote 🖤:</strong> “<em>…Aquí estoy, Susana… te espero en el corazón del Santuario…</em>”',
+      ],
+    };
+
+    const lines = stories[levelData.number] || [
+      '<strong class="text-pink-300">Susana 🤍🎀:</strong> “Un paso más cerca de ti…”',
+    ];
+
+    if (this.storyBadge) {
+      this.storyBadge.textContent = `🌀 Portal hacia el Nivel ${levelData.number}/5`;
+    }
+    if (this.storyTitle) {
+      this.storyTitle.textContent = levelData.name;
+    }
+    if (this.storyLines) {
+      this.storyLines.innerHTML = lines.map((l) => `<p>${l}</p>`).join('');
+    }
+    if (this.storyMeta) {
+      this.storyMeta.textContent = `Mapa ${levelData.size}×${levelData.size} · ${levelData.enemies.length} sombras · +25% Corazón/Calma y +2 PP recuperados`;
+    }
+
+    this.storyModal.classList.remove('hidden');
+    this.storyModal.classList.add('flex');
+
+    if (this.btnStoryContinue) {
+      this.btnStoryContinue.onclick = () => {
+        this.storyModal.classList.add('hidden');
+        this.storyModal.classList.remove('flex');
+        onContinue?.();
+      };
+    }
+  }
+
   openReunion(player) {
     const cookedNames = player.getCookedNames();
     const foodLine =
@@ -454,6 +515,8 @@ export class ModalsView {
     this.statsModal?.classList.remove('flex');
     this.backpackModal?.classList.add('hidden');
     this.backpackModal?.classList.remove('flex');
+    this.storyModal?.classList.add('hidden');
+    this.storyModal?.classList.remove('flex');
   }
 
   spawnFloatingHearts() {

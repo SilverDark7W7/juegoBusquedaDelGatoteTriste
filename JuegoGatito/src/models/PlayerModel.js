@@ -126,6 +126,43 @@ export class PlayerModel {
     return this.lives;
   }
 
+  gainLife() {
+    const before = this.lives;
+    this.lives = Math.min(this.maxLives, this.lives + 1);
+    this.emitChange();
+    return this.lives > before;
+  }
+
+  grantSecretReward() {
+    const gainedLife = this.lives < this.maxLives;
+    if (gainedLife) this.lives += 1;
+    this.maxHp += 10;
+    this.hp = Math.min(this.maxHp, this.hp + 25);
+    this.atk += 3;
+    this.restorePp(2, null, false);
+    this.emitChange();
+    return { gainedLife, lives: this.lives, maxLives: this.maxLives };
+  }
+
+  getMoveInfo(moveKey) {
+    const base = MOVES_DATA[moveKey];
+    if (!base) return null;
+    const lvl = this.level || 1;
+    if (moveKey === 'hug' && lvl >= 2) {
+      return { ...base, name: 'Abrazo Valiente+', maxPp: 12, powerMult: 1.15, evolved: true };
+    }
+    if (moveKey === 'purr' && lvl >= 3) {
+      return { ...base, name: 'Ronroneo Protector', maxPp: 6, shieldTurns: 2, evolved: true };
+    }
+    if (moveKey === 'words' && lvl >= 4) {
+      return { ...base, name: 'Palabras del Alma', maxPp: 7, powerMult: 1.2, canStun: true, evolved: true };
+    }
+    if (moveKey === 'trust' && lvl >= 5) {
+      return { ...base, name: 'Luz de Luna Llena', maxPp: 4, powerMult: 1.25, breaksCharge: true, evolved: true };
+    }
+    return { ...base, powerMult: 1.0, shieldTurns: 1, canStun: false, breaksCharge: false, evolved: false };
+  }
+
   reviveAfterLifeLoss(spawn) {
     this.hp = this.maxHp;
     this.mp = this.maxMp;
@@ -163,7 +200,7 @@ export class PlayerModel {
     const targets = Array.isArray(moveKeys) ? moveKeys : MOVE_KEYS;
     let totalRestored = 0;
     for (const k of targets) {
-      const max = MOVES_DATA[k]?.maxPp ?? 0;
+      const max = this.getMoveInfo(k)?.maxPp ?? MOVES_DATA[k]?.maxPp ?? 0;
       const before = this.pp[k] ?? 0;
       const after = Math.min(max, before + amount);
       this.pp[k] = after;
@@ -175,7 +212,7 @@ export class PlayerModel {
 
   restoreAllPp(emit = true) {
     for (const k of MOVE_KEYS) {
-      this.pp[k] = MOVES_DATA[k].maxPp;
+      this.pp[k] = this.getMoveInfo(k)?.maxPp ?? MOVES_DATA[k].maxPp;
     }
     if (emit) this.emitChange();
   }

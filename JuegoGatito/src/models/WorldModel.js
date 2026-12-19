@@ -73,12 +73,14 @@ export class WorldModel {
     this.theme = { ...data.theme };
     this.lanterns = data.lanterns.map(([x, z]) => [x, z]);
     this.pawHints = data.pawHints.map(([x, z]) => [x, z]);
+    this.decorations = (data.decorations || []).map((d) => ({ ...d }));
     this.isFinalLevel = Boolean(data.isFinalLevel);
 
     const entities = [
       ...data.cookingStations.map((s) => ({ ...s })),
       ...data.letters.map((l) => ({ ...l, collected: false })),
       ...data.chests.map((c) => ({ ...c, opened: false })),
+      ...(data.secretChest ? [{ ...data.secretChest, sealed: true, opened: false }] : []),
       ...(data.backpack && !this.backpackCollected
         ? [{ ...data.backpack, collected: false }]
         : []),
@@ -223,15 +225,29 @@ export class WorldModel {
     }
     if (obj.type === 'rune_switch' && !obj.pressed) {
       obj.pressed = true;
-      // Revela el cofre de la llave en el mapa si aún no se abre
       const keyChest = this.objects.find((o) => o.type === 'chest' && o.reward === 'key' && !o.opened);
       if (keyChest) {
         this.revealAt(keyChest.wx, keyChest.wz, 1);
       } else {
         this.revealAt(this.goalCoords.gx * this.tileSize, this.goalCoords.gz * this.tileSize, 1);
       }
-      this.bus?.emit('world:magicActivated', { id, object: obj });
-      return obj;
+
+      // Si todos los Botones Rúnicos del mapa fueron presionados, se rompe el sello del Cofre Secreto
+      const switches = this.objects.filter((o) => o.type === 'rune_switch');
+      const allPressed = switches.length > 0 && switches.every((s) => s.pressed);
+      let unlockedSecret = null;
+      if (allPressed) {
+        const secret = this.objects.find((o) => o.type === 'secret_chest' && o.sealed);
+        if (secret) {
+          secret.sealed = false;
+          this.revealAt(secret.wx, secret.wz, 1);
+          unlockedSecret = secret;
+          this.bus?.emit('world:secretUnlocked', { id: secret.id, object: secret });
+        }
+      }
+
+      this.bus?.emit('world:magicActivated', { id, object: obj, unlockedSecret });
+      return { ...obj, unlockedSecret };
     }
     return null;
   }
@@ -265,7 +281,7 @@ export class WorldModel {
   markObjectRemoved(id) {
     const obj = this.objects.find((o) => o.id === id);
     if (!obj) return;
-    if (obj.type === 'chest') obj.opened = true;
+    if (obj.type === 'chest' || obj.type === 'secret_chest') obj.opened = true;
     if (obj.type === 'letter') obj.collected = true;
     if (obj.type === 'backpack') {
       obj.collected = true;
@@ -451,6 +467,7 @@ export class WorldModel {
       const canInteract =
         obj.type === 'cook' ||
         obj.type === 'chest' ||
+        obj.type === 'secret_chest' ||
         obj.type === 'backpack' ||
         obj.type === 'letter' ||
         obj.type === 'fountain' ||
@@ -503,7 +520,12 @@ export class WorldModel {
       backpackCollected: this.backpackCollected,
       doorOpen: !this.isDoorClosed(),
       visited: this.visited.map((row) => row.map((v) => (v ? 1 : 0))),
-      openedChests: this.objects.filter((o) => o.type === 'chest' && o.opened).map((o) => o.id),
+      openedChests: this.objects
+        .filter((o) => (o.type === 'chest' || o.type === 'secret_chest') && o.opened)
+        .map((o) => o.id),
+      unlockedSecrets: this.objects
+        .filter((o) => o.type === 'secret_chest' && !o.sealed)
+        .map((o) => o.id),
       collectedLetters: this.objects
         .filter((o) => o.type === 'letter' && o.collected)
         .map((o) => o.id),
@@ -542,12 +564,18 @@ export class WorldModel {
     }
 
     const openedSet = new Set(data.openedChests || []);
+    const unlockedSecretSet = new Set(data.unlockedSecrets || []);
     const collectedSet = new Set(data.collectedLetters || []);
     const defeatedSet = new Set(data.defeatedEnemies || []);
     const activatedSet = new Set(data.activatedProps || []);
 
     for (const obj of this.objects) {
-      if (obj.type === 'chest' && openedSet.has(obj.id)) obj.opened = true;
+      if ((obj.type === 'chest' || obj.type === 'secret_chest') && openedSet.has(obj.id)) {
+        obj.opened = true;
+      }
+      if (obj.type === 'secret_chest' && unlockedSecretSet.has(obj.id)) {
+        obj.sealed = false;
+      }
       if (obj.type === 'letter' && collectedSet.has(obj.id)) obj.collected = true;
       if (obj.type === 'backpack' && this.backpackCollected) obj.collected = true;
       if (obj.type === 'enemy' && defeatedSet.has(obj.id)) obj.defeated = true;

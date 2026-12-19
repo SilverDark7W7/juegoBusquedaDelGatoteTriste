@@ -139,16 +139,26 @@ describe('WorldModel & 5-Level Random Procedural Campaign', () => {
     expect(world.activateMagicProp(crystal.id).activated).toBe(true);
     expect(world.activateMagicProp(crystal.id)).toBeNull();
     expect(world.activateMagicProp(brazier.id).lit).toBe(true);
-    expect(world.activateMagicProp(rune.id).pressed).toBe(true);
+
+    // El Cofre Secreto empieza sellado y se desbloquea al presionar todos los Botones Rúnicos
+    const secret = world.objects.find((o) => o.type === 'secret_chest');
+    expect(secret).toBeTruthy();
+    expect(secret.sealed).toBe(true);
+    world.objects
+      .filter((o) => o.type === 'rune_switch')
+      .forEach((sw) => world.activateMagicProp(sw.id));
+    expect(secret.sealed).toBe(false);
 
     const serialized = world.toJSON();
     expect(serialized.activatedProps).toEqual(expect.arrayContaining([crystal.id, brazier.id, rune.id]));
+    expect(serialized.unlockedSecrets).toContain(secret.id);
 
     const restored = new WorldModel(new EventBus());
     restored.fromJSON(serialized);
     expect(restored.getObjectById(crystal.id).activated).toBe(true);
     expect(restored.getObjectById(brazier.id).lit).toBe(true);
     expect(restored.getObjectById(rune.id).pressed).toBe(true);
+    expect(restored.getObjectById(secret.id).sealed).toBe(false);
   });
 
   it('roams regular enemies randomly through corridors without colliding into walls while guardians hold post', () => {

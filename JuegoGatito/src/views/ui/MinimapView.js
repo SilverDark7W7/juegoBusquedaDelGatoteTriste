@@ -69,7 +69,11 @@ export class MinimapView {
               : '#ff7b7b'
             : obj.type === 'chest'
               ? '#ffd95e'
-              : obj.type === 'backpack'
+              : obj.type === 'secret_chest'
+                ? obj.sealed
+                  ? '#b894ff'
+                  : '#fff066'
+                : obj.type === 'backpack'
                 ? '#ff5fa2'
                 : obj.type === 'crystal'
                   ? '#c084fc'

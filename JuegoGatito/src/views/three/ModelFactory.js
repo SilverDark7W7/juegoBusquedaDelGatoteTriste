@@ -1789,6 +1789,153 @@ export function buildRuneSwitchMesh(gx, gz) {
   return group;
 }
 
+export function buildSecretChestMesh(gx, gz) {
+  const group = new THREE.Group();
+  const base = new THREE.Mesh(
+    new THREE.BoxGeometry(1.18, 0.7, 0.86),
+    new THREE.MeshStandardMaterial({ color: 0x3b1854, roughness: 0.45, metalness: 0.35 })
+  );
+  base.position.y = 0.35;
+  group.add(base);
+
+  const trim = new THREE.Mesh(
+    new THREE.BoxGeometry(1.24, 0.16, 0.92),
+    new THREE.MeshStandardMaterial({
+      color: 0xffe078,
+      emissive: 0x7d4c0a,
+      emissiveIntensity: 0.45,
+      metalness: 0.72,
+      roughness: 0.22,
+    })
+  );
+  trim.position.y = 0.72;
+  group.add(trim);
+
+  const gem = new THREE.Mesh(
+    new THREE.OctahedronGeometry(0.14, 0),
+    new THREE.MeshBasicMaterial({ color: 0xff73b8 })
+  );
+  gem.position.set(0, 0.72, 0.48);
+  group.add(gem);
+
+  // Barrera mágica esférica que sella el cofre hasta presionar los Botones Rúnicos
+  const sealDome = new THREE.Mesh(
+    new THREE.IcosahedronGeometry(1.05, 1),
+    new THREE.MeshBasicMaterial({
+      color: 0xffd27a,
+      wireframe: true,
+      transparent: true,
+      opacity: 0.55,
+    })
+  );
+  sealDome.position.y = 0.85;
+  group.add(sealDome);
+
+  const glow = new THREE.Sprite(
+    new THREE.SpriteMaterial({ map: createGlowTexture('rgba(255,210,115,0.92)'), transparent: true })
+  );
+  glow.scale.set(2.8, 2.8, 1);
+  glow.position.y = 0.95;
+  group.add(glow);
+
+  group.userData = { sealDome, gem, glow, sealed: true };
+  group.position.set(gx * TILE_SIZE, 0, gz * TILE_SIZE);
+  return group;
+}
+
+export function buildBiomeDecorMesh(gx, gz, biome, offsetX = 1.25, offsetZ = 1.25) {
+  const group = new THREE.Group();
+
+  if (biome === 'forest') {
+    // Trío de hongos bioluminiscentes del bosque
+    const stemMat = new THREE.MeshStandardMaterial({ color: 0xd9e8d5, roughness: 0.7 });
+    const capMat = new THREE.MeshStandardMaterial({
+      color: 0x52f29c,
+      emissive: 0x168049,
+      emissiveIntensity: 0.7,
+      roughness: 0.35,
+    });
+    [
+      [0, 0, 0.24, 0.32],
+      [0.24, 0.14, 0.16, 0.22],
+      [-0.2, 0.18, 0.13, 0.18],
+    ].forEach(([mx, mz, r, h]) => {
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.32, r * 0.42, h, 6), stemMat);
+      stem.position.set(mx, h / 2, mz);
+      group.add(stem);
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(r, r * 0.8, 8), capMat);
+      cap.position.set(mx, h + r * 0.25, mz);
+      group.add(cap);
+    });
+  } else if (biome === 'ice_ruins') {
+    // Racimo de cristales de hielo facetados
+    const iceMat = new THREE.MeshStandardMaterial({
+      color: 0x9be7ff,
+      emissive: 0x1d6894,
+      emissiveIntensity: 0.6,
+      roughness: 0.18,
+      metalness: 0.45,
+      flatShading: true,
+    });
+    [
+      [0, 0, 0.18, 0.95, 0.08],
+      [0.2, 0.12, 0.13, 0.62, -0.25],
+      [-0.18, 0.08, 0.12, 0.55, 0.28],
+    ].forEach(([cx, cz, r, h, tilt]) => {
+      const spire = new THREE.Mesh(new THREE.ConeGeometry(r, h, 5), iceMat);
+      spire.position.set(cx, h / 2, cz);
+      spire.rotation.z = tilt;
+      group.add(spire);
+    });
+  } else if (biome === 'mist') {
+    // Juncos y loto brillante de la bruma
+    const reedMat = new THREE.MeshStandardMaterial({ color: 0x1e5c6b, roughness: 0.7 });
+    const budMat = new THREE.MeshBasicMaterial({ color: 0x8ef6ff });
+    [-0.14, 0, 0.16].forEach((rx, idx) => {
+      const reed = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 0.65 + idx * 0.14, 5), reedMat);
+      reed.position.set(rx, 0.34 + idx * 0.07, idx * 0.08);
+      reed.rotation.z = (idx - 1) * 0.14;
+      group.add(reed);
+      const bud = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 6), budMat);
+      bud.position.set(rx + (idx - 1) * 0.08, 0.7 + idx * 0.14, idx * 0.08);
+      group.add(bud);
+    });
+  } else if (biome === 'eclipse') {
+    // Candelabro gótico carmesí con llama lunar
+    const ironMat = new THREE.MeshStandardMaterial({ color: 0x2a142e, metalness: 0.5, roughness: 0.45 });
+    const waxMat = new THREE.MeshStandardMaterial({ color: 0xf7e6f0, roughness: 0.6 });
+    const flameMat = new THREE.MeshBasicMaterial({ color: 0xff73a8 });
+    const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.16, 0.75, 6), ironMat);
+    stand.position.y = 0.375;
+    group.add(stand);
+    const candle = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.28, 8), waxMat);
+    candle.position.y = 0.88;
+    group.add(candle);
+    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.18, 5), flameMat);
+    flame.position.y = 1.1;
+    group.add(flame);
+  } else {
+    // Jardín: arbustito con rosas lunares luminosas
+    const bushMat = new THREE.MeshStandardMaterial({ color: 0x1e4a44, roughness: 0.85 });
+    const roseMat = new THREE.MeshBasicMaterial({ color: 0xff8cc8 });
+    const bush = new THREE.Mesh(new THREE.DodecahedronGeometry(0.32, 0), bushMat);
+    bush.position.y = 0.28;
+    group.add(bush);
+    [
+      [0.14, 0.48, 0.12],
+      [-0.14, 0.42, -0.08],
+      [0.02, 0.56, -0.1],
+    ].forEach(([fx, fy, fz]) => {
+      const rose = new THREE.Mesh(new THREE.SphereGeometry(0.065, 6, 6), roseMat);
+      rose.position.set(fx, fy, fz);
+      group.add(rose);
+    });
+  }
+
+  group.position.set(gx * TILE_SIZE + offsetX, 0, gz * TILE_SIZE + offsetZ);
+  return group;
+}
+
 export function buildBackpackMesh(gx, gz) {
   const group = new THREE.Group();
   const bagMat = new THREE.MeshStandardMaterial({

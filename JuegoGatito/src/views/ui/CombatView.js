@@ -74,14 +74,17 @@ export class CombatView {
 
   renderMoveButton(btn, moveKey, player, combatModel) {
     if (!btn) return;
-    const m = MOVES_DATA[moveKey];
+    const m = player.getMoveInfo ? player.getMoveInfo(moveKey) : MOVES_DATA[moveKey];
     const curPp = player.pp[moveKey] ?? 0;
-    const canUse = player.canUseMove(moveKey);
+    const silenced = combatModel.isMoveSilenced?.(moveKey);
+    const canUse = !silenced && player.canUseMove(moveKey);
     const ppColor =
       curPp === 0 ? 'text-rose-400' : curPp <= Math.ceil(m.maxPp * 0.35) ? 'text-amber-300' : 'text-emerald-200';
-    const effBadge = combatModel.isSuperEffective(moveKey)
-      ? '<span class="text-[9px] font-black text-yellow-200">⚡Efectivo</span>'
-      : '';
+    const effBadge = silenced
+      ? '<span class="text-[9px] font-black text-rose-300">🔇 Sellado</span>'
+      : combatModel.isSuperEffective(moveKey)
+        ? '<span class="text-[9px] font-black text-yellow-200">⚡Efectivo</span>'
+        : '';
 
     btn.disabled = !canUse;
     btn.innerHTML = `
@@ -105,8 +108,12 @@ export class CombatView {
     this.enemyMaxHp.textContent = enemy.maxHp;
     this.enemyHpBar.style.width = `${enemyRatio * 100}%`;
     this.enemyHpBar.style.background = hpBarGradient(enemyRatio);
-    this.enemyStatus.textContent =
-      combatModel.enemyAtkDebuff > 0 ? `⬇️ ATQ -${combatModel.enemyAtkDebuff}` : '';
+    const enemyFlags = [];
+    if (combatModel.enemyCharging) enemyFlags.push('⚡ CARGANDO');
+    if (combatModel.enemyStunned) enemyFlags.push('💫 ATURDIDO');
+    if (combatModel.enemyAtkDebuff > 0) enemyFlags.push(`⬇️ATQ-${combatModel.enemyAtkDebuff}`);
+    if (combatModel.enemyAtkBuff > 0) enemyFlags.push(`⬆️ATQ+${combatModel.enemyAtkBuff}`);
+    this.enemyStatus.textContent = enemyFlags.join(' ');
 
     // Placa de estado de Susana estilo Pokémon
     const susanaRatio = Math.max(0, player.hp / player.maxHp);
@@ -122,6 +129,7 @@ export class CombatView {
     if (combatModel.susanaAtkBuffTurns > 0) buffs.push(`⚔️+ATQ(${combatModel.susanaAtkBuffTurns})`);
     if (combatModel.susanaDefBuffTurns > 0) buffs.push(`🛡️+DEF(${combatModel.susanaDefBuffTurns})`);
     if (combatModel.susanaCritBuffTurns > 0) buffs.push(`⚡+CRIT(${combatModel.susanaCritBuffTurns})`);
+    if (combatModel.susanaSilencedTurns > 0) buffs.push('🔇Magia sellada');
     this.susanaBuffTag.textContent = buffs.join(' ');
 
     this.renderMoveButton(this.cmdHug, 'hug', player, combatModel);
@@ -129,7 +137,9 @@ export class CombatView {
     this.renderMoveButton(this.cmdPurr, 'purr', player, combatModel);
     this.renderMoveButton(this.cmdTrust, 'trust', player, combatModel);
 
-    const anyUsable = ['hug', 'words', 'purr', 'trust'].some((k) => player.canUseMove(k));
+    const anyUsable = ['hug', 'words', 'purr', 'trust'].some(
+      (k) => !combatModel.isMoveSilenced?.(k) && player.canUseMove(k)
+    );
     if (this.cmdStruggle) {
       this.cmdStruggle.classList.toggle('hidden', anyUsable);
     }

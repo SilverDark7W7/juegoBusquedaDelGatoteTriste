@@ -81,6 +81,54 @@ describe('CombatModel', () => {
     expect(fin.outcome).toBe('victory');
     expect(combat.enemy.hp).toBe(0);
   });
+
+  it('triggers enemy special skills (charging, silence) and Susana move evolutions by level', () => {
+    const bus = new EventBus();
+    const player = new PlayerModel(bus);
+    const combat = new CombatModel(bus);
+
+    // Subir a nivel 5 para verificar evoluciones de movimientos
+    player.level = 5;
+    expect(player.getMoveInfo('hug').name).toBe('Abrazo Valiente+');
+    expect(player.getMoveInfo('purr').name).toBe('Ronroneo Protector');
+    expect(player.getMoveInfo('words').name).toBe('Palabras del Alma');
+    expect(player.getMoveInfo('trust').name).toBe('Luz de Luna Llena');
+
+    // Enemigo cargador (rabia) activa estado de carga con rng bajo
+    combat.start({
+      id: 'rabia-1',
+      key: 'rabia',
+      name: 'La Ira Ardiente',
+      hp: 150,
+      maxHp: 150,
+      atk: 14,
+      xp: 40,
+      isBoss: false,
+      quotes: ['!'],
+    });
+    combat.performAction('hug', player, () => 0.1);
+    expect(combat.enemyCharging).toBe(true);
+
+    // Luz de Luna Llena (Nv.5+) interrumpe la carga rival
+    combat.performAction('trust', player, () => 0.5);
+    expect(combat.enemyCharging).toBe(false);
+
+    // Enemigo silenciador (silencio) sella magia 1 turno
+    combat.start({
+      id: 'sil-1',
+      key: 'silencio',
+      name: 'El Silencio Frío',
+      hp: 150,
+      maxHp: 150,
+      atk: 12,
+      xp: 40,
+      isBoss: false,
+      quotes: ['...'],
+    });
+    combat.performAction('hug', player, () => 0.1);
+    expect(combat.susanaSilencedTurns).toBe(1);
+    expect(combat.performAction('words', player, () => 0.5).outcome).toBe('invalid');
+  });
 });
 
 describe('CookingModel (3-phase immersive recipes)', () => {

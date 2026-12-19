@@ -711,6 +711,20 @@ function buildLevelData(spec, { runSeed = 0, includeBackpack = false } = {}) {
     });
   }
 
+  // Cofre Secreto sellado por el puzle de Botones Rúnicos (+1 Vida y mejora)
+  const secretPos = pickFarthestCell(safeCells, [spawn, doorCoords, keyPos, ...propAvoid.slice(-2)], used, rng);
+  const secretChest = secretPos
+    ? {
+        id: `secret-chest-l${spec.number}`,
+        type: 'secret_chest',
+        gx: secretPos.gx,
+        gz: secretPos.gz,
+        sealed: true,
+        opened: false,
+        label: '💖 Cofre Secreto Rúnico (+1 ❤️ Vida, +10 HP Máx, +3 ATQ, +2 PP)',
+      }
+    : null;
+
   const biomeMap = buildBiomeMap({
     size: spec.size,
     chamberX0,
@@ -719,6 +733,24 @@ function buildLevelData(spec, { runSeed = 0, includeBackpack = false } = {}) {
     isFinalLevel: spec.isFinalLevel,
     rng,
   });
+
+  // Decoraciones 3D ambientales por bioma pegadas a esquinas (sin estorbar el paso)
+  const decorations = [];
+  const decorStep = Math.max(4, Math.floor(cells.length / 14));
+  for (let i = 2; i < cells.length; i += decorStep) {
+    const c = cells[i];
+    if (manhattan(c, spawn) < 3) continue;
+    if (c.gx >= chamberX0 && c.gz >= chamberZ0) continue;
+    const cornerX = rng() < 0.5 ? -1.32 : 1.32;
+    const cornerZ = rng() < 0.5 ? -1.32 : 1.32;
+    decorations.push({
+      gx: c.gx,
+      gz: c.gz,
+      biome: biomeMap[c.gz][c.gx],
+      offsetX: cornerX,
+      offsetZ: cornerZ,
+    });
+  }
 
   // Faroles distribuidos uniformemente en el mapa
   const lanterns = [[spawn.gx, spawn.gz], [goalCoords.gx, goalCoords.gz]];
@@ -756,8 +788,10 @@ function buildLevelData(spec, { runSeed = 0, includeBackpack = false } = {}) {
     isFinalLevel: spec.isFinalLevel,
     cookingStations,
     chests,
+    secretChest,
     backpack,
     magicProps,
+    decorations,
     fountain,
     letters,
     enemies,

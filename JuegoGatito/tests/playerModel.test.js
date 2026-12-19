@@ -34,8 +34,14 @@ describe('PlayerModel', () => {
     expect(leveledUp).toBe(true);
     expect(player.level).toBe(2);
     expect(player.hp).toBe(player.maxHp);
-    expect(player.pp.hug).toBe(MOVES_DATA.hug.maxPp);
+    expect(player.pp.hug).toBe(player.getMoveInfo('hug').maxPp);
+    expect(player.pp.hug).toBe(12);
     expect(player.atk).toBe(14);
+
+    // Cofre Secreto devuelve +1 vida si tiene menos de 7
+    const reward = player.grantSecretReward();
+    expect(reward.gainedLife).toBe(true);
+    expect(player.lives).toBe(1);
   });
 
   it('caps food at 2 without backpack and expands to 10 with backpack', () => {

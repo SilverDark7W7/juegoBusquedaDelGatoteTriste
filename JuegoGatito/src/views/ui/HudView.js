@@ -146,6 +146,9 @@ export class HudView {
     const labels = {
       cook: `🔥 [E] o clic 3D para cocinar: ${interactable.title}`,
       chest: '🎁 [E] / Clic 3D para abrir cofre',
+      secret_chest: interactable.sealed
+        ? '🔒 Cofre Secreto Rúnico (presiona los Botones Rúnicos 🪨 para romper el sello)'
+        : '💖 [E] / Clic 3D para abrir el Cofre Secreto Rúnico (+1 ❤️ Vida y poder)',
       backpack: '🎒 [E] / Clic 3D para recoger la Mochila (lleva hasta 10 comidas)',
       crystal: '🔮 [E] / Clic 3D en el Cristal Lunar (+8 MP, +1 PP, revela mapa)',
       brazier: '🕯️ [E] / Clic 3D para encender Brasero Lunar (+10 HP, +6 XP)',
