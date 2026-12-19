@@ -140,11 +140,11 @@ export function createEnemyInstance({
   customName = null,
 }) {
   const arch = ENEMY_ARCHETYPES[key] || ENEMY_ARCHETYPES.celos;
-  const levelScale = 1 + levelIndex * 0.24;
-  const bossScale = isBoss ? 1.35 : isGuardian ? 1.45 : 1;
+  const levelScale = 1 + levelIndex * 0.14;
+  const bossScale = isBoss ? 1.35 : isGuardian ? 1.4 : 1;
   const hp = Math.round(arch.baseHp * levelScale * (isBoss ? 1 : bossScale));
-  const atk = Math.round(arch.baseAtk * (1 + levelIndex * 0.16) * (isGuardian ? 1.15 : 1));
-  const xp = Math.round(arch.baseXp * (1 + levelIndex * 0.22) * (isGuardian ? 1.6 : 1));
+  const atk = Math.round(arch.baseAtk * (1 + levelIndex * 0.1) * (isGuardian ? 1.12 : 1));
+  const xp = Math.round(arch.baseXp * (1 + levelIndex * 0.14) * (isGuardian ? 1.55 : 1));
 
   return {
     id,

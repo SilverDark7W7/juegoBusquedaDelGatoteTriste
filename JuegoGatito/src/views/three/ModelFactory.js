@@ -1900,6 +1900,54 @@ export function buildBiomeDecorMesh(gx, gz, biome, offsetX = 1.25, offsetZ = 1.2
       bud.position.set(rx + (idx - 1) * 0.08, 0.7 + idx * 0.14, idx * 0.08);
       group.add(bud);
     });
+  } else if (biome === 'ember_crypt') {
+    // Pequeña fisura volcánica con brasas ardientes
+    const rockMat = new THREE.MeshStandardMaterial({ color: 0x2b1612, roughness: 0.8 });
+    const emberMat = new THREE.MeshBasicMaterial({ color: 0xff8533 });
+    const mound = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.34, 6), rockMat);
+    mound.position.y = 0.17;
+    group.add(mound);
+    const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.14, 0), emberMat);
+    core.position.y = 0.42;
+    group.add(core);
+  } else if (biome === 'star_library') {
+    // Pila de libros encantados con brillo estelar
+    const bookColors = [0x8c2d52, 0x2d528c, 0x5c3482];
+    bookColors.forEach((col, i) => {
+      const book = new THREE.Mesh(
+        new THREE.BoxGeometry(0.34 - i * 0.03, 0.09, 0.24 - i * 0.02),
+        new THREE.MeshStandardMaterial({ color: col, roughness: 0.55 })
+      );
+      book.position.y = 0.045 + i * 0.092;
+      book.rotation.y = i * 0.45;
+      group.add(book);
+    });
+    const star = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.08, 0),
+      new THREE.MeshBasicMaterial({ color: 0xffe485 })
+    );
+    star.position.y = 0.48;
+    group.add(star);
+  } else if (biome === 'crystal_cavern') {
+    // Geoda brillante de amatista violeta-rosa
+    const gemMat = new THREE.MeshStandardMaterial({
+      color: 0xe48cff,
+      emissive: 0x7b22b8,
+      emissiveIntensity: 0.72,
+      roughness: 0.16,
+      metalness: 0.4,
+      flatShading: true,
+    });
+    [
+      [0, 0, 0.18, 0.88, 0.1],
+      [0.2, -0.1, 0.13, 0.56, -0.32],
+      [-0.18, 0.14, 0.12, 0.5, 0.28],
+    ].forEach(([cx, cz, r, h, tilt]) => {
+      const spire = new THREE.Mesh(new THREE.ConeGeometry(r, h, 5), gemMat);
+      spire.position.set(cx, h / 2, cz);
+      spire.rotation.z = tilt;
+      group.add(spire);
+    });
   } else if (biome === 'eclipse') {
     // Candelabro gótico carmesí con llama lunar
     const ironMat = new THREE.MeshStandardMaterial({ color: 0x2a142e, metalness: 0.5, roughness: 0.45 });

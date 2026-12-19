@@ -912,6 +912,9 @@ export class Scene3DView {
           forest: 0x7effb2,
           ice_ruins: 0xe6f8ff,
           eclipse: 0xff73a8,
+          ember_crypt: 0xff9238,
+          star_library: 0xffe694,
+          crystal_cavern: 0xe8a6ff,
         };
         this.weatherMat.color.setHex(weatherColors[curBiome.key] || 0xffa6d8);
         this.weatherParticles.position.set(player.x, 0, player.z);
@@ -920,11 +923,15 @@ export class Scene3DView {
         const vy =
           curBiome.key === 'ice_ruins'
             ? -1.45
-            : curBiome.key === 'forest' || curBiome.key === 'eclipse'
-              ? 0.95
-              : curBiome.key === 'mist'
-                ? -0.35
-                : -0.65;
+            : curBiome.key === 'forest' ||
+                curBiome.key === 'eclipse' ||
+                curBiome.key === 'ember_crypt'
+              ? 1.05
+              : curBiome.key === 'star_library' || curBiome.key === 'crystal_cavern'
+                ? 0.45
+                : curBiome.key === 'mist'
+                  ? -0.35
+                  : -0.65;
         for (let i = 0; i < posAttr.count; i++) {
           let y = posAttr.getY(i) + vy * dt;
           let x = posAttr.getX(i) + Math.sin(now * 0.0012 + i) * 0.35 * dt;

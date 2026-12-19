@@ -51,14 +51,17 @@ describe('WorldModel & 5-Level Random Procedural Campaign', () => {
       expect(backpacks[0].index).toBe(run.backpackLevelIndex);
 
       const allEnemyTypes = new Set();
+      const allBiomes = new Set();
+      const allLayouts = new Set();
       for (let i = 0; i < run.levels.length; i++) {
         const lvl = run.levels[i];
+        allLayouts.add(lvl.layoutMode);
         if (i > 0) {
-          expect(lvl.size).toBeGreaterThan(run.levels[i - 1].size);
+          expect(lvl.size).toBeGreaterThanOrEqual(run.levels[i - 1].size);
           expect(lvl.enemies.length).toBeGreaterThan(run.levels[i - 1].enemies.length);
         }
 
-        expect(lvl.cookingStations.length).toBeLessThanOrEqual(i < 2 ? 2 : 1);
+        expect(lvl.cookingStations.length).toBeLessThanOrEqual(i < 3 ? 2 : 1);
         if (lvl.cookingStations.length === 2) {
           const [a, b] = lvl.cookingStations;
           expect(Math.hypot(a.gx - b.gx, a.gz - b.gz)).toBeGreaterThanOrEqual(12);
@@ -66,6 +69,7 @@ describe('WorldModel & 5-Level Random Procedural Campaign', () => {
 
         const biomesInMap = new Set(lvl.biomeMap.flat());
         expect(biomesInMap.size).toBeGreaterThanOrEqual(4);
+        biomesInMap.forEach((b) => allBiomes.add(b));
 
         const beforeDoor = bfsReachable(lvl.map, lvl.spawn, { passThroughDoor: false });
         const afterDoor = bfsReachable(lvl.map, lvl.spawn, { passThroughDoor: true });
@@ -86,10 +90,12 @@ describe('WorldModel & 5-Level Random Procedural Campaign', () => {
         });
       }
       expect(allEnemyTypes.size).toBe(16);
+      expect(allBiomes.size).toBe(8);
+      expect(allLayouts.size).toBe(5);
     }
   });
 
-  it('blocks solid walls and closed level door until opened, and advances through all 5 levels', () => {
+  it('blocks solid walls and closed level door until opened, and advances through all 10 levels', () => {
     const world = new WorldModel(new EventBus());
     expect(world.levelNumber).toBe(1);
     expect(world.isSolid(0, 0)).toBe(true);
@@ -101,7 +107,7 @@ describe('WorldModel & 5-Level Random Procedural Campaign', () => {
     expect(world.isDoorClosed()).toBe(false);
     expect(world.isSolid(world.doorCoords.gx, world.doorCoords.gz)).toBe(false);
 
-    for (let next = 2; next <= 5; next++) {
+    for (let next = 2; next <= TOTAL_LEVELS; next++) {
       world.advanceToNextLevel();
       expect(world.levelNumber).toBe(next);
       expect(world.isDoorClosed()).toBe(true);

@@ -132,7 +132,7 @@ export class GameController {
       this.audio.setMusicTrack('reunion');
       return;
     }
-    this.audio.setMusicTrack(`explore_${this.world.levelNumber}`);
+    this.audio.setMusicTrack(this.world.levelData?.musicTrack || 'explore_1');
   }
 
   bindDomainEvents() {
@@ -443,9 +443,9 @@ export class GameController {
     this.gameState.setPhase(GAME_PHASES.REUNION);
     this.modals.openStoryInterlude(nextData, () => {
       this.gameState.setPhase(GAME_PHASES.EXPLORING);
-      this.hud.showToast(`🌀 ¡Nivel ${nextData.number}/5: ${nextData.name}!`);
+      this.hud.showToast(`🌀 ¡Nivel ${nextData.number}/${this.world.totalLevels}: ${nextData.name}!`);
       this.hud.setLog(
-        `<strong>Nivel ${nextData.number}/5 · ${nextData.name} (${nextData.size}×${nextData.size}):</strong> ${nextData.subtitle}.`
+        `<strong>Nivel ${nextData.number}/${this.world.totalLevels} · ${nextData.name} (${nextData.size}×${nextData.size}):</strong> ${nextData.subtitle}.`
       );
     });
   }

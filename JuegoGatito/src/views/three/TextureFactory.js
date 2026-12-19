@@ -96,6 +96,51 @@ const BIOME_PALETTES = {
     floorTile: [62, 24, 62],
     floorFleck: ['rgba(255,212,125,0.3)', 'rgba(255,115,175,0.28)'],
   },
+  ember_crypt: {
+    mortar: '#220b08',
+    stoneTop: [82, 42, 34],
+    stoneMid: [58, 28, 24],
+    stoneBot: [36, 16, 14],
+    archStroke: 'rgba(255, 148, 66, 0.48)',
+    accentType: 'lava',
+    accentRgb: [255, 115, 45],
+    hedgeBg: '#240b06',
+    leafBase: [72, 26, 16],
+    bloomDots: ['#ff8833', '#ffd166', '#ff4d2e', '#ffb703'],
+    floorBg: '#1a0806',
+    floorTile: [56, 26, 22],
+    floorFleck: ['rgba(255,135,55,0.34)', 'rgba(255,205,95,0.25)'],
+  },
+  star_library: {
+    mortar: '#1c120b',
+    stoneTop: [92, 62, 40],
+    stoneMid: [68, 44, 28],
+    stoneBot: [44, 28, 18],
+    archStroke: 'rgba(255, 220, 130, 0.45)',
+    accentType: 'books',
+    accentRgb: [235, 190, 95],
+    hedgeBg: '#1f120b',
+    leafBase: [74, 46, 28],
+    bloomDots: ['#ffe082', '#ff85b8', '#7ce8ff', '#c59cff'],
+    floorBg: '#170f0a',
+    floorTile: [66, 44, 30],
+    floorFleck: ['rgba(255,224,130,0.32)', 'rgba(185,140,255,0.24)'],
+  },
+  crystal_cavern: {
+    mortar: '#150a26',
+    stoneTop: [78, 48, 112],
+    stoneMid: [56, 32, 86],
+    stoneBot: [34, 18, 56],
+    archStroke: 'rgba(225, 148, 255, 0.48)',
+    accentType: 'geode',
+    accentRgb: [210, 120, 255],
+    hedgeBg: '#1a0b30',
+    leafBase: [115, 58, 168],
+    bloomDots: ['#f0a6ff', '#ff99d6', '#b8f2ff', '#ffffff'],
+    floorBg: '#110820',
+    floorTile: [52, 30, 78],
+    floorFleck: ['rgba(230,155,255,0.34)', 'rgba(155,230,255,0.26)'],
+  },
 };
 
 export function createLunarStoneTexture(biome = 'garden') {
@@ -105,7 +150,33 @@ export function createLunarStoneTexture(biome = 'garden') {
   ctx.fillStyle = pal.mortar;
   ctx.fillRect(0, 0, 256, 256);
 
-  if (biome === 'forest') {
+  if (biome === 'star_library') {
+    // Estanterías de madera oscura con filas de libros mágicos de colores y bordes dorados
+    ctx.fillStyle = '#24160d';
+    ctx.fillRect(0, 0, 256, 256);
+    const spineColors = ['#8c2d52', '#2d528c', '#2d7a5e', '#7a5a2d', '#5c3482', '#9c422c'];
+    for (let shelf = 0; shelf < 4; shelf++) {
+      const sy = shelf * 64;
+      ctx.fillStyle = '#4a2e1b';
+      ctx.fillRect(0, sy + 54, 256, 10);
+      ctx.fillStyle = 'rgba(255, 220, 130, 0.35)';
+      ctx.fillRect(0, sy + 54, 256, 2);
+
+      let bx = 6;
+      let bi = shelf * 7;
+      while (bx < 244) {
+        const bw = 12 + ((bi * 13) % 10);
+        const bh = 36 + ((bi * 7) % 14);
+        ctx.fillStyle = spineColors[bi % spineColors.length];
+        ctx.fillRect(bx, sy + 54 - bh, bw, bh);
+        ctx.fillStyle = 'rgba(255, 225, 140, 0.45)';
+        ctx.fillRect(bx + 2, sy + 54 - bh + 5, bw - 4, 2);
+        ctx.fillRect(bx + 2, sy + 54 - 8, bw - 4, 2);
+        bx += bw + 3;
+        bi += 1;
+      }
+    }
+  } else if (biome === 'forest') {
     // Corteza de árboles antiguos entrelazados con vetas y musgo esmeralda
     for (let x = 0; x < 256; x += 24) {
       const grad = ctx.createLinearGradient(x, 0, x + 22, 0);
@@ -193,6 +264,38 @@ export function createLunarStoneTexture(biome = 'garden') {
       ctx.fillStyle = 'rgba(115, 220, 245, 0.18)';
       ctx.fillRect(sx, 0, 3 + Math.random() * 4, 120 + Math.random() * 136);
     }
+  } else if (pal.accentType === 'lava') {
+    // Grietas ardientes de magma recorriendo la piedra volcánica
+    ctx.strokeStyle = 'rgba(255, 128, 42, 0.72)';
+    ctx.lineWidth = 2.6;
+    for (let i = 0; i < 5; i++) {
+      const sx = 20 + i * 52;
+      ctx.beginPath();
+      ctx.moveTo(sx, 256);
+      ctx.lineTo(sx + (i % 2 === 0 ? 18 : -16), 170);
+      ctx.lineTo(sx - 4, 96);
+      ctx.lineTo(sx + 10, 32);
+      ctx.stroke();
+    }
+  } else if (pal.accentType === 'geode') {
+    // Vetas de amatista brillante incrustadas en la roca de caverna
+    for (let i = 0; i < 12; i++) {
+      const cx = 20 + Math.random() * 216;
+      const cy = 20 + Math.random() * 216;
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(220, 130, 255, 0.52)' : 'rgba(255, 150, 215, 0.48)';
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - 14);
+      ctx.lineTo(cx + 10, cy);
+      ctx.lineTo(cx, cy + 14);
+      ctx.lineTo(cx - 10, cy);
+      ctx.closePath();
+      ctx.fill();
+    }
+  } else if (pal.accentType === 'books') {
+    // Marco dorado de biblioteca
+    ctx.strokeStyle = 'rgba(255, 220, 130, 0.42)';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(4, 4, 248, 248);
   } else if (pal.accentType === 'eclipse') {
     // Filigrana de vitral carmesí y estrella lunar en el centro
     ctx.strokeStyle = 'rgba(255, 115, 175, 0.48)';
@@ -230,7 +333,33 @@ export function createLunarStoneBumpTexture(biome = 'garden') {
   ctx.fillStyle = '#202020';
   ctx.fillRect(0, 0, 256, 256);
 
-  if (biome === 'forest') {
+  if (biome === 'star_library') {
+    // Estanterías de madera oscura con filas de libros mágicos de colores y bordes dorados
+    ctx.fillStyle = '#24160d';
+    ctx.fillRect(0, 0, 256, 256);
+    const spineColors = ['#8c2d52', '#2d528c', '#2d7a5e', '#7a5a2d', '#5c3482', '#9c422c'];
+    for (let shelf = 0; shelf < 4; shelf++) {
+      const sy = shelf * 64;
+      ctx.fillStyle = '#4a2e1b';
+      ctx.fillRect(0, sy + 54, 256, 10);
+      ctx.fillStyle = 'rgba(255, 220, 130, 0.35)';
+      ctx.fillRect(0, sy + 54, 256, 2);
+
+      let bx = 6;
+      let bi = shelf * 7;
+      while (bx < 244) {
+        const bw = 12 + ((bi * 13) % 10);
+        const bh = 36 + ((bi * 7) % 14);
+        ctx.fillStyle = spineColors[bi % spineColors.length];
+        ctx.fillRect(bx, sy + 54 - bh, bw, bh);
+        ctx.fillStyle = 'rgba(255, 225, 140, 0.45)';
+        ctx.fillRect(bx + 2, sy + 54 - bh + 5, bw - 4, 2);
+        ctx.fillRect(bx + 2, sy + 54 - 8, bw - 4, 2);
+        bx += bw + 3;
+        bi += 1;
+      }
+    }
+  } else if (biome === 'forest') {
     for (let x = 0; x < 256; x += 24) {
       ctx.fillStyle = '#c8c8c8';
       ctx.fillRect(x + 2, 0, 20, 256);
@@ -254,13 +383,16 @@ export function createDarkHedgeTexture(biome = 'garden') {
   ctx.fillStyle = pal.hedgeBg;
   ctx.fillRect(0, 0, 256, 256);
 
-  if (biome === 'ice_ruins') {
-    // Muros de cristal de hielo facetado para Ruinas del Olvido
+  if (biome === 'ice_ruins' || biome === 'crystal_cavern') {
+    // Muros de cristal facetado (hielo azul o amatista violeta)
     for (let i = 0; i < 65; i++) {
       const cx = Math.random() * 256;
       const cy = Math.random() * 256;
       const r = 18 + Math.random() * 34;
-      ctx.fillStyle = `rgba(${70 + Math.random() * 75}, ${145 + Math.random() * 85}, ${205 + Math.random() * 50}, 0.45)`;
+      ctx.fillStyle =
+        biome === 'crystal_cavern'
+          ? `rgba(${135 + Math.random() * 95}, ${55 + Math.random() * 65}, ${185 + Math.random() * 70}, 0.48)`
+          : `rgba(${70 + Math.random() * 75}, ${145 + Math.random() * 85}, ${205 + Math.random() * 50}, 0.45)`;
       ctx.beginPath();
       ctx.moveTo(cx, cy - r);
       ctx.lineTo(cx + r * 0.75, cy);
@@ -268,7 +400,8 @@ export function createDarkHedgeTexture(biome = 'garden') {
       ctx.lineTo(cx - r * 0.75, cy);
       ctx.closePath();
       ctx.fill();
-      ctx.strokeStyle = 'rgba(225, 250, 255, 0.35)';
+      ctx.strokeStyle =
+        biome === 'crystal_cavern' ? 'rgba(250, 200, 255, 0.4)' : 'rgba(225, 250, 255, 0.35)';
       ctx.lineWidth = 1.2;
       ctx.stroke();
     }

@@ -151,6 +151,61 @@ export const MUSIC_TRACKS = {
     ],
   },
 
+  // Biblioteca Estelar: vals barroco suave y misterioso
+  explore_library: {
+    title: 'Vals de la Biblioteca Estelar',
+    tempoMs: 255,
+    leadWave: 'triangle',
+    leadVol: 0.027,
+    leadDur: 0.44,
+    shimmer: true,
+    bassWave: 'sine',
+    bassVol: 0.026,
+    bassDur: 0.52,
+    lead: [
+      N.A4, N.C5, N.E5, N.A5, N.G5, N.E5, N.F5, N.D5,
+      N.E5, N._, N.B4, N.D5, N.C5, N.B4, N.A4, N._,
+      N.G4, N.B4, N.D5, N.G5, N.F5, N.E5, N.D5, N.C5,
+      N.B4, N.E5, N.Ab4, N.B4, N.A4, N._, N._, N._,
+    ],
+    bass: [
+      N.A2, N._, N.E3, N._, N.F2, N._, N.C3, N._,
+      N.E2, N._, N.B2, N._, N.A2, N._, N.E3, N._,
+      N.G2, N._, N.D3, N._, N.F2, N._, N.C3, N._,
+      N.E2, N._, N.E3, N._, N.A2, N._, N._, N._,
+    ],
+  },
+
+  // Cripta de Cenizas / Torre: suspenso volcánico tenso con percusión grave
+  explore_ember: {
+    title: 'Brasas de la Cripta',
+    tempoMs: 215,
+    leadWave: 'sawtooth',
+    leadVol: 0.017,
+    leadDur: 0.3,
+    bassWave: 'triangle',
+    bassVol: 0.036,
+    bassDur: 0.4,
+    lead: [
+      N.E4, N._, N.F4, N.E4, N.B4, N._, N.A4, N.G4,
+      N.F4, N._, N.E4, N.D4, N.E4, N._, N._, N._,
+      N.B4, N._, N.C5, N.B4, N.A4, N.G4, N.F4, N.E4,
+      N.F4, N.E4, N.D4, N.Cs4, N.E4, N._, N._, N._,
+    ],
+    bass: [
+      N.E2, N._, N.E2, N._, N.F2, N._, N.E2, N._,
+      N.D2, N._, N.C2, N._, N.B2, N._, N.E2, N._,
+      N.E2, N._, N.F2, N._, N.G2, N._, N.F2, N._,
+      N.D2, N._, N.B2, N._, N.E2, N._, N._, N._,
+    ],
+    pulse: [
+      1, 0, 0, 2, 1, 0, 2, 0,
+      1, 0, 0, 2, 1, 0, 0, 0,
+      1, 0, 0, 2, 1, 0, 2, 2,
+      1, 0, 2, 0, 1, 0, 0, 0,
+    ],
+  },
+
   // Batalla normal: Suspenso enérgico estilo RPG / Pokémon
   battle: {
     title: 'Duelo de Sombras',

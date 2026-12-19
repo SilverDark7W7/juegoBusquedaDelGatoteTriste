@@ -67,7 +67,7 @@ export class ModalsView {
       hour: '2-digit',
       minute: '2-digit',
     });
-    this.saveSummaryText.innerHTML = `💾 <strong>Partida guardada (${timeStr}):</strong> Mapa ${summary.stageNumber || 1}/5 · ❤️ ${summary.lives ?? 7}/7 · Nv.${summary.level} · ${summary.hasBackpack ? '🎒 Mochila' : '🧺 Sin mochila'} · 🍳 ${summary.cookedCount}/4`;
+    this.saveSummaryText.innerHTML = `💾 <strong>Partida guardada (${timeStr}):</strong> Mapa ${summary.stageNumber || 1}/10 · ❤️ ${summary.lives ?? 7}/7 · Nv.${summary.level} · ${summary.hasBackpack ? '🎒 Mochila' : '🧺 Sin mochila'} · 🍳 ${summary.cookedCount}/4`;
     this.saveResumeBox.classList.remove('hidden');
     this.btnStart.classList.add('hidden');
   }
@@ -335,7 +335,7 @@ export class ModalsView {
       </div>
 
       <div>
-        <div class="text-[11px] font-bold text-pink-200 mb-1">✨ Objetos y Reliquias (💌 ${player.letters.length}/5 cartitas)</div>
+        <div class="text-[11px] font-bold text-pink-200 mb-1">✨ Objetos y Reliquias (💌 ${player.letters.length}/10 cartitas)</div>
         <div class="grid grid-cols-2 gap-1.5">${relicsHtml}</div>
       </div>
     `;
@@ -407,15 +407,35 @@ export class ModalsView {
         '<strong class="text-amber-200">Eco del Gatote 🖤:</strong> “<em>…Susana… ¿eres tú? La bruma intenta borrarme los recuerdos, pero escucho tu cascabel…</em>”',
       ],
       3: [
-        '<strong class="text-pink-300">Susana 🤍🎀:</strong> “El bosque es más espeso y quedan pocos fogoncitos. Cuidaré cada comida que preparé para nosotros.”',
-        '<strong class="text-amber-200">Eco del Gatote 🖤:</strong> “<em>…Las sombras son más fuertes aquí, mi gatita valiente… por favor no te sueltes…</em>”',
+        '<strong class="text-pink-300">Susana 🤍🎀:</strong> “¡Una biblioteca bajo las estrellas! Cada libro guarda un momento bonito que vivimos juntos.”',
+        '<strong class="text-amber-200">Eco del Gatote 🖤:</strong> “<em>…No dejes que la desconfianza queme nuestras páginas favoritas…</em>”',
       ],
       4: [
-        '<strong class="text-pink-300">Susana 🤍🎀:</strong> “Ruinas de hielo y olvido… ¡ningún muro helado me va a detener cuando estoy tan cerca de abrazarte!”',
-        '<strong class="text-amber-200">Eco del Gatote 🖤:</strong> “<em>…Ya casi puedo ver el brillo de tu moño rosa a través de la escarcha…</em>”',
+        '<strong class="text-pink-300">Susana 🤍🎀:</strong> “El bosque es más espeso y ya queda un solo fogoncito. Cuidaré cada comida que preparé.”',
+        '<strong class="text-amber-200">Eco del Gatote 🖤:</strong> “<em>…Las sombras acechan entre las ramas, mi gatita valiente… por favor no te sueltes…</em>”',
       ],
       5: [
-        '<strong class="text-pink-300">Susana 🤍🎀:</strong> “El último laberinto. Detrás de La Soledad estás tú esperándome bajo la luna llena. ¡Allá voy, mi amor!”',
+        '<strong class="text-pink-300">Susana 🤍🎀:</strong> “Cristales de amatista por todas partes… reflejan mis miedos, pero también mi cariño por ti.”',
+        '<strong class="text-amber-200">Eco del Gatote 🖤:</strong> “<em>…Nunca dudes de cuánto vales para mí, Susana…</em>”',
+      ],
+      6: [
+        '<strong class="text-pink-300">Susana 🤍🎀:</strong> “Ruinas de hielo y silencio… ¡ningún muro helado me detendrá!”',
+        '<strong class="text-amber-200">Eco del Gatote 🖤:</strong> “<em>…El silencio pesa aquí abajo, pero tu voz lo rompe todo…</em>”',
+      ],
+      7: [
+        '<strong class="text-pink-300">Susana 🤍🎀:</strong> “Cenizas y brasas ardientes… aquí se esconden el enojo y los malos días que debemos sanar.”',
+        '<strong class="text-amber-200">Eco del Gatote 🖤:</strong> “<em>…Respira hondo, mi amor… tu calma apaga cualquier tormenta…</em>”',
+      ],
+      8: [
+        '<strong class="text-pink-300">Susana 🤍🎀:</strong> “Espinas oscuras por el claustro… elegiré el cariño y el perdón antes que el rencor.”',
+        '<strong class="text-amber-200">Eco del Gatote 🖤:</strong> “<em>…Cada paso que das me devuelve la esperanza…</em>”',
+      ],
+      9: [
+        '<strong class="text-pink-300">Susana 🤍🎀:</strong> “La penúltima torre helada. Ya casi derribamos el orgullo para llegar al Santuario.”',
+        '<strong class="text-amber-200">Eco del Gatote 🖤:</strong> “<em>…Ya puedo ver el brillo de tu moño rosa a través de la escarcha…</em>”',
+      ],
+      10: [
+        '<strong class="text-pink-300">Susana 🤍🎀:</strong> “La Catedral Final. Detrás de La Soledad estás tú esperándome bajo la luna llena. ¡Allá voy, mi amor!”',
         '<strong class="text-amber-200">Eco del Gatote 🖤:</strong> “<em>…Aquí estoy, Susana… te espero en el corazón del Santuario…</em>”',
       ],
     };
@@ -425,7 +445,7 @@ export class ModalsView {
     ];
 
     if (this.storyBadge) {
-      this.storyBadge.textContent = `🌀 Portal hacia el Nivel ${levelData.number}/5`;
+      this.storyBadge.textContent = `🌀 Portal hacia el Nivel ${levelData.number}/10`;
     }
     if (this.storyTitle) {
       this.storyTitle.textContent = levelData.name;
@@ -460,7 +480,7 @@ export class ModalsView {
       <p><strong class="text-pink-300">Susana 🤍🎀:</strong> “¡Por fin te encontré, mi gatote hermoso! Ya no tienes que pelear solo contra el vacío ni la tristeza. Aquí estoy contigo.”</p>
       <p><strong class="text-amber-200">Gatote Negro 🖤:</strong> ${foodLine}</p>
     `;
-    this.reunionStats.innerHTML = `Nivel: <strong>${player.level}</strong> · Vidas: <strong>❤️ ${player.lives}/${player.maxLives}</strong> · Platillos: <strong>${cookedNames.length}/4</strong> · Cartitas: <strong>${player.letters.length}/5</strong> · Sombras: <strong>${player.defeated}</strong>`;
+    this.reunionStats.innerHTML = `Nivel: <strong>${player.level}</strong> · Vidas: <strong>❤️ ${player.lives}/${player.maxLives}</strong> · Platillos: <strong>${cookedNames.length}/4</strong> · Cartitas: <strong>${player.letters.length}/10</strong> · Sombras: <strong>${player.defeated}</strong>`;
 
     this.spawnFloatingHearts();
     this.reunionModal.classList.remove('hidden');

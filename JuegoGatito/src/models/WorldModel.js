@@ -501,7 +501,7 @@ export class WorldModel {
       if (player.bossDefeated) return 'Acércate y abraza a tu Gatote Negro 🖤';
       if (!this.isDoorClosed()) return 'Vence a La Soledad en el Santuario ⚔️';
       if (player.hasKey) return 'Abre la Puerta del Santuario al sureste 🚪';
-      return 'Nivel 5/5 · Busca la Llave de la Confianza 🔑';
+      return `Nivel ${this.levelNumber}/${TOTAL_LEVELS} · Busca la Llave de la Confianza 🔑`;
     }
 
     if (!this.isDoorClosed()) {

@@ -2,7 +2,7 @@ import { TILE_TYPES } from './mapData.js';
 import { createEnemyInstance } from './enemiesData.js';
 import { LETTERS_DATA } from './lettersData.js';
 
-export const TOTAL_LEVELS = 5;
+export const TOTAL_LEVELS = 10;
 
 export const BIOME_META = Object.freeze({
   garden: {
@@ -45,51 +45,33 @@ export const BIOME_META = Object.freeze({
     mapHedge: '#5e1a50',
     mapFloor: '#2c0f30',
   },
+  ember_crypt: {
+    key: 'ember_crypt',
+    label: '🔥 Cripta de Cenizas',
+    fog: 0x26100a,
+    mapStone: '#7d3a2c',
+    mapHedge: '#993f22',
+    mapFloor: '#26110d',
+  },
+  star_library: {
+    key: 'star_library',
+    label: '📚 Biblioteca Estelar',
+    fog: 0x1f1510,
+    mapStone: '#7a5233',
+    mapHedge: '#5e3c24',
+    mapFloor: '#241810',
+  },
+  crystal_cavern: {
+    key: 'crystal_cavern',
+    label: '💎 Caverna de Amatista',
+    fog: 0x1c0d2e,
+    mapStone: '#6c3f99',
+    mapHedge: '#9c52cc',
+    mapFloor: '#1b0d2b',
+  },
 });
 
 export const BIOME_KEYS = Object.keys(BIOME_META);
-
-function buildBiomeMap({ size, chamberX0, chamberZ0, primaryBiome, isFinalLevel, rng }) {
-  const otherBiomes = shuffleWithRng(
-    BIOME_KEYS.filter((b) => b !== primaryBiome),
-    rng
-  );
-
-  // 5 centros de sección (4 cuadrantes + centro) para repartir biomas por zonas del mapa
-  const seeds = [
-    { x: size * 0.22, z: size * 0.22, biome: primaryBiome },
-    { x: size * 0.78, z: size * 0.24, biome: otherBiomes[0] },
-    { x: size * 0.24, z: size * 0.78, biome: otherBiomes[1] },
-    { x: size * 0.52, z: size * 0.52, biome: otherBiomes[2] },
-    { x: size * 0.76, z: size * 0.76, biome: otherBiomes[3] },
-  ];
-
-  const phaseA = rng() * Math.PI * 2;
-  const phaseB = rng() * Math.PI * 2;
-
-  return Array.from({ length: size }, (_, z) =>
-    Array.from({ length: size }, (_, x) => {
-      // La cámara del Portal/Santuario siempre tiene su bioma especial
-      if (x >= chamberX0 && z >= chamberZ0) {
-        return isFinalLevel ? 'eclipse' : otherBiomes[3];
-      }
-      // Deformación orgánica suave para fronteras naturales entre biomas
-      const wx = x + Math.sin(z * 0.42 + phaseA) * 1.65;
-      const wz = z + Math.cos(x * 0.42 + phaseB) * 1.65;
-
-      let bestBiome = primaryBiome;
-      let bestDist = Infinity;
-      for (const s of seeds) {
-        const d = (wx - s.x) ** 2 + (wz - s.z) ** 2;
-        if (d < bestDist) {
-          bestDist = d;
-          bestBiome = s.biome;
-        }
-      }
-      return bestBiome;
-    })
-  );
-}
 
 const COOKING_TITLES = {
   chocolate: '☕🧀 Chocolate con Queso',
@@ -113,7 +95,60 @@ function manhattan(a, b) {
   return Math.abs(a.gx - b.gx) + Math.abs(a.gz - b.gz);
 }
 
-function buildMazeGrid({ size, seed, braidChance, hedgeChance }) {
+export function generateRunSeed() {
+  return ((Date.now() & 0xffffffff) ^ Math.floor(Math.random() * 0xffffffff)) >>> 0 || 1337;
+}
+
+function shuffleWithRng(arr, rng) {
+  const copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+function buildBiomeMap({ size, chamberX0, chamberZ0, primaryBiome, isFinalLevel, rng }) {
+  const otherBiomes = shuffleWithRng(
+    BIOME_KEYS.filter((b) => b !== primaryBiome),
+    rng
+  );
+
+  // 5 centros de sección (4 cuadrantes + centro) para repartir biomas por zonas del mapa
+  const seeds = [
+    { x: size * 0.22, z: size * 0.22, biome: primaryBiome },
+    { x: size * 0.78, z: size * 0.24, biome: otherBiomes[0] },
+    { x: size * 0.24, z: size * 0.78, biome: otherBiomes[1] },
+    { x: size * 0.52, z: size * 0.52, biome: otherBiomes[2] },
+    { x: size * 0.76, z: size * 0.76, biome: otherBiomes[3] },
+  ];
+
+  const phaseA = rng() * Math.PI * 2;
+  const phaseB = rng() * Math.PI * 2;
+
+  return Array.from({ length: size }, (_, z) =>
+    Array.from({ length: size }, (_, x) => {
+      if (x >= chamberX0 && z >= chamberZ0) {
+        return isFinalLevel ? 'eclipse' : otherBiomes[3];
+      }
+      const wx = x + Math.sin(z * 0.42 + phaseA) * 1.65;
+      const wz = z + Math.cos(x * 0.42 + phaseB) * 1.65;
+
+      let bestBiome = primaryBiome;
+      let bestDist = Infinity;
+      for (const s of seeds) {
+        const d = (wx - s.x) ** 2 + (wz - s.z) ** 2;
+        if (d < bestDist) {
+          bestDist = d;
+          bestBiome = s.biome;
+        }
+      }
+      return bestBiome;
+    })
+  );
+}
+
+function buildMazeGrid({ size, seed, braidChance, hedgeChance, layoutMode = 'classic' }) {
   const rng = mulberry32(seed);
   const grid = Array.from({ length: size }, (_, z) =>
     Array.from({ length: size }, (_, x) => {
@@ -122,12 +157,13 @@ function buildMazeGrid({ size, seed, braidChance, hedgeChance }) {
     })
   );
 
-  // Cámara de salida/santuario reservada en la esquina sureste
   const chamberX0 = size - 6;
   const chamberZ0 = size - 5;
   const isInsideReserved = (x, z) => x >= chamberX0 && z >= chamberZ0;
+  const canCarve = (x, z) =>
+    x > 0 && x < size - 1 && z > 0 && z < size - 1 && !isInsideReserved(x, z);
 
-  // Laberinto base con recursive backtracker sobre celdas impares
+  // Laberinto base conectado con recursive backtracker
   const visited = Array.from({ length: size }, () => Array(size).fill(false));
   const stack = [{ x: 1, z: 1 }];
   visited[1][1] = true;
@@ -169,7 +205,60 @@ function buildMazeGrid({ size, seed, braidChance, hedgeChance }) {
     }
   }
 
-  // Abrir algunos lazos controlados (menos lazos en niveles altos -> más laberíntico)
+  // Variedad arquitectónica según el arquetipo de mapa
+  if (layoutMode === 'courtyards') {
+    // Plazas abiertas 3x3 conectadas por pasillos
+    const spots = [
+      [Math.floor(size * 0.28), Math.floor(size * 0.28)],
+      [Math.floor(size * 0.72), Math.floor(size * 0.28)],
+      [Math.floor(size * 0.28), Math.floor(size * 0.72)],
+      [Math.floor(size * 0.5), Math.floor(size * 0.5)],
+    ];
+    for (const [cx, cz] of spots) {
+      for (let dz = -1; dz <= 1; dz++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          if (canCarve(cx + dx, cz + dz)) grid[cz + dz][cx + dx] = TILE_TYPES.FLOOR;
+        }
+      }
+    }
+  } else if (layoutMode === 'rings') {
+    // Anillos concéntricos amplios rodeando el mapa
+    const r1 = 3;
+    const r2 = Math.floor(size / 2) - 2;
+    for (const r of [r1, r2]) {
+      for (let i = r; i < size - r; i++) {
+        if (canCarve(i, r)) grid[r][i] = TILE_TYPES.FLOOR;
+        if (canCarve(i, size - 1 - r)) grid[size - 1 - r][i] = TILE_TYPES.FLOOR;
+        if (canCarve(r, i)) grid[i][r] = TILE_TYPES.FLOOR;
+        if (canCarve(size - 1 - r, i)) grid[i][size - 1 - r] = TILE_TYPES.FLOOR;
+      }
+    }
+  } else if (layoutMode === 'cavern') {
+    // Salas orgánicas de caverna talladas en zonas aleatorias
+    for (let c = 0; c < 6; c++) {
+      const cx = 3 + Math.floor(rng() * (size - 8));
+      const cz = 3 + Math.floor(rng() * (size - 8));
+      const rx = rng() < 0.5 ? 2 : 1;
+      const rz = rng() < 0.5 ? 1 : 2;
+      for (let dz = -rz; dz <= rz; dz++) {
+        for (let dx = -rx; dx <= rx; dx++) {
+          if (canCarve(cx + dx, cz + dz) && rng() < 0.85) {
+            grid[cz + dz][cx + dx] = TILE_TYPES.FLOOR;
+          }
+        }
+      }
+    }
+  } else if (layoutMode === 'grand_cathedral') {
+    // Nave central solemne y transeptos hacia el Santuario Final
+    const mid = Math.floor(size / 2);
+    for (let i = 2; i < size - 2; i++) {
+      if (canCarve(mid, i)) grid[i][mid] = TILE_TYPES.FLOOR;
+      if (canCarve(mid - 1, i) && i % 2 === 1) grid[i][mid - 1] = TILE_TYPES.FLOOR;
+      if (canCarve(i, mid)) grid[mid][i] = TILE_TYPES.FLOOR;
+    }
+  }
+
+  // Lazos controlados (braiding)
   for (let z = 1; z < size - 1; z++) {
     for (let x = 1; x < size - 1; x++) {
       if (grid[z][x] === TILE_TYPES.FLOOR || isInsideReserved(x, z)) continue;
@@ -193,7 +282,7 @@ function buildMazeGrid({ size, seed, braidChance, hedgeChance }) {
   const doorCoords = { gx: chamberX0, gz: size - 3 };
   grid[doorCoords.gz][doorCoords.gx] = TILE_TYPES.SANCTUARY_DOOR;
 
-  // Asegurar acceso abierto al corredor principal frente a la puerta
+  // Asegurar acceso abierto frente a la puerta
   let cx = doorCoords.gx - 1;
   while (cx >= 1) {
     grid[doorCoords.gz][cx] = TILE_TYPES.FLOOR;
@@ -207,7 +296,6 @@ function buildMazeGrid({ size, seed, braidChance, hedgeChance }) {
     cx -= 1;
   }
 
-  // Asegurar spawn despejado (1, 1) mirando al este
   grid[1][1] = TILE_TYPES.FLOOR;
   grid[1][2] = TILE_TYPES.FLOOR;
 
@@ -260,19 +348,6 @@ function computeReachableCells(grid, start) {
   return { cells, dist };
 }
 
-export function generateRunSeed() {
-  return ((Date.now() & 0xffffffff) ^ Math.floor(Math.random() * 0xffffffff)) >>> 0 || 1337;
-}
-
-function shuffleWithRng(arr, rng) {
-  const copy = [...arr];
-  for (let i = copy.length - 1; i > 0; i--) {
-    const j = Math.floor(rng() * (i + 1));
-    [copy[i], copy[j]] = [copy[j], copy[i]];
-  }
-  return copy;
-}
-
 function pickFarthestCell(candidates, avoidList, usedKeys, rng = null) {
   let best = null;
   let bestScore = -Infinity;
@@ -300,6 +375,8 @@ const LEVEL_SPECS = [
     index: 0,
     number: 1,
     biome: 'garden',
+    layoutMode: 'classic',
+    musicTrack: 'explore_1',
     name: 'Jardín del Anochecer',
     subtitle: 'El primer umbral de sombras bajo la luna tibia',
     size: 19,
@@ -309,23 +386,16 @@ const LEVEL_SPECS = [
     theme: {
       bg: 0x100a20,
       fog: 0x1b1130,
-      fogDensity: 0.044,
+      fogDensity: 0.043,
       hemiSky: 0xc2a8f5,
       hemiGround: 0x261a30,
       moonColor: 0xfff5d6,
       doorColor: 0x6e2a5c,
       doorEmissive: 0x5c184e,
       portalGlow: 'rgba(130,220,255,0.92)',
-      mapStone: '#5e4b7a',
-      mapHedge: '#234a45',
-      mapFloor: '#261a38',
     },
     cookingRecipes: ['chocolate', 'huevos'],
-    bonusChest: {
-      id: 'chest-bow',
-      reward: 'bow',
-      label: '🎀 Moño de Promesa (+5 DEF)',
-    },
+    bonusChest: { id: 'chest-bow', reward: 'bow', label: '🎀 Moño de Promesa (+5 DEF)' },
     keyLabel: '🔑 Llave del Anochecer',
     enemies: ['celos', 'duda', 'miedo', 'inseguridad', 'desvelo', 'vacio'],
     guardianKey: 'celos',
@@ -335,8 +405,10 @@ const LEVEL_SPECS = [
     index: 1,
     number: 2,
     biome: 'mist',
+    layoutMode: 'courtyards',
+    musicTrack: 'explore_2',
     name: 'Laberinto de la Bruma',
-    subtitle: 'Pasillos fríos donde el eco confunde los pasos',
+    subtitle: 'Plazas húmedas y ecos marinos entre neblina',
     size: 21,
     seed: 229937,
     braidChance: 0.2,
@@ -344,23 +416,16 @@ const LEVEL_SPECS = [
     theme: {
       bg: 0x091321,
       fog: 0x12243b,
-      fogDensity: 0.048,
+      fogDensity: 0.046,
       hemiSky: 0x99d0ff,
       hemiGround: 0x162233,
       moonColor: 0xdff4ff,
       doorColor: 0x2a5c78,
       doorEmissive: 0x184e6e,
       portalGlow: 'rgba(120,255,220,0.92)',
-      mapStone: '#3b6482',
-      mapHedge: '#1b515c',
-      mapFloor: '#142638',
     },
     cookingRecipes: ['atun', 'chocolate'],
-    bonusChest: {
-      id: 'chest-thread',
-      reward: 'thread',
-      label: '🧵 Hilo Rojo del Corazón (+6 ATQ)',
-    },
+    bonusChest: { id: 'chest-thread', reward: 'thread', label: '🧵 Hilo Rojo del Corazón (+6 ATQ)' },
     keyLabel: '🔑 Llave de la Bruma',
     enemies: ['vacio', 'duda', 'silencio', 'nostalgia', 'inseguridad', 'distancia', 'desconfianza', 'miedo'],
     guardianKey: 'nostalgia',
@@ -369,9 +434,41 @@ const LEVEL_SPECS = [
   {
     index: 2,
     number: 3,
+    biome: 'star_library',
+    layoutMode: 'rings',
+    musicTrack: 'explore_library',
+    name: 'Biblioteca de los Recuerdos',
+    subtitle: 'Anillos de estanterías encantadas llenas de historias guardadas',
+    size: 21,
+    seed: 318457,
+    braidChance: 0.18,
+    hedgeChance: 0.3,
+    theme: {
+      bg: 0x170f0a,
+      fog: 0x24170e,
+      fogDensity: 0.047,
+      hemiSky: 0xffe0a3,
+      hemiGround: 0x291a10,
+      moonColor: 0xfff0c2,
+      doorColor: 0x7a4e26,
+      doorEmissive: 0x5c3614,
+      portalGlow: 'rgba(255,224,130,0.92)',
+    },
+    cookingRecipes: ['huevos', 'atun'],
+    bonusChest: { id: 'chest-elixir-3', reward: 'elixir', label: '✨ Esencia de Valentía (+15 HP Máx, +4 ATQ)' },
+    keyLabel: '🔑 Llave de la Biblioteca',
+    enemies: ['duda', 'nostalgia', 'rutina', 'desconfianza', 'inseguridad', 'desvelo', 'silencio', 'vacio', 'celos'],
+    guardianKey: 'desconfianza',
+    isFinalLevel: false,
+  },
+  {
+    index: 3,
+    number: 4,
     biome: 'forest',
+    layoutMode: 'classic',
+    musicTrack: 'explore_3',
     name: 'Bosque de las Sombras',
-    subtitle: 'Setos espesos, menos fogoncitos y emociones intensas',
+    subtitle: 'Setos espesos, un solo fogoncito y susurros nocturnos',
     size: 23,
     seed: 391243,
     braidChance: 0.17,
@@ -379,106 +476,196 @@ const LEVEL_SPECS = [
     theme: {
       bg: 0x071712,
       fog: 0x0e2820,
-      fogDensity: 0.052,
+      fogDensity: 0.05,
       hemiSky: 0x8ef0c2,
       hemiGround: 0x12261c,
       moonColor: 0xe6ffe8,
       doorColor: 0x26664a,
       doorEmissive: 0x155237,
-      portalGlow: 'rgba(255,215,115,0.92)',
-      mapStone: '#544636',
-      mapHedge: '#1d5932',
-      mapFloor: '#122419',
+      portalGlow: 'rgba(130,255,180,0.92)',
     },
     cookingRecipes: ['lasana'],
-    bonusChest: {
-      id: 'chest-elixir-3',
-      reward: 'elixir',
-      label: '✨ Esencia de Valentía (+15 HP Máx, +4 ATQ)',
-    },
+    bonusChest: { id: 'chest-charm-4', reward: 'charm', label: '🛡️ Amuleto del Bosque (+20 HP Máx, +4 DEF)' },
     keyLabel: '🔑 Llave del Bosque',
     enemies: ['celos', 'rabia', 'miedo', 'culpa', 'rencor', 'desconfianza', 'rutina', 'silencio', 'desvelo', 'orgullo'],
-    guardianKey: 'rabia',
-    isFinalLevel: false,
-  },
-  {
-    index: 3,
-    number: 4,
-    biome: 'ice_ruins',
-    name: 'Ruinas del Olvido',
-    subtitle: 'Piedra helada y guardianes altivos en la penumbra',
-    size: 25,
-    seed: 517891,
-    braidChance: 0.15,
-    hedgeChance: 0.25,
-    theme: {
-      bg: 0x080c1c,
-      fog: 0x111936,
-      fogDensity: 0.055,
-      hemiSky: 0xa6baff,
-      hemiGround: 0x181c33,
-      moonColor: 0xdbe6ff,
-      doorColor: 0x453a7a,
-      doorEmissive: 0x362473,
-      portalGlow: 'rgba(230,145,255,0.95)',
-      mapStone: '#4b6b9c',
-      mapHedge: '#5ea4d4',
-      mapFloor: '#15203b',
-    },
-    cookingRecipes: ['atun'],
-    bonusChest: {
-      id: 'chest-charm-4',
-      reward: 'charm',
-      label: '🛡️ Amuleto Lunar (+20 HP Máx, +4 DEF)',
-    },
-    keyLabel: '🔑 Llave del Olvido',
-    enemies: [
-      'silencio',
-      'orgullo',
-      'culpa',
-      'rabia',
-      'rencor',
-      'distancia',
-      'rutina',
-      'desconfianza',
-      'inseguridad',
-      'nostalgia',
-      'desvelo',
-      'miedo',
-    ],
-    guardianKey: 'orgullo',
+    guardianKey: 'miedo',
     isFinalLevel: false,
   },
   {
     index: 4,
     number: 5,
+    biome: 'crystal_cavern',
+    layoutMode: 'cavern',
+    musicTrack: 'explore_4',
+    name: 'Caverna de Amatista',
+    subtitle: 'Salas subterráneas de cristales violetas que reflejan cada duda',
+    size: 23,
+    seed: 462819,
+    braidChance: 0.16,
+    hedgeChance: 0.48,
+    theme: {
+      bg: 0x120822,
+      fog: 0x1e0e38,
+      fogDensity: 0.051,
+      hemiSky: 0xe6a6ff,
+      hemiGround: 0x210f38,
+      moonColor: 0xf5d6ff,
+      doorColor: 0x6b2899,
+      doorEmissive: 0x521680,
+      portalGlow: 'rgba(230,150,255,0.95)',
+    },
+    cookingRecipes: ['chocolate'],
+    bonusChest: { id: 'chest-elixir-5', reward: 'elixir', label: '💎 Prisma del Corazón (+15 HP Máx, +4 ATQ)' },
+    keyLabel: '🔑 Llave de Amatista',
+    enemies: ['inseguridad', 'duda', 'vacio', 'nostalgia', 'distancia', 'desconfianza', 'silencio', 'celos', 'miedo', 'desvelo', 'culpa'],
+    guardianKey: 'inseguridad',
+    isFinalLevel: false,
+  },
+  {
+    index: 5,
+    number: 6,
+    biome: 'ice_ruins',
+    layoutMode: 'courtyards',
+    musicTrack: 'explore_4',
+    name: 'Ruinas del Olvido',
+    subtitle: 'Patios congelados y guardianes de cristal helado',
+    size: 25,
+    seed: 517891,
+    braidChance: 0.15,
+    hedgeChance: 0.34,
+    theme: {
+      bg: 0x080c1c,
+      fog: 0x111936,
+      fogDensity: 0.052,
+      hemiSky: 0xa6baff,
+      hemiGround: 0x181c33,
+      moonColor: 0xdbe6ff,
+      doorColor: 0x453a7a,
+      doorEmissive: 0x362473,
+      portalGlow: 'rgba(155,220,255,0.95)',
+    },
+    cookingRecipes: ['atun'],
+    bonusChest: { id: 'chest-charm-6', reward: 'charm', label: '❄️ Escudo Glacial (+20 HP Máx, +4 DEF)' },
+    keyLabel: '🔑 Llave del Olvido',
+    enemies: ['silencio', 'orgullo', 'culpa', 'rabia', 'rencor', 'distancia', 'rutina', 'desconfianza', 'inseguridad', 'nostalgia', 'desvelo', 'miedo'],
+    guardianKey: 'silencio',
+    isFinalLevel: false,
+  },
+  {
+    index: 6,
+    number: 7,
+    biome: 'ember_crypt',
+    layoutMode: 'rings',
+    musicTrack: 'explore_ember',
+    name: 'Cripta de Cenizas',
+    subtitle: 'Anillos volcánicos donde arden la ira y el orgullo',
+    size: 25,
+    seed: 604321,
+    braidChance: 0.15,
+    hedgeChance: 0.4,
+    theme: {
+      bg: 0x1b0906,
+      fog: 0x2b110a,
+      fogDensity: 0.053,
+      hemiSky: 0xffb380,
+      hemiGround: 0x2e120a,
+      moonColor: 0xffd2a6,
+      doorColor: 0x8c2e16,
+      doorEmissive: 0x731d08,
+      portalGlow: 'rgba(255,155,85,0.95)',
+    },
+    cookingRecipes: ['huevos'],
+    bonusChest: { id: 'chest-elixir-7', reward: 'elixir', label: '🔥 Chispa Indomable (+15 HP Máx, +4 ATQ)' },
+    keyLabel: '🔑 Llave de Ceniza',
+    enemies: ['rabia', 'rencor', 'celos', 'orgullo', 'culpa', 'miedo', 'desvelo', 'desconfianza', 'vacio', 'silencio', 'rutina', 'distancia', 'rabia'],
+    guardianKey: 'rabia',
+    isFinalLevel: false,
+  },
+  {
+    index: 7,
+    number: 8,
     biome: 'eclipse',
-    name: 'Santuario de la Soledad',
-    subtitle: 'El laberinto final antes de abrazar a tu Gatote Negro',
+    layoutMode: 'cavern',
+    musicTrack: 'explore_5',
+    name: 'Claustro del Rencor',
+    subtitle: 'Grutas de espinas carmesí donde habitan las viejas heridas',
     size: 27,
-    seed: 782147,
+    seed: 678913,
+    braidChance: 0.14,
+    hedgeChance: 0.5,
+    theme: {
+      bg: 0x170614,
+      fog: 0x260a21,
+      fogDensity: 0.054,
+      hemiSky: 0xf59ec8,
+      hemiGround: 0x260d20,
+      moonColor: 0xffcce2,
+      doorColor: 0x781946,
+      doorEmissive: 0x630d36,
+      portalGlow: 'rgba(255,120,175,0.95)',
+    },
+    cookingRecipes: ['lasana'],
+    bonusChest: { id: 'chest-charm-8', reward: 'charm', label: '🌹 Rosetón de Perdón (+20 HP Máx, +4 DEF)' },
+    keyLabel: '🔑 Llave del Perdón',
+    enemies: ['rencor', 'culpa', 'rabia', 'celos', 'desconfianza', 'distancia', 'rutina', 'orgullo', 'silencio', 'inseguridad', 'miedo', 'desvelo', 'vacio', 'nostalgia'],
+    guardianKey: 'rencor',
+    isFinalLevel: false,
+  },
+  {
+    index: 8,
+    number: 9,
+    biome: 'ice_ruins',
+    layoutMode: 'courtyards',
+    musicTrack: 'explore_ember',
+    name: 'Torre del Orgullo Helado',
+    subtitle: 'El penúltimo bastión custodiado por sombras altivas',
+    size: 27,
+    seed: 731557,
     braidChance: 0.14,
     hedgeChance: 0.35,
     theme: {
+      bg: 0x0b1024,
+      fog: 0x151e3d,
+      fogDensity: 0.055,
+      hemiSky: 0xc2d4ff,
+      hemiGround: 0x171d36,
+      moonColor: 0xe6efff,
+      doorColor: 0x4c488f,
+      doorEmissive: 0x352e78,
+      portalGlow: 'rgba(255,220,130,0.95)',
+    },
+    cookingRecipes: ['atun'],
+    bonusChest: { id: 'chest-elixir-9', reward: 'elixir', label: '🌟 Estrella Guía (+15 HP Máx, +4 ATQ)' },
+    keyLabel: '🔑 Llave de la Torre',
+    enemies: ['orgullo', 'silencio', 'rabia', 'rencor', 'culpa', 'distancia', 'rutina', 'desconfianza', 'inseguridad', 'nostalgia', 'desvelo', 'miedo', 'duda', 'celos', 'vacio'],
+    guardianKey: 'orgullo',
+    isFinalLevel: false,
+  },
+  {
+    index: 9,
+    number: 10,
+    biome: 'eclipse',
+    layoutMode: 'grand_cathedral',
+    musicTrack: 'explore_5',
+    name: 'Santuario de la Soledad',
+    subtitle: 'La catedral final bajo la luna llena donde espera tu Gatote Negro',
+    size: 29,
+    seed: 782147,
+    braidChance: 0.14,
+    hedgeChance: 0.38,
+    theme: {
       bg: 0x160718,
       fog: 0x260b29,
-      fogDensity: 0.056,
+      fogDensity: 0.055,
       hemiSky: 0xf2a6ff,
       hemiGround: 0x29112b,
       moonColor: 0xffdff2,
       doorColor: 0x7d1e57,
       doorEmissive: 0x70104a,
       portalGlow: 'rgba(255,150,210,0.95)',
-      mapStone: '#7a2b6c',
-      mapHedge: '#591a4b',
-      mapFloor: '#2b0f2e',
     },
     cookingRecipes: ['lasana'],
-    bonusChest: {
-      id: 'chest-blessing-5',
-      reward: 'blessing',
-      label: '💖 Bendición de Luna Llena (+25 HP, +6 ATQ, +4 DEF)',
-    },
+    bonusChest: { id: 'chest-blessing-10', reward: 'blessing', label: '💖 Bendición de Luna Llena (+25 HP, +6 ATQ, +4 DEF)' },
     keyLabel: '🔑 Llave de la Confianza',
     enemies: [
       'celos',
@@ -496,6 +683,7 @@ const LEVEL_SPECS = [
       'inseguridad',
       'rencor',
       'rutina',
+      'orgullo',
     ],
     guardianKey: 'soledad',
     isFinalLevel: true,
@@ -511,6 +699,7 @@ function buildLevelData(spec, { runSeed = 0, includeBackpack = false } = {}) {
     seed: derivedSeed,
     braidChance: spec.braidChance,
     hedgeChance: spec.hedgeChance,
+    layoutMode: spec.layoutMode || 'classic',
   });
 
   const { cells } = computeReachableCells(grid, spawn);
@@ -521,11 +710,10 @@ function buildLevelData(spec, { runSeed = 0, includeBackpack = false } = {}) {
     `${doorCoords.gx - 1},${doorCoords.gz}`,
   ]);
 
-  // Celdas válidas fuera del spawn inmediato
   const safeCells = cells.filter((c) => manhattan(c, spawn) >= 4);
   const farCells = cells.filter((c) => manhattan(c, spawn) >= Math.floor(spec.size * 0.45));
 
-  // 1. Cofre con la Llave del nivel (lejos del spawn y de la puerta)
+  // 1. Cofre con la Llave del nivel
   const keyPos = pickFarthestCell(farCells.length ? farCells : safeCells, [spawn, doorCoords], used, rng);
   const chests = [
     {
@@ -538,7 +726,7 @@ function buildLevelData(spec, { runSeed = 0, includeBackpack = false } = {}) {
     },
   ];
 
-  // 2. Cofre de reliquia/mejora en otro extremo del mapa
+  // 2. Cofre de reliquia/mejora
   const bonusPos = pickFarthestCell(safeCells, [spawn, keyPos, doorCoords], used, rng);
   chests.push({
     id: spec.bonusChest.id,
@@ -549,7 +737,7 @@ function buildLevelData(spec, { runSeed = 0, includeBackpack = false } = {}) {
     label: spec.bonusChest.label,
   });
 
-  // 3. Mochila ÚNICA (solo aparece en 1 lugar aleatorio del Nivel 1 o Nivel 2 en toda la partida)
+  // 3. Mochila ÚNICA (solo aparece en Mapa 1 o Mapa 2 en toda la partida)
   let backpack = null;
   if (includeBackpack) {
     const bagCandidates = safeCells.filter((c) => !used.has(`${c.gx},${c.gz}`));
@@ -569,7 +757,7 @@ function buildLevelData(spec, { runSeed = 0, includeBackpack = false } = {}) {
     }
   }
 
-  // 4. Cocinas: pocas y MUY separadas entre sí (extremos opuestos del mapa)
+  // 4. Cocinas: pocas y MUY separadas entre sí
   const cookingStations = [];
   const baseAvoid = [spawn, doorCoords, keyPos];
   const recipesOrder = shuffleWithRng(spec.cookingRecipes, rng);
@@ -604,7 +792,7 @@ function buildLevelData(spec, { runSeed = 0, includeBackpack = false } = {}) {
     });
   });
 
-  // 5. Fuente curativa en zona media del mapa
+  // 5. Fuente curativa
   const midTarget = Math.floor(spec.size * (0.45 + rng() * 0.2));
   const midCandidates = [...safeCells].sort(
     (a, b) => Math.abs(a.dist - midTarget) - Math.abs(b.dist - midTarget)
@@ -618,8 +806,8 @@ function buildLevelData(spec, { runSeed = 0, includeBackpack = false } = {}) {
     gz: fountainPos.gz,
   };
 
-  // 6. Cartita del Corazón (1 por nivel = 5 en total)
-  const letterTemplate = LETTERS_DATA[spec.index] || LETTERS_DATA[0];
+  // 6. Cartita del Corazón (1 por nivel = 10 en total)
+  const letterTemplate = LETTERS_DATA[spec.index] || LETTERS_DATA[spec.index % LETTERS_DATA.length];
   const letterPos = pickFarthestCell(safeCells, [spawn, ...cookingStations, fountainPos], used, rng);
   const letters = [
     {
@@ -631,7 +819,7 @@ function buildLevelData(spec, { runSeed = 0, includeBackpack = false } = {}) {
     },
   ];
 
-  // 7. Enemigos distribuidos por todo el laberinto con orden aleatorio
+  // 7. Enemigos distribuidos por el mapa
   const enemies = [];
   const enemyAvoid = [spawn, ...cookingStations, fountainPos];
   const shuffledEnemies = shuffleWithRng(spec.enemies, rng);
@@ -652,7 +840,7 @@ function buildLevelData(spec, { runSeed = 0, includeBackpack = false } = {}) {
     );
   });
 
-  // Guardián de etapa o Jefe Final dentro de la cámara sellada
+  // Guardián de etapa o Jefe Final
   enemies.push(
     createEnemyInstance({
       id: spec.isFinalLevel ? 'enemy-soledad' : `guardian-l${spec.number}-${spec.guardianKey}`,
@@ -665,11 +853,11 @@ function buildLevelData(spec, { runSeed = 0, includeBackpack = false } = {}) {
     })
   );
 
-  // 8. Objetos mágicos interactivos 3D presionables (cristales, braseros, botones rúnicos)
+  // 8. Objetos mágicos interactivos 3D presionables
   const magicProps = [];
   const propAvoid = [spawn, doorCoords, ...cookingStations, fountainPos];
 
-  const crystalCount = Math.min(4, 2 + Math.floor(spec.index / 2));
+  const crystalCount = Math.min(4, 2 + Math.floor(spec.index / 3));
   for (let i = 0; i < crystalCount; i++) {
     const pos = pickFarthestCell(safeCells, propAvoid, used, rng);
     if (!pos) break;
@@ -683,7 +871,7 @@ function buildLevelData(spec, { runSeed = 0, includeBackpack = false } = {}) {
     });
   }
 
-  const brazierCount = Math.min(5, 3 + Math.floor(spec.index / 2));
+  const brazierCount = Math.min(5, 3 + Math.floor(spec.index / 3));
   for (let i = 0; i < brazierCount; i++) {
     const pos = pickFarthestCell(safeCells, propAvoid, used, rng);
     if (!pos) break;
@@ -697,7 +885,7 @@ function buildLevelData(spec, { runSeed = 0, includeBackpack = false } = {}) {
     });
   }
 
-  const switchCount = spec.index >= 2 ? 2 : 1;
+  const switchCount = spec.index >= 3 ? 2 : 1;
   for (let i = 0; i < switchCount; i++) {
     const pos = pickFarthestCell(safeCells, propAvoid, used, rng);
     if (!pos) break;
@@ -711,8 +899,12 @@ function buildLevelData(spec, { runSeed = 0, includeBackpack = false } = {}) {
     });
   }
 
-  // Cofre Secreto sellado por el puzle de Botones Rúnicos (+1 Vida y mejora)
-  const secretPos = pickFarthestCell(safeCells, [spawn, doorCoords, keyPos, ...propAvoid.slice(-2)], used, rng);
+  const secretPos = pickFarthestCell(
+    safeCells,
+    [spawn, doorCoords, keyPos, ...propAvoid.slice(-2)],
+    used,
+    rng
+  );
   const secretChest = secretPos
     ? {
         id: `secret-chest-l${spec.number}`,
@@ -734,25 +926,23 @@ function buildLevelData(spec, { runSeed = 0, includeBackpack = false } = {}) {
     rng,
   });
 
-  // Decoraciones 3D ambientales por bioma pegadas a esquinas (sin estorbar el paso)
+  // Decoraciones 3D por bioma en esquinas
   const decorations = [];
-  const decorStep = Math.max(4, Math.floor(cells.length / 14));
+  const decorStep = Math.max(4, Math.floor(cells.length / 15));
   for (let i = 2; i < cells.length; i += decorStep) {
     const c = cells[i];
     if (manhattan(c, spawn) < 3) continue;
     if (c.gx >= chamberX0 && c.gz >= chamberZ0) continue;
-    const cornerX = rng() < 0.5 ? -1.32 : 1.32;
-    const cornerZ = rng() < 0.5 ? -1.32 : 1.32;
     decorations.push({
       gx: c.gx,
       gz: c.gz,
       biome: biomeMap[c.gz][c.gx],
-      offsetX: cornerX,
-      offsetZ: cornerZ,
+      offsetX: rng() < 0.5 ? -1.32 : 1.32,
+      offsetZ: rng() < 0.5 ? -1.32 : 1.32,
     });
   }
 
-  // Faroles distribuidos uniformemente en el mapa
+  // Faroles distribuidos
   const lanterns = [[spawn.gx, spawn.gz], [goalCoords.gx, goalCoords.gz]];
   const step = Math.max(4, Math.floor(spec.size / 4));
   for (let z = 1; z < spec.size - 1; z += step) {
@@ -763,7 +953,7 @@ function buildLevelData(spec, { runSeed = 0, includeBackpack = false } = {}) {
     }
   }
 
-  // Huellitas guía hacia la puerta
+  // Huellitas guía
   const pawHints = [];
   for (let i = 0; i < cells.length; i += Math.max(8, Math.floor(cells.length / 10))) {
     const c = cells[i];
@@ -774,6 +964,8 @@ function buildLevelData(spec, { runSeed = 0, includeBackpack = false } = {}) {
     index: spec.index,
     number: spec.number,
     biome: spec.biome || 'garden',
+    layoutMode: spec.layoutMode || 'classic',
+    musicTrack: spec.musicTrack || 'explore_1',
     biomeMap,
     name: spec.name,
     subtitle: spec.subtitle,

@@ -155,7 +155,7 @@ export class HudView {
       rune_switch: '🪨 [E] / Clic 3D para presionar Botón Rúnico (revela Llave)',
       letter: '💌 [E] / Clic 3D para leer Cartita del Corazón',
       fountain: '⛲ [E] / Tocar para beber de la Fuente',
-      portal: `🌀 [E] / Tocar para avanzar al Nivel ${interactable.nextLevelNumber}/5`,
+      portal: `🌀 [E] / Clic 3D para avanzar al Nivel ${interactable.nextLevelNumber}/10`,
       door: hasKey
         ? interactable.isFinalLevel
           ? '🔑 [E] / Tocar para abrir la Puerta del Santuario'
