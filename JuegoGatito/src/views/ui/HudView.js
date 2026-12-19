@@ -38,6 +38,7 @@ export class HudView {
     this.rpgLog = document.getElementById('rpg-log');
 
     this.btnCamMode = document.getElementById('btn-cam-mode');
+    this.btnBackpack = document.getElementById('btn-backpack');
     this.btnPointerLock = document.getElementById('btn-pointer-lock');
     this.btnMusic = document.getElementById('btn-music');
     this.btnSfx = document.getElementById('btn-sfx');
@@ -78,6 +79,9 @@ export class HudView {
     if (this.bagIconEl) this.bagIconEl.textContent = player.hasBackpack ? '🎒' : '🧺';
     if (this.foodCountEl) this.foodCountEl.textContent = player.getTotalFoodCount();
     if (this.foodCapEl) this.foodCapEl.textContent = player.getMaxFoodCapacity();
+    if (this.btnBackpack) {
+      this.btnBackpack.textContent = `${player.hasBackpack ? '🎒' : '🧺'} ${player.getTotalFoodCount()}/${player.getMaxFoodCapacity()}`;
+    }
 
     this.recipesEl.textContent = player.getCookedCount();
     this.lettersEl.textContent = player.letters.length;

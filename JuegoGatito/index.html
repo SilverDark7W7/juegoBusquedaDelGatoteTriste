@@ -112,7 +112,8 @@
                         <button id="btn-cam-mode" title="Cambiar 1ª / 3ª Persona (V)" class="pad-btn px-2 py-1 text-[10px] sm:text-[11px] font-bold">👁️ 1ª [V]</button>
                         <button id="btn-pointer-lock" title="Mirar moviendo el mouse (ESC para salir)" class="pc-only pad-btn px-2 py-1 text-[10px] sm:text-[11px] font-bold">🖱️ Ratón</button>
                         <button id="btn-cookbook" title="Recetario de Amor (C)" class="pad-btn px-2 py-1 text-[10px] sm:text-[11px] font-bold">🍳 Recetas</button>
-                        <button id="btn-journal" title="Diario de Cartitas (M)" class="pad-btn px-2 py-1 text-[10px] sm:text-[11px] font-bold">💌 Cartitas</button>
+                        <button id="btn-backpack" title="Abrir Mochila / Cesta (B)" class="pad-btn px-2 py-1 text-[10px] sm:text-[11px] font-bold border-pink-300/60">🧺 0/2</button>
+                        <button id="btn-journal" title="Diario de Cartitas (J)" class="pad-btn px-2 py-1 text-[10px] sm:text-[11px] font-bold">💌 Cartitas</button>
                         <button id="btn-music" title="Cajita de música" class="pad-btn px-1.5 py-1 text-xs font-bold">🎵</button>
                         <button id="btn-sfx" title="Sonidos" class="pad-btn px-1.5 py-1 text-xs font-bold">🔊</button>
                         <button id="btn-bloom" title="Activar/Desactivar Brillo Mágico 3D" class="pad-btn px-1.5 py-1 text-xs font-bold">✨</button>
@@ -310,6 +311,17 @@
                 <button id="btn-close-stats" class="pad-btn px-2.5 py-1 text-xs font-bold">✕</button>
             </div>
             <div id="stats-modal-content" class="space-y-2.5 text-xs text-purple-100"></div>
+        </div>
+    </div>
+
+    <!-- Modal Mochila / Inventario -->
+    <div id="backpack-modal" class="fixed inset-0 z-30 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-3">
+        <div class="modal-scroll glass-panel w-full max-w-md p-4 sm:p-5">
+            <div class="flex items-center justify-between mb-2.5">
+                <h3 id="backpack-modal-title" class="font-title text-lg text-amber-200 font-bold">🎒 Mochila de Susana</h3>
+                <button id="btn-close-backpack" class="pad-btn px-2.5 py-1 text-xs font-bold">✕</button>
+            </div>
+            <div id="backpack-modal-content" class="space-y-2.5 text-xs text-purple-100"></div>
         </div>
     </div>
 

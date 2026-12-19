@@ -47,6 +47,7 @@ export class GameController {
         onToggleCamera: () => this.exploration.toggleCamera(),
         onToggleMap: () => this.toggleBigMap(),
         onToggleStats: () => this.toggleStats(),
+        onToggleBackpack: () => this.toggleBackpack(),
         onToggleJournal: () => this.modals.toggleJournal(this.player.letters),
         onToggleCookbook: () => this.modals.toggleCookbook(this.player),
         onMeow: () => this.exploration.meow(),
@@ -215,6 +216,14 @@ export class GameController {
       this.toggleStats();
     });
 
+    document.getElementById('btn-backpack')?.addEventListener('click', () => {
+      this.toggleBackpack();
+    });
+
+    document.getElementById('btn-close-backpack')?.addEventListener('click', () => {
+      this.toggleBackpack();
+    });
+
     document.getElementById('btn-journal').addEventListener('click', () => {
       this.modals.toggleJournal(this.player.letters);
     });
@@ -293,6 +302,19 @@ export class GameController {
     if (!this.gameState.isStarted) return;
     this.input.exitPointerLock();
     this.modals.toggleStats(this.player, this.world, (foodKey) => {
+      const eaten = this.player.consumeFood(foodKey);
+      if (eaten) {
+        this.audio.playSfx('heal');
+        this.hud.showToast(`${eaten.emoji} Comiste ${eaten.name} (${eaten.shortEffect})`);
+        this.saveGame({ silent: true });
+      }
+    });
+  }
+
+  toggleBackpack() {
+    if (!this.gameState.isStarted) return;
+    this.input.exitPointerLock();
+    this.modals.toggleBackpack(this.player, (foodKey) => {
       const eaten = this.player.consumeFood(foodKey);
       if (eaten) {
         this.audio.playSfx('heal');

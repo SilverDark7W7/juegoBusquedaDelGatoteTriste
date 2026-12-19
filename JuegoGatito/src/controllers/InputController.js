@@ -142,6 +142,9 @@ export class InputController {
       } else if (key === 'p' || key === 'tab') {
         e.preventDefault();
         this.callbacks.onToggleStats?.();
+      } else if (key === 'b' || key === 'i') {
+        e.preventDefault();
+        this.callbacks.onToggleBackpack?.();
       } else if (key === 'c') {
         e.preventDefault();
         this.callbacks.onToggleCookbook?.();

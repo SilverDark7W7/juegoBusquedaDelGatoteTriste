@@ -21,6 +21,10 @@ export class ModalsView {
     this.statsModal = document.getElementById('stats-modal');
     this.statsContent = document.getElementById('stats-modal-content');
 
+    this.backpackModal = document.getElementById('backpack-modal');
+    this.backpackTitle = document.getElementById('backpack-modal-title');
+    this.backpackContent = document.getElementById('backpack-modal-content');
+
     this.reunionModal = document.getElementById('reunion-modal');
     this.reunionIllustration = document.getElementById('reunion-illustration');
     this.reunionDialogue = document.getElementById('reunion-dialogue');
@@ -202,6 +206,141 @@ export class ModalsView {
     });
   }
 
+  toggleBackpack(player, onEatFood) {
+    if (!this.backpackModal) return;
+    if (!this.backpackModal.classList.contains('hidden')) {
+      this.backpackModal.classList.add('hidden');
+      this.backpackModal.classList.remove('flex');
+      return;
+    }
+
+    this.closeOverlays();
+    this.renderBackpackContent(player, onEatFood);
+    this.backpackModal.classList.remove('hidden');
+    this.backpackModal.classList.add('flex');
+  }
+
+  renderBackpackContent(player, onEatFood) {
+    if (!this.backpackContent) return;
+    const cap = player.getMaxFoodCapacity();
+    const total = player.getTotalFoodCount();
+    const pct = Math.min(100, Math.round((total / cap) * 100));
+
+    if (this.backpackTitle) {
+      this.backpackTitle.textContent = player.hasBackpack
+        ? '🎒 Mochila Aventurera de Susana'
+        : '🧺 Cesta Pequeña de Susana';
+    }
+
+    // Visualización de espacios ocupados vs libres
+    const slotIcons = [];
+    for (const key of RECIPE_KEYS) {
+      const count = player.foods[key] || 0;
+      for (let i = 0; i < count; i++) {
+        slotIcons.push(RECIPES_DATA[key].emoji);
+      }
+    }
+    const slotsHtml = Array.from({ length: cap })
+      .map((_, i) => {
+        const icon = slotIcons[i];
+        return `<div class="h-9 rounded-lg border flex items-center justify-center text-sm ${
+          icon
+            ? 'bg-amber-950/55 border-amber-400/65 shadow-inner'
+            : 'bg-black/35 border-purple-700/40 text-purple-400/35 text-[10px]'
+        }">${icon || '·'}</div>`;
+      })
+      .join('');
+
+    const foodRowsHtml = RECIPE_KEYS.map((key) => {
+      const f = RECIPES_DATA[key];
+      const count = player.foods[key] || 0;
+      return `<div class="flex items-center justify-between gap-2 bg-black/35 p-2 rounded-xl border ${
+        count > 0 ? 'border-amber-400/55' : 'border-purple-700/35 opacity-55'
+      }">
+        <div class="min-w-0">
+          <div class="font-bold text-amber-100">${f.emoji} ${f.name} <span class="text-pink-300">×${count}</span></div>
+          <div class="text-[10px] text-emerald-200/90">${f.desc}</div>
+        </div>
+        <button data-bag-eat="${key}" ${count <= 0 ? 'disabled' : ''} class="bag-eat-btn shrink-0 ${
+          count > 0 ? 'gold-btn px-2.5 py-1 text-[11px]' : 'pad-btn px-2.5 py-1 text-[10px] opacity-40'
+        }">🍴 Comer</button>
+      </div>`;
+    }).join('');
+
+    const items = [
+      {
+        have: player.hasBackpack,
+        icon: '🎒',
+        name: 'Mochila Aventurera',
+        desc: 'Amplía tu capacidad de 2 a 10 comidas',
+      },
+      {
+        have: player.hasKey,
+        icon: '🔑',
+        name: 'Llave del Nivel',
+        desc: 'Abre la puerta sellada al sureste del mapa actual',
+      },
+      {
+        have: player.hasBow,
+        icon: '🎀',
+        name: 'Moño de Promesa',
+        desc: '+5 Defensa permanente',
+      },
+      {
+        have: player.hasThread,
+        icon: '🧵',
+        name: 'Hilo Rojo del Corazón',
+        desc: '+6 Valentía (ATQ) permanente',
+      },
+    ];
+
+    const relicsHtml = items
+      .map(
+        (it) => `<div class="bg-black/35 p-2 rounded-xl border ${
+          it.have ? 'border-pink-400/55' : 'border-purple-800/35 opacity-45'
+        }">
+          <div class="font-bold text-[11px] ${it.have ? 'text-amber-200' : 'text-purple-300'}">${it.icon} ${it.name}</div>
+          <div class="text-[9px] text-purple-200/85 mt-0.5">${it.have ? it.desc : 'Aún no encontrada'}</div>
+        </div>`
+      )
+      .join('');
+
+    this.backpackContent.innerHTML = `
+      <div class="bg-black/35 p-2.5 rounded-xl border ${player.hasBackpack ? 'border-pink-400/50' : 'border-amber-400/45'}">
+        <div class="flex justify-between font-bold text-[11px] mb-1">
+          <span class="text-amber-200">Capacidad de comida</span>
+          <span class="text-pink-200">${total}/${cap} espacios</span>
+        </div>
+        <div class="bar-bg h-2 mb-2">
+          <div class="h-full bg-gradient-to-r from-pink-500 to-amber-300 transition-all" style="width:${pct}%"></div>
+        </div>
+        <div class="grid ${cap > 2 ? 'grid-cols-5' : 'grid-cols-2'} gap-1.5">${slotsHtml}</div>
+        ${
+          !player.hasBackpack
+            ? '<p class="text-[10px] text-amber-200/95 mt-2">💡 Sin mochila solo caben <strong>2 comidas</strong>. ¡Encuentra la única <strong>🎒 Mochila</strong> en el Mapa 1 o 2 para llevar hasta 10!</p>'
+            : ''
+        }
+      </div>
+
+      <div>
+        <div class="text-[11px] font-bold text-amber-200 mb-1">🍲 Comidas guardadas</div>
+        <div class="space-y-1.5">${foodRowsHtml}</div>
+      </div>
+
+      <div>
+        <div class="text-[11px] font-bold text-pink-200 mb-1">✨ Objetos y Reliquias (💌 ${player.letters.length}/5 cartitas)</div>
+        <div class="grid grid-cols-2 gap-1.5">${relicsHtml}</div>
+      </div>
+    `;
+
+    this.backpackContent.querySelectorAll('.bag-eat-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        onEatFood?.(btn.dataset.bagEat);
+        this.renderBackpackContent(player, onEatFood);
+      });
+    });
+  }
+
   toggleJournal(letters) {
     if (!this.journalModal.classList.contains('hidden')) {
       this.journalModal.classList.add('hidden');
@@ -313,6 +452,8 @@ export class ModalsView {
     this.mapModal?.classList.remove('flex');
     this.statsModal?.classList.add('hidden');
     this.statsModal?.classList.remove('flex');
+    this.backpackModal?.classList.add('hidden');
+    this.backpackModal?.classList.remove('flex');
   }
 
   spawnFloatingHearts() {
