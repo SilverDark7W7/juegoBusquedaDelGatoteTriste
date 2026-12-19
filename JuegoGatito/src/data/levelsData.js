@@ -558,6 +558,52 @@ function buildLevelData(spec, { runSeed = 0, includeBackpack = false } = {}) {
     })
   );
 
+  // 8. Objetos mágicos interactivos 3D presionables (cristales, braseros, botones rúnicos)
+  const magicProps = [];
+  const propAvoid = [spawn, doorCoords, ...cookingStations, fountainPos];
+
+  const crystalCount = Math.min(4, 2 + Math.floor(spec.index / 2));
+  for (let i = 0; i < crystalCount; i++) {
+    const pos = pickFarthestCell(safeCells, propAvoid, used, rng);
+    if (!pos) break;
+    propAvoid.push(pos);
+    magicProps.push({
+      id: `crystal-l${spec.number}-${i}`,
+      type: 'crystal',
+      gx: pos.gx,
+      gz: pos.gz,
+      activated: false,
+    });
+  }
+
+  const brazierCount = Math.min(5, 3 + Math.floor(spec.index / 2));
+  for (let i = 0; i < brazierCount; i++) {
+    const pos = pickFarthestCell(safeCells, propAvoid, used, rng);
+    if (!pos) break;
+    propAvoid.push(pos);
+    magicProps.push({
+      id: `brazier-l${spec.number}-${i}`,
+      type: 'brazier',
+      gx: pos.gx,
+      gz: pos.gz,
+      lit: false,
+    });
+  }
+
+  const switchCount = spec.index >= 2 ? 2 : 1;
+  for (let i = 0; i < switchCount; i++) {
+    const pos = pickFarthestCell(safeCells, propAvoid, used, rng);
+    if (!pos) break;
+    propAvoid.push(pos);
+    magicProps.push({
+      id: `rune-l${spec.number}-${i}`,
+      type: 'rune_switch',
+      gx: pos.gx,
+      gz: pos.gz,
+      pressed: false,
+    });
+  }
+
   // Faroles distribuidos uniformemente en el mapa
   const lanterns = [[spawn.gx, spawn.gz], [goalCoords.gx, goalCoords.gz]];
   const step = Math.max(4, Math.floor(spec.size / 4));
@@ -593,6 +639,7 @@ function buildLevelData(spec, { runSeed = 0, includeBackpack = false } = {}) {
     cookingStations,
     chests,
     backpack,
+    magicProps,
     fountain,
     letters,
     enemies,

@@ -1,4 +1,8 @@
 import * as THREE from 'three';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { TILE_SIZE, TILE_TYPES } from '../../data/mapData.js';
 import {
   createCobbleFloorBumpTexture,
@@ -18,10 +22,14 @@ import {
   buildFountainMesh,
   buildLetterMesh,
   buildLevelPortalMesh,
+  buildMagicBrazierMesh,
+  buildMagicCrystalMesh,
   buildReunionHearts3D,
+  buildRuneSwitchMesh,
   buildSadCatSanctuary,
   buildSusanaModel,
 } from './ModelFactory.js';
+import { ModelLoader } from './ModelLoader.js';
 
 export class Scene3DView {
   constructor(canvas) {
@@ -29,7 +37,15 @@ export class Scene3DView {
     this.scene = null;
     this.camera = null;
     this.renderer = null;
+    this.composer = null;
+    this.bloomPass = null;
+    this.bloomEnabled = true;
+    this.modelLoader = new ModelLoader();
     this.worldGroup = null;
+    this.fxGroup = null;
+    this.activeBursts = [];
+    this.activeRings = [];
+    this.hoverRing = null;
     this.playerLight = null;
     this.hemiLight = null;
     this.moonMesh = null;
@@ -82,6 +98,24 @@ export class Scene3DView {
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true });
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.08;
+
+    // Post-procesado mágico (Bloom suave para cristales, llamas, portales y luna)
+    try {
+      this.composer = new EffectComposer(this.renderer);
+      this.composer.addPass(new RenderPass(this.scene, this.camera));
+      this.bloomPass = new UnrealBloomPass(
+        new THREE.Vector2(window.innerWidth, window.innerHeight),
+        0.38,
+        0.52,
+        0.72
+      );
+      this.composer.addPass(this.bloomPass);
+      this.composer.addPass(new OutputPass());
+    } catch {
+      this.composer = null;
+    }
 
     this.hemiLight = new THREE.HemisphereLight(0xc2a8f5, 0x261a30, 0.75);
     this.scene.add(this.hemiLight);
@@ -98,11 +132,142 @@ export class Scene3DView {
     this.susanaGroup = this.susana.group;
     this.susanaTail = this.susana.tail;
     this.scene.add(this.susanaGroup);
+    this.modelLoader.tryAttachCustomModel('susana', this.susanaGroup, { targetHeight: 1.35 });
 
     this.worldGroup = new THREE.Group();
     this.scene.add(this.worldGroup);
 
+    this.fxGroup = new THREE.Group();
+    this.scene.add(this.fxGroup);
+
+    // Anillo mágico de selección 3D al apuntar con Raycaster
+    this.hoverRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.62, 0.82, 24),
+      new THREE.MeshBasicMaterial({
+        color: 0xffe494,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.85,
+      })
+    );
+    this.hoverRing.rotation.x = -Math.PI / 2;
+    this.hoverRing.visible = false;
+    this.scene.add(this.hoverRing);
+
     window.addEventListener('resize', () => this.onResize());
+  }
+
+  toggleBloom() {
+    this.bloomEnabled = !this.bloomEnabled;
+    return this.bloomEnabled;
+  }
+
+  setHoveredObject(hit) {
+    if (!this.hoverRing) return;
+    if (!hit || !hit.mesh) {
+      this.hoverRing.visible = false;
+      return;
+    }
+    this.hoverRing.position.set(hit.mesh.position.x, 0.06, hit.mesh.position.z);
+    this.hoverRing.visible = true;
+  }
+
+  getInteractableMeshes() {
+    const entries = [];
+    for (const [id, mesh] of this.objectMeshes.entries()) {
+      if (mesh && mesh.userData?.interactId) {
+        entries.push({ id, mesh });
+      }
+    }
+    if (this.doorMesh && this.doorMesh.userData?.interactId) {
+      entries.push({ id: 'sanctuary-door', mesh: this.doorMesh });
+    }
+    if (this.sadCat?.group && this.sadCat.group.userData?.interactId) {
+      entries.push({ id: 'sadcat-main', mesh: this.sadCat.group });
+    }
+    return entries;
+  }
+
+  spawnMagicBurst3D(x, y, z, colorHex = 0xffd27a, count = 18) {
+    const group = new THREE.Group();
+    const mat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.95 });
+    const particles = [];
+    for (let i = 0; i < count; i++) {
+      const mesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.08 + Math.random() * 0.06, 0), mat);
+      mesh.position.set(x, y, z);
+      const ang = Math.random() * Math.PI * 2;
+      const spd = 1.2 + Math.random() * 2.4;
+      particles.push({
+        mesh,
+        vx: Math.cos(ang) * spd,
+        vy: 1.5 + Math.random() * 2.8,
+        vz: Math.sin(ang) * spd,
+      });
+      group.add(mesh);
+    }
+    this.fxGroup.add(group);
+    this.activeBursts.push({ group, mat, particles, age: 0, maxAge: 0.85 });
+  }
+
+  spawnShockwaveRing3D(x, y, z, colorHex = 0x9ef0ff) {
+    const mat = new THREE.MeshBasicMaterial({
+      color: colorHex,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.9,
+    });
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.35, 0.55, 28), mat);
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(x, y, z);
+    this.fxGroup.add(ring);
+    this.activeRings.push({ ring, mat, age: 0, maxAge: 0.95 });
+  }
+
+  applyMagicPropState(mesh, obj, withFx = false) {
+    if (!mesh || !obj) return;
+    const u = mesh.userData;
+    if (obj.type === 'crystal' && obj.activated) {
+      u.activated = true;
+      u.spinBoost = withFx ? 1.0 : 0;
+      u.crystalMat.color.setHex(0x88fbff);
+      u.crystalMat.emissive.setHex(0x28c7d9);
+      u.crystalMat.emissiveIntensity = 1.0;
+      u.light.color.setHex(0x7ef9ff);
+      u.light.intensity = 2.0;
+      if (withFx) {
+        this.spawnMagicBurst3D(obj.wx, 1.35, obj.wz, 0x88fbff, 22);
+        this.spawnShockwaveRing3D(obj.wx, 0.08, obj.wz, 0x88fbff);
+      }
+    } else if (obj.type === 'brazier' && obj.lit) {
+      u.lit = true;
+      u.flameGroup.visible = true;
+      u.light.intensity = 2.1;
+      u.glow.material.opacity = 0.92;
+      u.embers.material.color.setHex(0xff8c3a);
+      if (withFx) {
+        this.spawnMagicBurst3D(obj.wx, 1.35, obj.wz, 0xffb35c, 20);
+        this.spawnShockwaveRing3D(obj.wx, 0.08, obj.wz, 0xffa6e0);
+      }
+    } else if (obj.type === 'rune_switch' && obj.pressed) {
+      u.pressed = true;
+      if (!withFx) {
+        u.pressProgress = 1;
+        u.slab.position.y = 0.82;
+      }
+      u.slabMat.color.setHex(0x7cf5c4);
+      u.slabMat.emissive.setHex(0x1f9970);
+      u.light.color.setHex(0x7cf5c4);
+      u.light.intensity = 1.9;
+      if (withFx) {
+        this.spawnMagicBurst3D(obj.wx, 1.1, obj.wz, 0xffe494, 24);
+        this.spawnShockwaveRing3D(obj.wx, 0.08, obj.wz, 0xffe494);
+      }
+    }
+  }
+
+  triggerMagicPropVisual(id, obj) {
+    const mesh = this.objectMeshes.get(id);
+    this.applyMagicPropState(mesh, obj, true);
   }
 
   buildSkyAndAmbient(worldSize = 27) {
@@ -165,12 +330,17 @@ export class Scene3DView {
     this.camera.aspect = window.innerWidth / window.innerHeight;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(window.innerWidth, window.innerHeight);
+    if (this.composer) {
+      this.composer.setSize(window.innerWidth, window.innerHeight);
+    }
   }
 
   rebuildWorld(worldModel) {
     while (this.worldGroup.children.length > 0) {
       this.worldGroup.remove(this.worldGroup.children[0]);
     }
+    this.modelLoader.clearMixers();
+    this.setHoveredObject(null);
     this.lanternLights = [];
     this.cookingFires = [];
     this.cookingSteams = [];
@@ -255,6 +425,8 @@ export class Scene3DView {
             })
           );
           this.doorMesh.position.set(x * TILE_SIZE, 1.7, z * TILE_SIZE);
+          this.doorMesh.userData.interactId = 'sanctuary-door';
+          this.doorMesh.userData.interactType = 'door';
           this.worldGroup.add(this.doorMesh);
         }
       }
@@ -285,24 +457,55 @@ export class Scene3DView {
       if (obj.opened || obj.collected || obj.defeated) return;
       if (obj.type === 'cook') {
         const station = buildCookingStationMesh(obj.gx, obj.gz);
+        station.group.userData.interactId = obj.id;
+        station.group.userData.interactType = 'cook';
         this.worldGroup.add(station.group);
         this.cookingFires.push(station.fire);
         this.cookingSteams.push(station.steam);
         this.objectMeshes.set(obj.id, station.group);
       } else if (obj.type === 'letter') {
         const mesh = buildLetterMesh(obj.gx, obj.gz);
+        mesh.userData.interactId = obj.id;
+        mesh.userData.interactType = 'letter';
         this.worldGroup.add(mesh);
         this.objectMeshes.set(obj.id, mesh);
       } else if (obj.type === 'chest') {
         const mesh = buildChestMesh(obj.gx, obj.gz);
+        mesh.userData.interactId = obj.id;
+        mesh.userData.interactType = 'chest';
         this.worldGroup.add(mesh);
         this.objectMeshes.set(obj.id, mesh);
       } else if (obj.type === 'backpack') {
         const mesh = buildBackpackMesh(obj.gx, obj.gz);
+        mesh.userData.interactId = obj.id;
+        mesh.userData.interactType = 'backpack';
+        this.worldGroup.add(mesh);
+        this.objectMeshes.set(obj.id, mesh);
+      } else if (obj.type === 'crystal') {
+        const mesh = buildMagicCrystalMesh(obj.gx, obj.gz);
+        mesh.userData.interactId = obj.id;
+        mesh.userData.interactType = 'crystal';
+        this.applyMagicPropState(mesh, obj, false);
+        this.worldGroup.add(mesh);
+        this.objectMeshes.set(obj.id, mesh);
+      } else if (obj.type === 'brazier') {
+        const mesh = buildMagicBrazierMesh(obj.gx, obj.gz);
+        mesh.userData.interactId = obj.id;
+        mesh.userData.interactType = 'brazier';
+        this.applyMagicPropState(mesh, obj, false);
+        this.worldGroup.add(mesh);
+        this.objectMeshes.set(obj.id, mesh);
+      } else if (obj.type === 'rune_switch') {
+        const mesh = buildRuneSwitchMesh(obj.gx, obj.gz);
+        mesh.userData.interactId = obj.id;
+        mesh.userData.interactType = 'rune_switch';
+        this.applyMagicPropState(mesh, obj, false);
         this.worldGroup.add(mesh);
         this.objectMeshes.set(obj.id, mesh);
       } else if (obj.type === 'fountain') {
         const f = buildFountainMesh(obj.gx, obj.gz);
+        f.group.userData.interactId = obj.id;
+        f.group.userData.interactType = 'fountain';
         this.worldGroup.add(f.group);
         this.fountainParticles = f.particles;
         this.objectMeshes.set(obj.id, f.group);
@@ -312,13 +515,18 @@ export class Scene3DView {
         this.objectMeshes.set(obj.id, mesh);
       } else if (obj.type === 'portal') {
         const mesh = buildLevelPortalMesh(obj.gx, obj.gz, theme.portalGlow);
+        mesh.userData.interactId = obj.id;
+        mesh.userData.interactType = 'portal';
         this.worldGroup.add(mesh);
         this.portalMesh = mesh;
         this.objectMeshes.set(obj.id, mesh);
       } else if (obj.type === 'sadcat') {
         this.sadCat = buildSadCatSanctuary(obj.gx, obj.gz);
+        this.sadCat.group.userData.interactId = 'sadcat-main';
+        this.sadCat.group.userData.interactType = 'sadcat';
         this.worldGroup.add(this.sadCat.light);
         this.worldGroup.add(this.sadCat.group);
+        this.modelLoader.tryAttachCustomModel('sadcat', this.sadCat.group, { targetHeight: 2.3 });
       }
     });
   }
@@ -326,6 +534,7 @@ export class Scene3DView {
   removeObjectMesh(id) {
     const mesh = this.objectMeshes.get(id);
     if (mesh) {
+      this.spawnMagicBurst3D(mesh.position.x, 1.1, mesh.position.z, 0xffd782, 16);
       this.worldGroup.remove(mesh);
       this.objectMeshes.delete(id);
     }
@@ -333,6 +542,8 @@ export class Scene3DView {
 
   removeDoor() {
     if (this.doorMesh) {
+      this.spawnMagicBurst3D(this.doorMesh.position.x, 1.6, this.doorMesh.position.z, 0xffa6e0, 22);
+      this.spawnShockwaveRing3D(this.doorMesh.position.x, 0.1, this.doorMesh.position.z, 0xffa6e0);
       this.worldGroup.remove(this.doorMesh);
       this.doorMesh = null;
     }
@@ -564,6 +775,27 @@ export class Scene3DView {
           mesh.userData.holder.rotation.y += dt * 1.6;
           mesh.userData.holder.position.y = 1.05 + Math.sin(now * 0.004) * 0.16;
         }
+      } else if (obj.type === 'crystal') {
+        const u = mesh.userData;
+        if (u.spinBoost > 0) u.spinBoost = Math.max(0, u.spinBoost - dt * 1.1);
+        const speed = (u.activated ? 2.4 : 0.9) + u.spinBoost * 7.5;
+        u.crystal.rotation.y += dt * speed;
+        u.crystal.position.y = (u.activated ? 1.42 : 1.25) + Math.sin(now * 0.004 + i) * 0.12;
+        u.orbitRing.rotation.z += dt * (u.activated ? 2.8 : 1.1);
+        u.orbitRing.position.y = u.crystal.position.y;
+      } else if (obj.type === 'brazier') {
+        const u = mesh.userData;
+        if (u.lit) {
+          u.outerFlame.scale.y = 0.88 + Math.sin(now * 0.016 + i) * 0.2;
+          u.innerFlame.scale.y = 0.85 + Math.cos(now * 0.02 + i) * 0.24;
+          u.light.intensity = 1.95 + Math.sin(now * 0.014 + i) * 0.25;
+        }
+      } else if (obj.type === 'rune_switch') {
+        const u = mesh.userData;
+        if (u.pressed && u.pressProgress < 1) {
+          u.pressProgress = Math.min(1, u.pressProgress + dt * 3.8);
+          u.slab.position.y = 0.94 - u.pressProgress * 0.12;
+        }
       } else if (obj.type === 'enemy' && !obj.defeated) {
         this.animateEnemyMesh(mesh, now, i, player);
       }
@@ -605,7 +837,54 @@ export class Scene3DView {
     if (this.fountainParticles) this.fountainParticles.rotation.y += dt * 0.5;
     if (this.fireflies) this.fireflies.position.y = Math.sin(now * 0.0012) * 0.25;
     if (this.petals) this.petals.position.y = Math.cos(now * 0.001) * 0.32;
+    if (this.hoverRing?.visible) {
+      this.hoverRing.rotation.z += dt * 1.8;
+      const pulse = 1 + Math.sin(now * 0.008) * 0.08;
+      this.hoverRing.scale.setScalar(pulse);
+    }
 
-    this.renderer.render(this.scene, this.camera);
+    // Actualizar estallidos mágicos y ondas 3D
+    for (let i = this.activeBursts.length - 1; i >= 0; i--) {
+      const b = this.activeBursts[i];
+      b.age += dt;
+      const ratio = b.age / b.maxAge;
+      if (ratio >= 1) {
+        this.fxGroup.remove(b.group);
+        b.mat.dispose();
+        this.activeBursts.splice(i, 1);
+      } else {
+        b.mat.opacity = 1 - ratio;
+        for (const p of b.particles) {
+          p.vy -= 4.8 * dt;
+          p.mesh.position.x += p.vx * dt;
+          p.mesh.position.y += p.vy * dt;
+          p.mesh.position.z += p.vz * dt;
+          p.mesh.rotation.y += dt * 5;
+        }
+      }
+    }
+
+    for (let i = this.activeRings.length - 1; i >= 0; i--) {
+      const r = this.activeRings[i];
+      r.age += dt;
+      const ratio = r.age / r.maxAge;
+      if (ratio >= 1) {
+        this.fxGroup.remove(r.ring);
+        r.mat.dispose();
+        this.activeRings.splice(i, 1);
+      } else {
+        const sc = 1 + ratio * 7.5;
+        r.ring.scale.setScalar(sc);
+        r.mat.opacity = (1 - ratio) * 0.85;
+      }
+    }
+
+    this.modelLoader.update(dt);
+
+    if (this.composer && this.bloomEnabled) {
+      this.composer.render();
+    } else {
+      this.renderer.render(this.scene, this.camera);
+    }
   }
 }

@@ -3,6 +3,7 @@ import { InputController } from './InputController.js';
 import { ExplorationController } from './ExplorationController.js';
 import { CombatController } from './CombatController.js';
 import { CookingController } from './CookingController.js';
+import { Interactive3DManager } from '../views/three/Interactive3DManager.js';
 
 export class GameController {
   constructor({
@@ -91,7 +92,20 @@ export class GameController {
       onStartCooking: (recipeKey) => this.cooking.start(recipeKey),
       onAdvanceLevel: () => this.advanceToNextLevel(),
       onTriggerReunion: () => this.triggerReunion(),
+      onMeowFx: () => {
+        this.scene3D.spawnShockwaveRing3D(this.player.x, 0.08, this.player.z, 0xff9ec7);
+      },
       onAutoSave: () => this.saveGame({ silent: true }),
+    });
+
+    // Interacción directa en 3D con THREE.Raycaster (clic/toque sobre objetos mágicos)
+    this.interactive3D = new Interactive3DManager({
+      canvas,
+      camera: this.scene3D.camera,
+      getInteractableMeshes: () => this.scene3D.getInteractableMeshes(),
+      canInteract: () => this.gameState.canExplore,
+      onHoverChange: (hit) => this.scene3D.setHoveredObject(hit),
+      onObjectClick: (id) => this.exploration.interactByIdFrom3D(id),
     });
 
     this.bindDomainEvents();
@@ -138,6 +152,10 @@ export class GameController {
     });
     this.bus.on('world:objectRemoved', ({ id }) => {
       this.scene3D.removeObjectMesh(id);
+      syncHud();
+    });
+    this.bus.on('world:magicActivated', ({ id, object }) => {
+      this.scene3D.triggerMagicPropVisual(id, object);
       syncHud();
     });
   }
@@ -221,6 +239,12 @@ export class GameController {
     document.getElementById('btn-sfx').addEventListener('click', () => {
       const sfxOn = this.audio.toggleSfx();
       this.hud.updateAudioButtons({ sfxOn });
+    });
+
+    document.getElementById('btn-bloom')?.addEventListener('click', (e) => {
+      const enabled = this.scene3D.toggleBloom();
+      e.currentTarget.classList.toggle('opacity-45', !enabled);
+      this.hud.showToast(enabled ? '✨ Brillo mágico (Bloom) activado' : '✨ Brillo mágico desactivado');
     });
 
     document.getElementById('btn-keep-walking').addEventListener('click', () => {

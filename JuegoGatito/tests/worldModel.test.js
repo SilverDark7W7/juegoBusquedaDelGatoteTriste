@@ -123,6 +123,31 @@ describe('WorldModel & 5-Level Random Procedural Campaign', () => {
     expect(afterCooldown.encounterEnemy?.id).toBe(enemy.id);
   });
 
+  it('activates pressable 3D magic props (crystal, brazier, rune switch) and persists state', () => {
+    const world = new WorldModel(new EventBus(), { runSeed: 55555 });
+    const crystal = world.objects.find((o) => o.type === 'crystal');
+    const brazier = world.objects.find((o) => o.type === 'brazier');
+    const rune = world.objects.find((o) => o.type === 'rune_switch');
+
+    expect(crystal).toBeTruthy();
+    expect(brazier).toBeTruthy();
+    expect(rune).toBeTruthy();
+
+    expect(world.activateMagicProp(crystal.id).activated).toBe(true);
+    expect(world.activateMagicProp(crystal.id)).toBeNull();
+    expect(world.activateMagicProp(brazier.id).lit).toBe(true);
+    expect(world.activateMagicProp(rune.id).pressed).toBe(true);
+
+    const serialized = world.toJSON();
+    expect(serialized.activatedProps).toEqual(expect.arrayContaining([crystal.id, brazier.id, rune.id]));
+
+    const restored = new WorldModel(new EventBus());
+    restored.fromJSON(serialized);
+    expect(restored.getObjectById(crystal.id).activated).toBe(true);
+    expect(restored.getObjectById(brazier.id).lit).toBe(true);
+    expect(restored.getObjectById(rune.id).pressed).toBe(true);
+  });
+
   it('reveals 3x3 fog-of-war tiles around player position', () => {
     const world = new WorldModel(new EventBus());
     world.revealAt(1 * TILE_SIZE, 1 * TILE_SIZE);

@@ -1552,6 +1552,159 @@ export function buildLetterMesh(gx, gz) {
   return group;
 }
 
+export function buildMagicCrystalMesh(gx, gz) {
+  const group = new THREE.Group();
+  const baseMat = new THREE.MeshStandardMaterial({ color: 0x32264a, roughness: 0.65, metalness: 0.25 });
+  const crystalMat = new THREE.MeshStandardMaterial({
+    color: 0xb67eff,
+    emissive: 0x6224b8,
+    emissiveIntensity: 0.65,
+    roughness: 0.18,
+    metalness: 0.35,
+    flatShading: true,
+  });
+  const ringMat = new THREE.MeshBasicMaterial({ color: 0x9ef0ff, transparent: true, opacity: 0.78 });
+
+  const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.58, 0.42, 6), baseMat);
+  pedestal.position.y = 0.21;
+  group.add(pedestal);
+
+  const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), crystalMat);
+  crystal.scale.set(0.72, 1.55, 0.72);
+  crystal.position.y = 1.25;
+  group.add(crystal);
+
+  const orbitRing = new THREE.Mesh(new THREE.TorusGeometry(0.58, 0.025, 8, 22), ringMat);
+  orbitRing.position.y = 1.25;
+  orbitRing.rotation.x = Math.PI / 3;
+  group.add(orbitRing);
+
+  const light = new THREE.PointLight(0xb882ff, 1.1, 11);
+  light.position.set(0, 1.4, 0);
+  group.add(light);
+
+  const glow = new THREE.Sprite(
+    new THREE.SpriteMaterial({ map: createGlowTexture('rgba(185,130,255,0.85)'), transparent: true })
+  );
+  glow.scale.set(2.4, 2.4, 1);
+  glow.position.y = 1.25;
+  group.add(glow);
+
+  group.userData = { crystal, crystalMat, orbitRing, light, glow, activated: false, spinBoost: 0 };
+  group.position.set(gx * TILE_SIZE, 0, gz * TILE_SIZE);
+  return group;
+}
+
+export function buildMagicBrazierMesh(gx, gz) {
+  const group = new THREE.Group();
+  const stoneMat = new THREE.MeshStandardMaterial({ color: 0x2d243d, roughness: 0.72, metalness: 0.25 });
+  const rimMat = new THREE.MeshStandardMaterial({ color: 0xd9a85b, roughness: 0.35, metalness: 0.65 });
+
+  const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.36, 0.85, 8), stoneMat);
+  pillar.position.y = 0.425;
+  group.add(pillar);
+
+  const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.26, 0.28, 8), stoneMat);
+  bowl.position.y = 0.96;
+  group.add(bowl);
+
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.04, 8, 18), rimMat);
+  rim.rotation.x = Math.PI / 2;
+  rim.position.y = 1.1;
+  group.add(rim);
+
+  const embers = new THREE.Mesh(
+    new THREE.CircleGeometry(0.38, 12),
+    new THREE.MeshBasicMaterial({ color: 0x5c2340 })
+  );
+  embers.rotation.x = -Math.PI / 2;
+  embers.position.y = 1.09;
+  group.add(embers);
+
+  // Llama mágica (oculta hasta encender el brasero con clic 3D / E)
+  const flameGroup = new THREE.Group();
+  flameGroup.position.y = 1.12;
+  flameGroup.visible = false;
+
+  const outerFlame = new THREE.Mesh(
+    new THREE.ConeGeometry(0.28, 0.68, 7),
+    new THREE.MeshBasicMaterial({ color: 0xffa642 })
+  );
+  outerFlame.position.y = 0.32;
+  flameGroup.add(outerFlame);
+
+  const innerFlame = new THREE.Mesh(
+    new THREE.ConeGeometry(0.16, 0.46, 6),
+    new THREE.MeshBasicMaterial({ color: 0xff8ce0 })
+  );
+  innerFlame.position.y = 0.24;
+  flameGroup.add(innerFlame);
+  group.add(flameGroup);
+
+  const light = new THREE.PointLight(0xffb56b, 0.22, 16);
+  light.position.set(0, 1.65, 0);
+  group.add(light);
+
+  const glow = new THREE.Sprite(
+    new THREE.SpriteMaterial({ map: createGlowTexture('rgba(255,180,115,0.92)'), transparent: true, opacity: 0.25 })
+  );
+  glow.scale.set(2.8, 2.8, 1);
+  glow.position.y = 1.48;
+  group.add(glow);
+
+  group.userData = { flameGroup, outerFlame, innerFlame, light, glow, embers, lit: false };
+  group.position.set(gx * TILE_SIZE, 0, gz * TILE_SIZE);
+  return group;
+}
+
+export function buildRuneSwitchMesh(gx, gz) {
+  const group = new THREE.Group();
+  const baseMat = new THREE.MeshStandardMaterial({ color: 0x302747, roughness: 0.68, metalness: 0.25 });
+  const slabMat = new THREE.MeshStandardMaterial({
+    color: 0xffd27a,
+    emissive: 0x9c5a18,
+    emissiveIntensity: 0.58,
+    roughness: 0.3,
+    metalness: 0.45,
+  });
+
+  const altar = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.72, 1.05), baseMat);
+  altar.position.y = 0.36;
+  group.add(altar);
+
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.14, 0.84), baseMat);
+  frame.position.y = 0.78;
+  group.add(frame);
+
+  // Botón de piedra rúnica que se hunde físicamente al presionarlo
+  const slab = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 0.22, 6), slabMat);
+  slab.position.y = 0.94;
+  group.add(slab);
+
+  const runeRing = new THREE.Mesh(
+    new THREE.TorusGeometry(0.22, 0.024, 6, 16),
+    new THREE.MeshBasicMaterial({ color: 0xfff3c4 })
+  );
+  runeRing.rotation.x = Math.PI / 2;
+  runeRing.position.y = 0.115;
+  slab.add(runeRing);
+
+  const light = new THREE.PointLight(0xffd27a, 1.15, 11);
+  light.position.set(0, 1.45, 0);
+  group.add(light);
+
+  const glow = new THREE.Sprite(
+    new THREE.SpriteMaterial({ map: createGlowTexture('rgba(255,215,125,0.88)'), transparent: true })
+  );
+  glow.scale.set(2.4, 2.4, 1);
+  glow.position.y = 1.15;
+  group.add(glow);
+
+  group.userData = { slab, slabMat, light, glow, pressed: false, pressProgress: 0 };
+  group.position.set(gx * TILE_SIZE, 0, gz * TILE_SIZE);
+  return group;
+}
+
 export function buildBackpackMesh(gx, gz) {
   const group = new THREE.Group();
   const bagMat = new THREE.MeshStandardMaterial({

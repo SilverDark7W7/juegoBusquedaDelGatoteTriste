@@ -51,7 +51,7 @@ export class MinimapView {
     }
 
     world.objects.forEach((obj) => {
-      if (obj.opened || obj.defeated || obj.collected) return;
+      if (obj.opened || obj.defeated || obj.collected || obj.activated || obj.lit || obj.pressed) return;
       const isGoalObj = obj.type === 'sadcat' || obj.type === 'portal';
       if (!world.visited[obj.gz][obj.gx] && !(isGoalObj && gameState.meowPulse > 0)) {
         return;
@@ -68,13 +68,19 @@ export class MinimapView {
               ? '#ffd95e'
               : obj.type === 'backpack'
                 ? '#ff5fa2'
-                : obj.type === 'fountain'
-                  ? '#8be9fd'
-                  : obj.type === 'letter'
-                    ? '#ffa6d8'
-                    : obj.type === 'portal'
-                      ? '#5cf2ff'
-                      : '#ffffff';
+                : obj.type === 'crystal'
+                  ? '#c084fc'
+                  : obj.type === 'brazier'
+                    ? '#fb923c'
+                    : obj.type === 'rune_switch'
+                      ? '#fde047'
+                      : obj.type === 'fountain'
+                        ? '#8be9fd'
+                        : obj.type === 'letter'
+                          ? '#ffa6d8'
+                          : obj.type === 'portal'
+                            ? '#5cf2ff'
+                            : '#ffffff';
 
       ctx.fillStyle = color;
       ctx.beginPath();

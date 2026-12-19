@@ -10,6 +10,7 @@ export class ExplorationController {
     onStartCooking,
     onAdvanceLevel,
     onTriggerReunion,
+    onMeowFx,
     onAutoSave,
   }) {
     this.gameState = gameState;
@@ -22,6 +23,7 @@ export class ExplorationController {
     this.onStartCooking = onStartCooking;
     this.onAdvanceLevel = onAdvanceLevel;
     this.onTriggerReunion = onTriggerReunion;
+    this.onMeowFx = onMeowFx;
     this.onAutoSave = onAutoSave;
 
     this.nearbyInteractable = null;
@@ -131,8 +133,86 @@ export class ExplorationController {
 
   interact() {
     if (!this.gameState.canExplore || !this.nearbyInteractable) return;
+    this.interactWithObject(this.nearbyInteractable);
+  }
+
+  interactByIdFrom3D(id) {
+    if (!this.gameState.canExplore) return;
+    const obj = this.world.getObjectById(id);
+    if (!obj || obj.opened || obj.collected || obj.defeated) return;
+    if (obj.activated || obj.lit || obj.pressed) return;
+
+    const dist = Math.hypot(this.player.x - obj.wx, this.player.z - obj.wz);
+    const maxDist =
+      obj.type === 'crystal' || obj.type === 'brazier' || obj.type === 'rune_switch' ? 11.5 : 5.2;
+
+    if (dist > maxDist) {
+      this.hud.showToast('🐾 Acércate un poquito más para tocarlo en 3D.');
+      return;
+    }
+    this.interactWithObject(obj);
+  }
+
+  interactWithObject(obj) {
+    if (!this.gameState.canExplore || !obj) return;
     this.audio.init();
-    const obj = this.nearbyInteractable;
+
+    if (obj.type === 'crystal') {
+      const activated = this.world.activateMagicProp(obj.id);
+      if (!activated) return;
+      this.player.restoreMp(8);
+      this.player.restorePp(1);
+      this.audio.playSfx('magic');
+      this.onAutoSave?.();
+      this.hud.showToast('🔮 ¡Cristal Lunar activado! (+8 MP, +1 PP y mapa revelado)');
+      this.hud.setLog(
+        '🔮 Al tocar el <strong>Cristal de Eco Lunar</strong>, una ola de luz despeja la niebla del mapa y renueva tu magia.'
+      );
+      this.nearbyInteractable = null;
+      this.hud.setInteractPrompt(null, this.player.hasKey);
+      return;
+    }
+
+    if (obj.type === 'brazier') {
+      const lit = this.world.activateMagicProp(obj.id);
+      if (!lit) return;
+      this.player.heal(10);
+      const leveled = this.player.gainXp(6);
+      this.audio.playSfx('sizzle');
+      this.onAutoSave?.();
+      this.hud.showToast(
+        leveled
+          ? `🕯️ ¡Brasero encendido y subiste a Nivel ${this.player.level}!`
+          : '🕯️ ¡Brasero Lunar encendido! (+10 HP, +6 XP)'
+      );
+      this.hud.setLog(
+        '🕯️ Una llama mágica violeta-dorada ilumina el pasillo oscuro y reconforta el corazón de Susana.'
+      );
+      this.nearbyInteractable = null;
+      this.hud.setInteractPrompt(null, this.player.hasKey);
+      return;
+    }
+
+    if (obj.type === 'rune_switch') {
+      const pressed = this.world.activateMagicProp(obj.id);
+      if (!pressed) return;
+      this.player.restoreMp(6);
+      const leveled = this.player.gainXp(10);
+      this.gameState.triggerMeowPulse();
+      this.audio.playSfx('ding');
+      this.onAutoSave?.();
+      this.hud.showToast(
+        leveled
+          ? `🪨 ¡Botón Rúnico activado! Subiste a Nivel ${this.player.level}`
+          : '🪨 ¡Botón Rúnico presionado! (+10 XP y ubicación revelada en el mapa)'
+      );
+      this.hud.setLog(
+        '🪨 La piedra rúnica se hunde con un eco mágico y revela en tu <strong>Mapa 🗺️</strong> el camino hacia la Llave.'
+      );
+      this.nearbyInteractable = null;
+      this.hud.setInteractPrompt(null, this.player.hasKey);
+      return;
+    }
 
     if (obj.type === 'cook') {
       this.onStartCooking(obj.recipe);
@@ -205,6 +285,7 @@ export class ExplorationController {
     if (!this.gameState.canExplore) return;
     this.audio.playSfx('meow');
     this.gameState.triggerMeowPulse();
+    this.onMeowFx?.();
 
     if (this.gameState.rescued) {
       this.hud.setLog('¡Miau! Tu Gatote Negro ronronea feliz a tu lado.');

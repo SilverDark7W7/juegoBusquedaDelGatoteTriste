@@ -77,6 +77,7 @@ export class WorldModel {
       ...(data.backpack && !this.backpackCollected
         ? [{ ...data.backpack, collected: false }]
         : []),
+      ...(data.magicProps || []).map((p) => ({ ...p })),
       { ...data.fountain },
       ...data.enemies.map((e) => ({
         ...e,
@@ -158,11 +159,11 @@ export class WorldModel {
     return false;
   }
 
-  revealAt(wx, wz) {
+  revealAt(wx, wz, radius = 1) {
     const gx = Math.round(wx / this.tileSize);
     const gz = Math.round(wz / this.tileSize);
-    for (let dz = -1; dz <= 1; dz++) {
-      for (let dx = -1; dx <= 1; dx++) {
+    for (let dz = -radius; dz <= radius; dz++) {
+      for (let dx = -radius; dx <= radius; dx++) {
         const nx = gx + dx;
         const nz = gz + dz;
         if (nx >= 0 && nx < this.size && nz >= 0 && nz < this.size) {
@@ -170,6 +171,51 @@ export class WorldModel {
         }
       }
     }
+  }
+
+  activateMagicProp(id) {
+    const obj = this.objects.find((o) => o.id === id);
+    if (!obj) return null;
+    if (obj.type === 'crystal' && !obj.activated) {
+      obj.activated = true;
+      this.revealAt(obj.wx, obj.wz, 2);
+      this.bus?.emit('world:magicActivated', { id, object: obj });
+      return obj;
+    }
+    if (obj.type === 'brazier' && !obj.lit) {
+      obj.lit = true;
+      this.revealAt(obj.wx, obj.wz, 2);
+      this.bus?.emit('world:magicActivated', { id, object: obj });
+      return obj;
+    }
+    if (obj.type === 'rune_switch' && !obj.pressed) {
+      obj.pressed = true;
+      // Revela el cofre de la llave en el mapa si aún no se abre
+      const keyChest = this.objects.find((o) => o.type === 'chest' && o.reward === 'key' && !o.opened);
+      if (keyChest) {
+        this.revealAt(keyChest.wx, keyChest.wz, 1);
+      } else {
+        this.revealAt(this.goalCoords.gx * this.tileSize, this.goalCoords.gz * this.tileSize, 1);
+      }
+      this.bus?.emit('world:magicActivated', { id, object: obj });
+      return obj;
+    }
+    return null;
+  }
+
+  getObjectById(id) {
+    if (id === 'sanctuary-door') {
+      return this.isDoorClosed()
+        ? {
+            id: 'sanctuary-door',
+            type: 'door',
+            isFinalLevel: this.isFinalLevel,
+            wx: this.doorCoords.gx * this.tileSize,
+            wz: this.doorCoords.gz * this.tileSize,
+          }
+        : null;
+    }
+    return this.objects.find((o) => o.id === id) || null;
   }
 
   isDoorClosed() {
@@ -240,6 +286,9 @@ export class WorldModel {
         obj.type === 'letter' ||
         obj.type === 'fountain' ||
         obj.type === 'portal' ||
+        (obj.type === 'crystal' && !obj.activated) ||
+        (obj.type === 'brazier' && !obj.lit) ||
+        (obj.type === 'rune_switch' && !obj.pressed) ||
         (obj.type === 'sadcat' && !rescued);
 
       if (canInteract && dist < 2.95) {
@@ -292,6 +341,9 @@ export class WorldModel {
       defeatedEnemies: this.objects
         .filter((o) => o.type === 'enemy' && o.defeated)
         .map((o) => o.id),
+      activatedProps: this.objects
+        .filter((o) => o.activated || o.lit || o.pressed)
+        .map((o) => o.id),
     };
   }
 
@@ -323,12 +375,16 @@ export class WorldModel {
     const openedSet = new Set(data.openedChests || []);
     const collectedSet = new Set(data.collectedLetters || []);
     const defeatedSet = new Set(data.defeatedEnemies || []);
+    const activatedSet = new Set(data.activatedProps || []);
 
     for (const obj of this.objects) {
       if (obj.type === 'chest' && openedSet.has(obj.id)) obj.opened = true;
       if (obj.type === 'letter' && collectedSet.has(obj.id)) obj.collected = true;
       if (obj.type === 'backpack' && this.backpackCollected) obj.collected = true;
       if (obj.type === 'enemy' && defeatedSet.has(obj.id)) obj.defeated = true;
+      if (obj.type === 'crystal' && activatedSet.has(obj.id)) obj.activated = true;
+      if (obj.type === 'brazier' && activatedSet.has(obj.id)) obj.lit = true;
+      if (obj.type === 'rune_switch' && activatedSet.has(obj.id)) obj.pressed = true;
     }
   }
 }

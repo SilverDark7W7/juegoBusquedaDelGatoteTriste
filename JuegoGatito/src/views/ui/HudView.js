@@ -134,10 +134,13 @@ export class HudView {
     }
 
     const labels = {
-      cook: `🔥 [E] o clic para cocinar: ${interactable.title}`,
-      chest: '🎁 [E] / Tocar para abrir cofre',
-      backpack: '🎒 [E] / Tocar para recoger la Mochila (lleva hasta 10 comidas)',
-      letter: '💌 [E] / Tocar para leer Cartita del Corazón',
+      cook: `🔥 [E] o clic 3D para cocinar: ${interactable.title}`,
+      chest: '🎁 [E] / Clic 3D para abrir cofre',
+      backpack: '🎒 [E] / Clic 3D para recoger la Mochila (lleva hasta 10 comidas)',
+      crystal: '🔮 [E] / Clic 3D en el Cristal Lunar (+8 MP, +1 PP, revela mapa)',
+      brazier: '🕯️ [E] / Clic 3D para encender Brasero Lunar (+10 HP, +6 XP)',
+      rune_switch: '🪨 [E] / Clic 3D para presionar Botón Rúnico (revela Llave)',
+      letter: '💌 [E] / Clic 3D para leer Cartita del Corazón',
       fountain: '⛲ [E] / Tocar para beber de la Fuente',
       portal: `🌀 [E] / Tocar para avanzar al Nivel ${interactable.nextLevelNumber}/5`,
       door: hasKey
