@@ -64,6 +64,9 @@ describe('WorldModel & 5-Level Random Procedural Campaign', () => {
           expect(Math.hypot(a.gx - b.gx, a.gz - b.gz)).toBeGreaterThanOrEqual(12);
         }
 
+        const biomesInMap = new Set(lvl.biomeMap.flat());
+        expect(biomesInMap.size).toBeGreaterThanOrEqual(4);
+
         const beforeDoor = bfsReachable(lvl.map, lvl.spawn, { passThroughDoor: false });
         const afterDoor = bfsReachable(lvl.map, lvl.spawn, { passThroughDoor: true });
 

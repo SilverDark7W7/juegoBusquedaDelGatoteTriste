@@ -1,4 +1,5 @@
 import { TILE_SIZE, TILE_TYPES } from '../../data/mapData.js';
+import { BIOME_META } from '../../data/levelsData.js';
 
 export class MinimapView {
   constructor(canvas) {
@@ -19,19 +20,20 @@ export class MinimapView {
     ctx.fillStyle = '#0e0717';
     ctx.fillRect(0, 0, size, size);
 
-    const theme = world.theme || {};
     for (let z = 0; z < world.size; z++) {
       for (let x = 0; x < world.size; x++) {
         if (!world.visited[z][x]) continue;
         const tile = world.map[z][x];
+        const bKey = world.getBiomeAtTile ? world.getBiomeAtTile(x, z) : world.biome;
+        const bMeta = BIOME_META[bKey] || BIOME_META.garden;
         ctx.fillStyle =
           tile === TILE_TYPES.STONE_WALL
-            ? theme.mapStone || '#5e4b7a'
+            ? bMeta.mapStone
             : tile === TILE_TYPES.HEDGE_WALL
-              ? theme.mapHedge || '#234242'
+              ? bMeta.mapHedge
               : tile === TILE_TYPES.SANCTUARY_DOOR
                 ? '#e86ca8'
-                : theme.mapFloor || '#261a38';
+                : bMeta.mapFloor;
         ctx.fillRect(x * cell, z * cell, cell, cell);
       }
     }

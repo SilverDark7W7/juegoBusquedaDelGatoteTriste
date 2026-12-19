@@ -4,6 +4,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { TILE_SIZE, TILE_TYPES } from '../../data/mapData.js';
+import { BIOME_KEYS } from '../../data/levelsData.js';
 import {
   createBiomeTextures,
   createGlowTexture,
@@ -48,6 +49,8 @@ export class Scene3DView {
     this.stars = null;
     this.portalMesh = null;
     this.biomeTextures = null;
+    this.biomeMats = null;
+    this.fogTargetColor = new THREE.Color();
     this.currentGoalCoords = { gx: 12, gz: 12 };
 
     this.susana = null;
@@ -363,56 +366,74 @@ export class Scene3DView {
       this.moonHalo?.position.copy(this.moonMesh.position);
     }
 
-    if (this.biomeTextures) {
-      Object.values(this.biomeTextures).forEach((t) => t?.dispose?.());
+    if (!this.biomeMats) {
+      this.biomeMats = {};
+      this.biomeTextures = {};
+      for (const bKey of BIOME_KEYS) {
+        const bt = createBiomeTextures(bKey);
+        this.biomeTextures[bKey] = bt;
+        this.biomeMats[bKey] = {
+          stone: new THREE.MeshStandardMaterial({
+            map: bt.stoneMap,
+            bumpMap: bt.stoneBump,
+            bumpScale: bKey === 'forest' ? 0.2 : 0.14,
+            roughness: bKey === 'ice_ruins' ? 0.42 : 0.78,
+            metalness: bKey === 'ice_ruins' ? 0.35 : bKey === 'eclipse' ? 0.22 : 0.08,
+          }),
+          hedge: new THREE.MeshStandardMaterial({
+            map: bt.hedgeMap,
+            bumpMap: bt.hedgeBump,
+            bumpScale: bKey === 'ice_ruins' ? 0.22 : 0.18,
+            roughness: bKey === 'ice_ruins' ? 0.25 : 0.86,
+            metalness: bKey === 'ice_ruins' ? 0.45 : 0.05,
+          }),
+          floor: new THREE.MeshStandardMaterial({
+            map: bt.floorMap,
+            bumpMap: bt.floorBump,
+            bumpScale: 0.1,
+            roughness: bKey === 'ice_ruins' || bKey === 'mist' ? 0.45 : 0.72,
+            metalness: bKey === 'ice_ruins' ? 0.25 : 0.08,
+          }),
+        };
+      }
     }
-    const biome = worldModel.biome || 'garden';
-    const bt = createBiomeTextures(biome);
-    this.biomeTextures = bt;
 
-    const stoneMat = new THREE.MeshStandardMaterial({
-      map: bt.stoneMap,
-      bumpMap: bt.stoneBump,
-      bumpScale: biome === 'forest' ? 0.2 : 0.14,
-      roughness: biome === 'ice_ruins' ? 0.42 : 0.78,
-      metalness: biome === 'ice_ruins' ? 0.35 : biome === 'eclipse' ? 0.22 : 0.08,
-    });
-    const hedgeMat = new THREE.MeshStandardMaterial({
-      map: bt.hedgeMap,
-      bumpMap: bt.hedgeBump,
-      bumpScale: biome === 'ice_ruins' ? 0.22 : 0.18,
-      roughness: biome === 'ice_ruins' ? 0.25 : 0.86,
-      metalness: biome === 'ice_ruins' ? 0.45 : 0.05,
-    });
-    bt.floorMap.repeat.set(worldModel.size, worldModel.size);
-    bt.floorBump.repeat.set(worldModel.size, worldModel.size);
+    // Suelo por secciones de bioma usando InstancedMesh (máx 5 draw calls)
+    const floorBuckets = {};
+    for (let z = 0; z < worldModel.size; z++) {
+      for (let x = 0; x < worldModel.size; x++) {
+        const bKey = worldModel.getBiomeAtTile(x, z);
+        if (!floorBuckets[bKey]) floorBuckets[bKey] = [];
+        floorBuckets[bKey].push([x, z]);
+      }
+    }
 
-    const floor = new THREE.Mesh(
-      new THREE.PlaneGeometry(worldModel.size * TILE_SIZE, worldModel.size * TILE_SIZE),
-      new THREE.MeshStandardMaterial({
-        map: bt.floorMap,
-        bumpMap: bt.floorBump,
-        bumpScale: 0.1,
-        roughness: biome === 'ice_ruins' || biome === 'mist' ? 0.45 : 0.72,
-        metalness: biome === 'ice_ruins' ? 0.25 : 0.08,
-      })
-    );
-    floor.rotation.x = -Math.PI / 2;
-    floor.position.set(
-      ((worldModel.size - 1) * TILE_SIZE) / 2,
-      0,
-      ((worldModel.size - 1) * TILE_SIZE) / 2
-    );
-    this.worldGroup.add(floor);
+    const tileFloorGeo = new THREE.PlaneGeometry(TILE_SIZE, TILE_SIZE);
+    tileFloorGeo.rotateX(-Math.PI / 2);
+    const dummy = new THREE.Object3D();
+
+    for (const [bKey, coords] of Object.entries(floorBuckets)) {
+      const mat = (this.biomeMats[bKey] || this.biomeMats.garden).floor;
+      const inst = new THREE.InstancedMesh(tileFloorGeo, mat, coords.length);
+      coords.forEach(([x, z], idx) => {
+        dummy.position.set(x * TILE_SIZE, 0, z * TILE_SIZE);
+        dummy.updateMatrix();
+        inst.setMatrixAt(idx, dummy.matrix);
+      });
+      inst.instanceMatrix.needsUpdate = true;
+      this.worldGroup.add(inst);
+    }
 
     const wallGeo = new THREE.BoxGeometry(TILE_SIZE, 3.4, TILE_SIZE);
     for (let z = 0; z < worldModel.size; z++) {
       for (let x = 0; x < worldModel.size; x++) {
         const tile = worldModel.map[z][x];
         if (tile === TILE_TYPES.STONE_WALL || tile === TILE_TYPES.HEDGE_WALL) {
+          const bKey = worldModel.getBiomeAtTile(x, z);
+          const mats = this.biomeMats[bKey] || this.biomeMats.garden;
           const wall = new THREE.Mesh(
             wallGeo,
-            tile === TILE_TYPES.STONE_WALL ? stoneMat : hedgeMat
+            tile === TILE_TYPES.STONE_WALL ? mats.stone : mats.hedge
           );
           wall.position.set(x * TILE_SIZE, 1.7, z * TILE_SIZE);
           this.worldGroup.add(wall);
@@ -794,6 +815,15 @@ export class Scene3DView {
     }
 
     this.playerLight.position.set(player.x, 2.0, player.z);
+
+    // Transición suave del color de niebla al cruzar a otra sección de bioma dentro del mapa
+    if (this.scene.fog && world?.getBiomeAt) {
+      const curBiome = world.getBiomeAt(player.x, player.z);
+      if (curBiome?.fog) {
+        this.fogTargetColor.setHex(curBiome.fog);
+        this.scene.fog.color.lerp(this.fogTargetColor, Math.min(1, dt * 2.2));
+      }
+    }
 
     world.objects.forEach((obj, i) => {
       const mesh = this.objectMeshes.get(obj.id);

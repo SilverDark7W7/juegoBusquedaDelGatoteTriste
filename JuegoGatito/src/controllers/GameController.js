@@ -114,7 +114,8 @@ export class GameController {
   }
 
   getStageLabel() {
-    return `Mapa ${this.world.levelNumber}/${this.world.totalLevels} · ${this.world.levelName}`;
+    const biome = this.world.getBiomeAt(this.player.x, this.player.z);
+    return `Mapa ${this.world.levelNumber}/${this.world.totalLevels} · ${biome?.label || this.world.levelName}`;
   }
 
   syncMusicTrack() {

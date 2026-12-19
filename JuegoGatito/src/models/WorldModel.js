@@ -1,5 +1,6 @@
 import { TILE_SIZE, TILE_TYPES } from '../data/mapData.js';
 import {
+  BIOME_META,
   createCampaignLevels,
   generateRunSeed,
   getLevelData,
@@ -17,6 +18,7 @@ export class WorldModel {
     this.levelIndex = 0;
     this.levelData = null;
     this.biome = 'garden';
+    this.biomeMap = [];
     this.size = 0;
     this.map = [];
     this.visited = [];
@@ -61,6 +63,7 @@ export class WorldModel {
     this.levelIndex = data.index;
     this.levelData = data;
     this.biome = data.biome || 'garden';
+    this.biomeMap = data.biomeMap ? data.biomeMap.map((r) => [...r]) : [];
     this.size = data.size;
     this.map = data.map.map((row) => [...row]);
     this.visited = Array.from({ length: this.size }, () => Array(this.size).fill(false));
@@ -142,6 +145,26 @@ export class WorldModel {
       }
     }
     return totalFloor > 0 ? Math.round((visitedFloor / totalFloor) * 100) : 0;
+  }
+
+  getBiomeAtTile(gx, gz) {
+    if (
+      this.biomeMap &&
+      gz >= 0 &&
+      gz < this.biomeMap.length &&
+      gx >= 0 &&
+      gx < this.biomeMap[gz].length
+    ) {
+      return this.biomeMap[gz][gx];
+    }
+    return this.biome || 'garden';
+  }
+
+  getBiomeAt(wx, wz) {
+    const gx = Math.max(0, Math.min(this.size - 1, Math.round(wx / this.tileSize)));
+    const gz = Math.max(0, Math.min(this.size - 1, Math.round(wz / this.tileSize)));
+    const key = this.getBiomeAtTile(gx, gz);
+    return BIOME_META[key] || BIOME_META.garden;
   }
 
   isSolid(gx, gz) {

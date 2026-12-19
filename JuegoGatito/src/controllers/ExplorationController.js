@@ -27,6 +27,7 @@ export class ExplorationController {
     this.onAutoSave = onAutoSave;
 
     this.nearbyInteractable = null;
+    this.lastBiomeKey = null;
     this.velX = 0;
     this.velZ = 0;
     this.turnVel = 0;
@@ -111,6 +112,19 @@ export class ExplorationController {
 
     this.checkProximity();
     this.hud.updateCompass(this.player.getCompass());
+
+    const curBiome = this.world.getBiomeAt(this.player.x, this.player.z);
+    if (curBiome && curBiome.key !== this.lastBiomeKey) {
+      const hadPrev = this.lastBiomeKey !== null;
+      this.lastBiomeKey = curBiome.key;
+      this.hud.updateStageLabel(
+        `Mapa ${this.world.levelNumber}/${this.world.totalLevels} · ${curBiome.label}`
+      );
+      if (hadPrev) {
+        this.hud.showToast(`🗺️ Entraste a zona: ${curBiome.label}`);
+      }
+    }
+
     return moving;
   }
 

@@ -112,6 +112,12 @@ export class HudView {
     this.compassEl.textContent = dir;
   }
 
+  updateStageLabel(label) {
+    if (this.stageEl && label) {
+      this.stageEl.textContent = label;
+    }
+  }
+
   updateCameraButton(thirdPerson) {
     this.btnCamMode.textContent = thirdPerson ? '👁️ 3ª [V]' : '👁️ 1ª [V]';
   }

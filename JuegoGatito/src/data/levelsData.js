@@ -4,6 +4,93 @@ import { LETTERS_DATA } from './lettersData.js';
 
 export const TOTAL_LEVELS = 5;
 
+export const BIOME_META = Object.freeze({
+  garden: {
+    key: 'garden',
+    label: '🌸 Jardín Lunar',
+    fog: 0x1b1130,
+    mapStone: '#644f82',
+    mapHedge: '#24524a',
+    mapFloor: '#271b3b',
+  },
+  mist: {
+    key: 'mist',
+    label: '🌫️ Bruma Marina',
+    fog: 0x11243a,
+    mapStone: '#3c6b8a',
+    mapHedge: '#1b5763',
+    mapFloor: '#14283b',
+  },
+  forest: {
+    key: 'forest',
+    label: '🌲 Bosque Oscuro',
+    fog: 0x0e271e,
+    mapStone: '#594a38',
+    mapHedge: '#1e6337',
+    mapFloor: '#12261a',
+  },
+  ice_ruins: {
+    key: 'ice_ruins',
+    label: '❄️ Ruinas Heladas',
+    fog: 0x111c3b,
+    mapStone: '#4d70a6',
+    mapHedge: '#64aee0',
+    mapFloor: '#152240',
+  },
+  eclipse: {
+    key: 'eclipse',
+    label: '🌙 Catedral Eclipse',
+    fog: 0x260b29,
+    mapStone: '#822c73',
+    mapHedge: '#5e1a50',
+    mapFloor: '#2c0f30',
+  },
+});
+
+export const BIOME_KEYS = Object.keys(BIOME_META);
+
+function buildBiomeMap({ size, chamberX0, chamberZ0, primaryBiome, isFinalLevel, rng }) {
+  const otherBiomes = shuffleWithRng(
+    BIOME_KEYS.filter((b) => b !== primaryBiome),
+    rng
+  );
+
+  // 5 centros de sección (4 cuadrantes + centro) para repartir biomas por zonas del mapa
+  const seeds = [
+    { x: size * 0.22, z: size * 0.22, biome: primaryBiome },
+    { x: size * 0.78, z: size * 0.24, biome: otherBiomes[0] },
+    { x: size * 0.24, z: size * 0.78, biome: otherBiomes[1] },
+    { x: size * 0.52, z: size * 0.52, biome: otherBiomes[2] },
+    { x: size * 0.76, z: size * 0.76, biome: otherBiomes[3] },
+  ];
+
+  const phaseA = rng() * Math.PI * 2;
+  const phaseB = rng() * Math.PI * 2;
+
+  return Array.from({ length: size }, (_, z) =>
+    Array.from({ length: size }, (_, x) => {
+      // La cámara del Portal/Santuario siempre tiene su bioma especial
+      if (x >= chamberX0 && z >= chamberZ0) {
+        return isFinalLevel ? 'eclipse' : otherBiomes[3];
+      }
+      // Deformación orgánica suave para fronteras naturales entre biomas
+      const wx = x + Math.sin(z * 0.42 + phaseA) * 1.65;
+      const wz = z + Math.cos(x * 0.42 + phaseB) * 1.65;
+
+      let bestBiome = primaryBiome;
+      let bestDist = Infinity;
+      for (const s of seeds) {
+        const d = (wx - s.x) ** 2 + (wz - s.z) ** 2;
+        if (d < bestDist) {
+          bestDist = d;
+          bestBiome = s.biome;
+        }
+      }
+      return bestBiome;
+    })
+  );
+}
+
 const COOKING_TITLES = {
   chocolate: '☕🧀 Chocolate con Queso',
   huevos: '🍳 Huevos Revueltos',
@@ -624,6 +711,15 @@ function buildLevelData(spec, { runSeed = 0, includeBackpack = false } = {}) {
     });
   }
 
+  const biomeMap = buildBiomeMap({
+    size: spec.size,
+    chamberX0,
+    chamberZ0,
+    primaryBiome: spec.biome || 'garden',
+    isFinalLevel: spec.isFinalLevel,
+    rng,
+  });
+
   // Faroles distribuidos uniformemente en el mapa
   const lanterns = [[spawn.gx, spawn.gz], [goalCoords.gx, goalCoords.gz]];
   const step = Math.max(4, Math.floor(spec.size / 4));
@@ -646,6 +742,7 @@ function buildLevelData(spec, { runSeed = 0, includeBackpack = false } = {}) {
     index: spec.index,
     number: spec.number,
     biome: spec.biome || 'garden',
+    biomeMap,
     name: spec.name,
     subtitle: spec.subtitle,
     size: spec.size,
