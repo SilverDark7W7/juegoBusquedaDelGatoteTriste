@@ -34,9 +34,12 @@ export class Scene3DView {
     this.worldGroup = null;
     this.playerLight = null;
 
+    this.susana = null;
     this.susanaGroup = null;
     this.susanaTail = null;
+    this.fpPaws = null;
     this.fpPawsGroup = null;
+    this.walkBlend = 0;
 
     this.fireflies = null;
     this.petals = null;
@@ -66,7 +69,8 @@ export class Scene3DView {
     );
     this.scene.add(this.camera);
 
-    this.fpPawsGroup = buildFirstPersonPaws();
+    this.fpPaws = buildFirstPersonPaws();
+    this.fpPawsGroup = this.fpPaws.group;
     this.camera.add(this.fpPawsGroup);
 
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true });
@@ -83,9 +87,9 @@ export class Scene3DView {
 
     this.buildSkyAndAmbient();
 
-    const susana = buildSusanaModel();
-    this.susanaGroup = susana.group;
-    this.susanaTail = susana.tail;
+    this.susana = buildSusanaModel();
+    this.susanaGroup = this.susana.group;
+    this.susanaTail = this.susana.tail;
     this.scene.add(this.susanaGroup);
 
     this.worldGroup = new THREE.Group();
@@ -301,19 +305,122 @@ export class Scene3DView {
     }
   }
 
+  animateSusana({ now, dt, player, moving }) {
+    const targetBlend = moving ? 1 : 0;
+    const smooth = Math.min(1, dt * 10);
+    this.walkBlend += (targetBlend - this.walkBlend) * smooth;
+    const wb = this.walkBlend;
+
+    const cycle = player.bobPhase * 1.12;
+    const breath = Math.sin(now * 0.0032);
+    const s = this.susana;
+
+    // Posición base sobre el suelo
+    this.susanaGroup.position.set(player.x, 0, player.z);
+    this.susanaGroup.rotation.y = player.yaw;
+
+    // Balanceo natural del cuerpo (trote felino suave + respiración en reposo)
+    const stepLift = Math.abs(Math.sin(cycle)) * 0.065 * wb;
+    const idleBreath = breath * 0.015 * (1 - wb);
+    s.bodyGroup.position.y = 0.58 + stepLift + idleBreath;
+    s.bodyGroup.rotation.z = Math.sin(cycle) * 0.075 * wb;
+    s.bodyGroup.rotation.x = -0.055 * wb + Math.cos(cycle * 2) * 0.035 * wb;
+
+    // Marcha cuadrúpeda diagonal (FL + BR juntas, FR + BL juntas) con flexión de rodilla
+    const animateLeg = (leg, phaseOffset, isBack) => {
+      const p = cycle + phaseOffset;
+      const swing = Math.sin(p) * (isBack ? 0.62 : 0.68) * wb;
+      const lift = Math.max(0, Math.cos(p)) * (isBack ? 0.42 : 0.52) * wb;
+      leg.hip.rotation.x = swing;
+      leg.knee.rotation.x = isBack ? lift * 0.72 : -lift * 0.9;
+    };
+
+    animateLeg(s.legs.fl, 0, false);
+    animateLeg(s.legs.br, 0.25, true);
+    animateLeg(s.legs.fr, Math.PI, false);
+    animateLeg(s.legs.bl, Math.PI + 0.25, true);
+
+    // Cabeza con estabilización, rebote sutil y orejas vivas
+    s.headGroup.rotation.x = 0.04 * wb - Math.cos(cycle * 2) * 0.04 * wb + breath * 0.025 * (1 - wb);
+    s.headGroup.rotation.z = -Math.sin(cycle) * 0.055 * wb;
+    s.headGroup.rotation.y = Math.sin(now * 0.0014) * 0.08 * (1 - wb);
+
+    const earBounce = Math.sin(cycle * 2 - 0.5) * 0.07 * wb;
+    const earTwitch = Math.pow(Math.max(0, Math.sin(now * 0.0018)), 14) * 0.16 * (1 - wb);
+    s.ears[0].rotation.z = 0.24 + earBounce + earTwitch;
+    s.ears[1].rotation.z = -0.24 - earBounce;
+
+    // Listones del moño rosa ondeando atrás al caminar
+    s.bowGroup.rotation.z = Math.sin(cycle) * 0.06 * wb;
+    s.ribbons[0].rotation.x = 0.35 + 0.45 * wb + Math.sin(cycle * 2) * 0.18 * wb + Math.sin(now * 0.004) * 0.06;
+    s.ribbons[1].rotation.x = 0.35 + 0.45 * wb + Math.cos(cycle * 2) * 0.18 * wb + Math.cos(now * 0.004) * 0.06;
+
+    // Cola felina articulada con onda orgánica
+    const tailFreq = 0.0075;
+    const tailAmp = 0.2 + 0.32 * wb;
+    s.tail.rotation.z = Math.sin(now * tailFreq) * tailAmp;
+    s.tail.rotation.x = 0.55 - 0.15 * wb + Math.sin(cycle * 2) * 0.06 * wb;
+    s.tailMid.rotation.z = Math.sin(now * tailFreq - 0.7) * (tailAmp * 0.85);
+    s.tailTip.rotation.z = Math.sin(now * tailFreq - 1.4) * (tailAmp * 0.9);
+  }
+
+  animateEnemyMesh(mesh, now, index, player) {
+    const u = mesh.userData;
+    mesh.lookAt(player.x, 0, player.z);
+    if (!u || !u.figure) {
+      mesh.position.y = Math.sin(now * 0.003 + index) * 0.16;
+      return;
+    }
+
+    const t = now * 0.003 + index * 1.3;
+    u.figure.position.y = Math.sin(t) * 0.14;
+    u.figure.rotation.z = Math.sin(t * 0.7) * 0.045;
+
+    if (u.leftArm) {
+      u.leftArm.rotation.x = Math.sin(t * 1.4) * 0.22;
+      u.leftArm.rotation.z = Math.cos(t * 1.1) * 0.12;
+    }
+    if (u.rightArm) {
+      u.rightArm.rotation.x = Math.sin(t * 1.4 + Math.PI) * 0.22;
+      u.rightArm.rotation.z = -Math.cos(t * 1.1) * 0.12;
+    }
+    if (u.head) {
+      u.head.rotation.y = Math.sin(t * 0.9) * 0.14;
+      u.head.rotation.z = (u.key === 'duda' ? 0.12 : 0) + Math.cos(t * 0.8) * 0.06;
+    }
+    if (u.core) {
+      u.core.rotation.y = now * 0.0022;
+      u.core.rotation.x = now * 0.0014;
+    }
+    if (u.crest) {
+      if (u.key === 'duda') {
+        u.crest.position.y = 2.55 + Math.sin(t * 1.8) * 0.1;
+        u.crest.rotation.y = Math.sin(t) * 0.45;
+      } else {
+        u.crest.position.y = 0.42 + Math.sin(t * 1.4) * 0.035;
+      }
+    }
+    if (u.orbitGroup) {
+      if (u.key === 'soledad') {
+        u.orbitGroup.rotation.z = now * 0.0009;
+      } else {
+        u.orbitGroup.rotation.y = now * 0.0018;
+      }
+    }
+  }
+
   render({ now, dt, player, world, gameState, moving }) {
-    const bob = Math.sin(player.bobPhase) * 0.05;
+    this.animateSusana({ now, dt, player, moving });
+
+    const wb = this.walkBlend;
+    const cycle = player.bobPhase * 1.12;
+    const bob = Math.sin(cycle) * 0.048 * wb;
 
     if (gameState.thirdPerson) {
       this.susanaGroup.visible = true;
       this.fpPawsGroup.visible = false;
-      this.susanaGroup.position.set(player.x, Math.abs(bob) * 1.4, player.z);
-      this.susanaGroup.rotation.y = player.yaw;
-      if (this.susanaTail) {
-        this.susanaTail.rotation.z = Math.sin(now * 0.008) * (moving ? 0.45 : 0.18);
-      }
 
-      let dist = 2.6;
+      let dist = 2.65;
       const backX = Math.sin(player.yaw);
       const backZ = Math.cos(player.yaw);
       while (dist > 0.6 && world.collidesAt(player.x + backX * dist, player.z + backZ * dist, 0.3)) {
@@ -326,14 +433,33 @@ export class Scene3DView {
       );
       this.camera.lookAt(
         player.x - backX * 2.5,
-        1.1 + player.pitch * 2.5,
+        1.05 + player.pitch * 2.5,
         player.z - backZ * 2.5
       );
     } else {
       this.susanaGroup.visible = false;
       this.fpPawsGroup.visible = true;
-      this.fpPawsGroup.position.y = bob * 0.55;
-      this.camera.position.set(player.x, 1.48 + bob, player.z);
+
+      // Patitas alternadas en 1ª persona al caminar
+      const leftStep = Math.sin(cycle) * wb;
+      const rightStep = Math.sin(cycle + Math.PI) * wb;
+      const idle = Math.sin(now * 0.003) * 0.008 * (1 - wb);
+
+      this.fpPaws.leftPaw.position.set(
+        -0.27,
+        -0.35 + Math.max(0, leftStep) * 0.065 + idle,
+        -0.58 - leftStep * 0.065
+      );
+      this.fpPaws.leftPaw.rotation.x = Math.max(0, leftStep) * 0.24;
+
+      this.fpPaws.rightPaw.position.set(
+        0.27,
+        -0.35 + Math.max(0, rightStep) * 0.065 + idle,
+        -0.58 - rightStep * 0.065
+      );
+      this.fpPaws.rightPaw.rotation.x = Math.max(0, rightStep) * 0.24;
+
+      this.camera.position.set(player.x, 1.48 + Math.abs(bob) * 0.9, player.z);
       this.camera.rotation.order = 'YXZ';
       this.camera.rotation.y = player.yaw;
       this.camera.rotation.x = player.pitch;
@@ -350,8 +476,7 @@ export class Scene3DView {
         mesh.rotation.y += dt * 1.4;
         mesh.position.y = Math.sin(now * 0.003 + i) * 0.16;
       } else if (obj.type === 'enemy' && !obj.defeated) {
-        mesh.position.y = Math.sin(now * 0.003 + i) * 0.16;
-        mesh.lookAt(player.x, mesh.position.y, player.z);
+        this.animateEnemyMesh(mesh, now, i, player);
       }
     });
 

@@ -1,43 +1,73 @@
 export const SUSANA_PORTRAIT_SVG = (className = 'w-9 h-9') => `
 <svg viewBox="0 0 64 64" class="${className}">
-  <path d="M16 28 L12 10 L26 20 Z" fill="#ffffff" stroke="#d8cce8" stroke-width="1.6"/>
-  <path d="M48 28 L52 10 L38 20 Z" fill="#ffffff" stroke="#d8cce8" stroke-width="1.6"/>
-  <path d="M17 25 L15 15 L23 21 Z" fill="#ff9ec4"/>
-  <path d="M47 25 L49 15 L41 21 Z" fill="#ff9ec4"/>
-  <ellipse cx="32" cy="36" rx="18" ry="15" fill="#ffffff" stroke="#d8cce8" stroke-width="1.8"/>
-  <path d="M22 17 L32 22 L22 26 Z M42 17 L32 22 L42 26 Z" fill="#f04a7e" stroke="#ffd1e2" stroke-width="1"/>
-  <circle cx="32" cy="22" r="3" fill="#ff85ad"/>
-  <ellipse cx="25" cy="36" rx="3.4" ry="4.2" fill="#2a1b3d"/>
-  <ellipse cx="39" cy="36" rx="3.4" ry="4.2" fill="#2a1b3d"/>
-  <circle cx="26.2" cy="34.2" r="1.2" fill="#ffffff"/>
-  <circle cx="40.2" cy="34.2" r="1.2" fill="#ffffff"/>
-  <ellipse cx="19.5" cy="40" rx="2.6" ry="1.4" fill="#ffb3d1" opacity="0.8"/>
-  <ellipse cx="44.5" cy="40" rx="2.6" ry="1.4" fill="#ffb3d1" opacity="0.8"/>
-  <path d="M30 41 L34 41 L32 43.2 Z" fill="#ff7aa8"/>
-  <path d="M28 45 Q32 48 36 45" stroke="#805e7a" stroke-width="1.3" fill="none" stroke-linecap="round"/>
+  <!-- Orejas -->
+  <path d="M15 29 Q11 16 14 10 Q21 13 27 21 Z" fill="#ffffff" stroke="#d8cce8" stroke-width="1.6" stroke-linejoin="round"/>
+  <path d="M49 29 Q53 16 50 10 Q43 13 37 21 Z" fill="#ffffff" stroke="#d8cce8" stroke-width="1.6" stroke-linejoin="round"/>
+  <path d="M17 26 Q15 17 17 14 Q21 16 24 22 Z" fill="#ff9ec7"/>
+  <path d="M47 26 Q49 17 47 14 Q43 16 40 22 Z" fill="#ff9ec7"/>
+  <!-- Cabeza esponjosa -->
+  <path d="M14 38 C13 26 21 20 32 20 C43 20 51 26 50 38 C51 44 45 53 32 53 C19 53 13 44 14 38 Z" fill="#fffaff" stroke="#d8cce8" stroke-width="1.8"/>
+  <!-- Listones colgantes del moño rosa -->
+  <path d="M29 22 Q24 28 22 32 L26 30 L28 33 Q30 27 31 23 Z" fill="#ec3d7a"/>
+  <path d="M35 22 Q40 28 42 32 L38 30 L36 33 Q34 27 33 23 Z" fill="#ec3d7a"/>
+  <!-- Moño rosa esponjoso -->
+  <path d="M32 20 C26 11 16 12 17 20 C17 26 26 26 32 22 Z" fill="#ff5ca0" stroke="#ffd6e8" stroke-width="1.1"/>
+  <path d="M32 20 C38 11 48 12 47 20 C47 26 38 26 32 22 Z" fill="#ff5ca0" stroke="#ffd6e8" stroke-width="1.1"/>
+  <ellipse cx="23" cy="18.5" rx="3.5" ry="1.8" fill="#ff9bc7" opacity="0.7" transform="rotate(-12 23 18.5)"/>
+  <ellipse cx="41" cy="18.5" rx="3.5" ry="1.8" fill="#ff9bc7" opacity="0.7" transform="rotate(12 41 18.5)"/>
+  <rect x="28.5" y="17.5" width="7" height="6.8" rx="3.2" fill="#ff85b8" stroke="#ffe0ee" stroke-width="1"/>
+  <!-- Ojos expresivos -->
+  <ellipse cx="24.5" cy="36.5" rx="3.7" ry="4.5" fill="#26163a"/>
+  <ellipse cx="39.5" cy="36.5" rx="3.7" ry="4.5" fill="#26163a"/>
+  <circle cx="25.8" cy="34.5" r="1.45" fill="#ffffff"/>
+  <circle cx="40.8" cy="34.5" r="1.45" fill="#ffffff"/>
+  <circle cx="23.4" cy="38.4" r="0.75" fill="#ffd9ec"/>
+  <circle cx="38.4" cy="38.4" r="0.75" fill="#ffd9ec"/>
+  <!-- Mejillas, naricita y bigotes -->
+  <ellipse cx="18.5" cy="41.2" rx="3.2" ry="1.7" fill="#ffa6cc" opacity="0.82"/>
+  <ellipse cx="45.5" cy="41.2" rx="3.2" ry="1.7" fill="#ffa6cc" opacity="0.82"/>
+  <path d="M29.8 41.2 Q32 40.4 34.2 41.2 L32 43.8 Z" fill="#ff6ea6"/>
+  <path d="M27.5 45.8 Q30 48.2 32 45.8 Q34 48.2 36.5 45.8" stroke="#855f7e" stroke-width="1.35" fill="none" stroke-linecap="round"/>
+  <path d="M16 39 L8 37.5 M16 42 L8 42.5 M48 39 L56 37.5 M48 42 L56 42.5" stroke="#cbbcd9" stroke-width="1.2" stroke-linecap="round"/>
+  <!-- Collarcito rosa con cascabel -->
+  <path d="M22 52 Q32 56 42 52" stroke="#ff5ca0" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+  <circle cx="32" cy="55" r="2.6" fill="#ffd766" stroke="#b8841e" stroke-width="0.7"/>
 </svg>`;
 
 export const START_COVER_SVG = `
-<svg viewBox="0 0 220 105" class="w-56 h-28 drop-shadow-[0_0_18px_rgba(245,190,220,0.45)]">
-  <path d="M44 48 L39 24 L58 38 Z M84 48 L89 24 L70 38 Z" fill="#ffffff" stroke="#d8cce8" stroke-width="1.6"/>
-  <path d="M46 44 L43 31 L54 39 Z M82 44 L85 31 L74 39 Z" fill="#ff9ec4"/>
-  <ellipse cx="64" cy="58" rx="24" ry="20" fill="#ffffff" stroke="#d8cce8" stroke-width="1.8"/>
-  <path d="M52 34 L64 40 L52 46 Z M76 34 L64 40 L76 46 Z" fill="#f04a7e" stroke="#ffd1e2" stroke-width="1.2"/>
-  <circle cx="64" cy="40" r="3.6" fill="#ff8eb3"/>
-  <ellipse cx="55" cy="57" rx="3.8" ry="4.6" fill="#2a1b3d"/>
-  <ellipse cx="73" cy="57" rx="3.8" ry="4.6" fill="#2a1b3d"/>
-  <circle cx="56.5" cy="55" r="1.4" fill="#fff"/>
-  <circle cx="74.5" cy="55" r="1.4" fill="#fff"/>
-  <path d="M62 63 L66 63 L64 66 Z" fill="#ff7aa8"/>
-  <path d="M110 50 C104 42 94 45 98 54 C101 59 110 65 110 65 C110 65 119 59 122 54 C126 45 116 42 110 50 Z" fill="#ff66a3"/>
-  <path d="M132 46 L124 28 L144 36 Z M178 46 L186 28 L166 36 Z" fill="#17141f" stroke="#5c4b7a" stroke-width="1.6"/>
-  <ellipse cx="155" cy="58" rx="26" ry="22" fill="#17141f" stroke="#5c4b7a" stroke-width="1.8"/>
-  <ellipse cx="145" cy="56" rx="4.4" ry="5.2" fill="#ffcb57"/>
-  <ellipse cx="165" cy="56" rx="4.4" ry="5.2" fill="#ffcb57"/>
-  <circle cx="145" cy="56" r="2.1" fill="#120a1a"/>
-  <circle cx="165" cy="56" r="2.1" fill="#120a1a"/>
-  <circle cx="144" cy="65" r="2.6" fill="#7fd8ff"/>
-  <path d="M150 67 Q155 63 160 67" stroke="#b39ddb" stroke-width="1.6" fill="none"/>
+<svg viewBox="0 0 220 108" class="w-56 h-28 drop-shadow-[0_0_18px_rgba(245,190,220,0.45)]">
+  <!-- Susana con moño rosa -->
+  <path d="M43 49 Q37 31 41 23 Q50 27 58 38 Z M85 49 Q91 31 87 23 Q78 27 70 38 Z" fill="#ffffff" stroke="#d8cce8" stroke-width="1.6" stroke-linejoin="round"/>
+  <path d="M45 45 Q42 34 44 29 Q50 32 54 39 Z M83 45 Q86 34 84 29 Q78 32 74 39 Z" fill="#ff9ec7"/>
+  <ellipse cx="64" cy="59" rx="24" ry="20" fill="#fffaff" stroke="#d8cce8" stroke-width="1.8"/>
+  <!-- Moño rosa grande -->
+  <path d="M60 40 Q54 48 52 53 L57 50 L59 54 Q62 46 63 41 Z" fill="#ec3d7a"/>
+  <path d="M68 40 Q74 48 76 53 L71 50 L69 54 Q66 46 65 41 Z" fill="#ec3d7a"/>
+  <path d="M64 38 C56 26 44 28 45 38 C46 46 57 46 64 40 Z" fill="#ff5ca0" stroke="#ffd6e8" stroke-width="1.2"/>
+  <path d="M64 38 C72 26 84 28 83 38 C82 46 71 46 64 40 Z" fill="#ff5ca0" stroke="#ffd6e8" stroke-width="1.2"/>
+  <rect x="59.5" y="34.5" width="9" height="8.5" rx="4" fill="#ff88bc" stroke="#ffe0ee" stroke-width="1"/>
+  <ellipse cx="55" cy="58" rx="4" ry="4.8" fill="#26163a"/>
+  <ellipse cx="73" cy="58" rx="4" ry="4.8" fill="#26163a"/>
+  <circle cx="56.5" cy="56" r="1.5" fill="#fff"/>
+  <circle cx="74.5" cy="56" r="1.5" fill="#fff"/>
+  <ellipse cx="47" cy="63" rx="3.4" ry="1.8" fill="#ffa6cc" opacity="0.8"/>
+  <ellipse cx="81" cy="63" rx="3.4" ry="1.8" fill="#ffa6cc" opacity="0.8"/>
+  <path d="M61.5 63.5 L66.5 63.5 L64 66.5 Z" fill="#ff6ea6"/>
+  <path d="M59 68.5 Q61.5 71 64 68.5 Q66.5 71 69 68.5" stroke="#855f7e" stroke-width="1.4" fill="none" stroke-linecap="round"/>
+  <path d="M44 60 L34 58.5 M44 64 L34 65 M84 60 L94 58.5 M84 64 L94 65" stroke="#cbbcd9" stroke-width="1.3" stroke-linecap="round"/>
+  <path d="M51 77 Q64 83 77 77" stroke="#ff5ca0" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <circle cx="64" cy="81.5" r="3.4" fill="#ffd766" stroke="#b8841e" stroke-width="0.9"/>
+  <!-- Corazón central -->
+  <path d="M110 51 C104 43 94 46 98 55 C101 60 110 66 110 66 C110 66 119 60 122 55 C126 46 116 43 110 51 Z" fill="#ff66a3"/>
+  <!-- Gatote Negro Triste -->
+  <path d="M132 47 L124 29 L144 37 Z M178 47 L186 29 L166 37 Z" fill="#17141f" stroke="#5c4b7a" stroke-width="1.6"/>
+  <ellipse cx="155" cy="59" rx="26" ry="22" fill="#17141f" stroke="#5c4b7a" stroke-width="1.8"/>
+  <ellipse cx="145" cy="57" rx="4.4" ry="5.2" fill="#ffcb57"/>
+  <ellipse cx="165" cy="57" rx="4.4" ry="5.2" fill="#ffcb57"/>
+  <circle cx="145" cy="57" r="2.1" fill="#120a1a"/>
+  <circle cx="165" cy="57" r="2.1" fill="#120a1a"/>
+  <circle cx="144" cy="66" r="2.6" fill="#7fd8ff"/>
+  <path d="M150 68 Q155 64 160 68" stroke="#b39ddb" stroke-width="1.6" fill="none"/>
 </svg>`;
 
 export const REUNION_COVER_SVG = `
@@ -53,9 +83,11 @@ export const REUNION_COVER_SVG = `
   <path d="M132 76 Q136 80 140 76" stroke="#ff9ec4" stroke-width="1.6" fill="none" stroke-linecap="round"/>
   <ellipse cx="86" cy="90" rx="22" ry="20" fill="#ffffff" stroke="#e2d4f0" stroke-width="1.8"/>
   <path d="M68 74 L65 56 L79 66 Z M104 74 L107 56 L93 66 Z" fill="#ffffff" stroke="#e2d4f0" stroke-width="1.5"/>
-  <circle cx="86" cy="76" r="17" fill="#ffffff" stroke="#e2d4f0" stroke-width="1.5"/>
-  <path d="M77 60 L86 64 L77 68 Z M95 60 L86 64 L95 68 Z" fill="#f04a7e"/>
-  <circle cx="86" cy="64" r="2.8" fill="#ff94b8"/>
+  <circle cx="86" cy="76" r="17" fill="#fffaff" stroke="#e2d4f0" stroke-width="1.5"/>
+  <path d="M86 62 C80 53 71 54 72 62 C72 68 80 68 86 64 Z" fill="#ff5ca0" stroke="#ffd6e8" stroke-width="0.9"/>
+  <path d="M86 62 C92 53 101 54 100 62 C100 68 92 68 86 64 Z" fill="#ff5ca0" stroke="#ffd6e8" stroke-width="0.9"/>
+  <rect x="82.5" y="59.5" width="7" height="6.2" rx="3" fill="#ff88bc"/>
   <path d="M78 75 Q81 72 84 75 M88 75 Q91 72 94 75" stroke="#2a1b3d" stroke-width="1.8" fill="none" stroke-linecap="round"/>
   <path d="M84 80 Q86 83 88 80" stroke="#ff7aa8" stroke-width="1.5" fill="none"/>
+  <circle cx="86" cy="92" r="2.4" fill="#ffd766"/>
 </svg>`;
