@@ -3,6 +3,7 @@ import { EventBus } from '../src/core/EventBus.js';
 import { PlayerModel } from '../src/models/PlayerModel.js';
 import { CombatModel } from '../src/models/CombatModel.js';
 import { CookingModel, LASANA_SEQUENCE } from '../src/models/CookingModel.js';
+import { createEnemyInstance } from '../src/data/enemiesData.js';
 
 describe('CombatModel', () => {
   it('prevents fleeing from boss but allows fleeing regular shadows', () => {
@@ -128,6 +129,47 @@ describe('CombatModel', () => {
     combat.performAction('hug', player, () => 0.1);
     expect(combat.susanaSilencedTurns).toBe(1);
     expect(combat.performAction('words', player, () => 0.5).outcome).toBe('invalid');
+  });
+
+  it('scales enemy toughness progressively across levels, prevents 1-hit kills, and enforces Pokemon-style % ATK damage & accuracy', () => {
+    const bus = new EventBus();
+    const player = new PlayerModel(bus);
+    const combat = new CombatModel(bus);
+
+    const lvl1Enemy = createEnemyInstance({ id: 'c1', key: 'celos', gx: 2, gz: 2, levelIndex: 0 });
+    const lvl5Enemy = createEnemyInstance({ id: 'c5', key: 'celos', gx: 2, gz: 2, levelIndex: 4 });
+    const lvl10Enemy = createEnemyInstance({ id: 'c10', key: 'celos', gx: 2, gz: 2, levelIndex: 9 });
+
+    expect(lvl5Enemy.hp).toBeGreaterThan(lvl1Enemy.hp * 2);
+    expect(lvl10Enemy.hp).toBeGreaterThan(lvl5Enemy.hp * 2);
+    expect(lvl10Enemy.atk).toBeGreaterThan(lvl5Enemy.atk);
+    expect(lvl10Enemy.def).toBeGreaterThan(lvl1Enemy.def);
+    expect(lvl10Enemy.level).toBeGreaterThan(lvl1Enemy.level);
+
+    // Enemigo nivel 1 NO muere de un solo golpe ni con el ataque más fuerte (Luz de Confianza)
+    combat.start({ ...lvl1Enemy });
+    const estTrust = combat.estimateMoveEffect('trust', player);
+    expect(estTrust.powerPct).toBe(205);
+    expect(estTrust.accuracy).toBe(78);
+    expect(estTrust.estimatedDamage).toBeLessThan(lvl1Enemy.hp);
+
+    const hitRes = combat.performAction('trust', player, () => 0.5);
+    expect(hitRes.outcome).toBe('turn');
+    expect(combat.enemy.hp).toBeGreaterThan(0);
+
+    // Chequeo de precisión: con rng alto (0.95 >= 78%), Luz de Confianza falla pero consume PP
+    const hpBeforeMiss = combat.enemy.hp;
+    const ppBeforeMiss = player.pp.trust;
+    const missRes = combat.performAction('trust', player, () => 0.95);
+    expect(missRes.missed).toBe(true);
+    expect(missRes.playerDmg).toBe(0);
+    expect(combat.enemy.hp).toBe(hpBeforeMiss);
+    expect(player.pp.trust).toBe(ppBeforeMiss - 1);
+
+    // Abrazo Valiente (100% precisión) nunca falla incluso con rng 0.99
+    const hugHit = combat.performAction('hug', player, () => 0.99);
+    expect(hugHit.missed).toBeFalsy();
+    expect(hugHit.playerDmg).toBeGreaterThan(0);
   });
 });
 

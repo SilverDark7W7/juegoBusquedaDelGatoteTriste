@@ -126,11 +126,16 @@ export class ModalsView {
       const m = player.getMoveInfo ? player.getMoveInfo(k) : MOVES_DATA[k];
       const cur = player.pp[k] ?? 0;
       const pct = Math.round((cur / m.maxPp) * 100);
+      const statLine =
+        m.category === 'heal'
+          ? `💚 Cura ${m.healPct ?? 45}% HP · 🎯 ${m.accuracy ?? 100}%`
+          : `💥 ${m.powerPct ?? 100}% ATQ (~${Math.round((player.atk * (m.powerPct ?? 100)) / 100)}) · 🎯 ${m.accuracy ?? 100}%`;
       return `<div class="bg-black/35 rounded-lg p-1.5 border ${m.evolved ? 'border-amber-400/55' : 'border-purple-400/25'}">
         <div class="flex justify-between font-bold text-[11px]">
           <span>${m.emoji} ${m.name}</span>
           <span class="${cur === 0 ? 'text-rose-400' : 'text-emerald-300'}">PP ${cur}/${m.maxPp}</span>
         </div>
+        <div class="text-[9px] text-amber-200/90 mt-0.5">${statLine}</div>
         <div class="bar-bg h-1.5 mt-1"><div class="h-full bg-gradient-to-r from-pink-400 to-amber-300" style="width:${pct}%"></div></div>
       </div>`;
     }).join('');

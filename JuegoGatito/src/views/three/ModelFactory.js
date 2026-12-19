@@ -349,54 +349,123 @@ export function buildFirstPersonPaws() {
 
 export function buildCookingStationMesh(gx, gz) {
   const group = new THREE.Group();
-  const woodMat = new THREE.MeshStandardMaterial({ color: 0x6b4125, roughness: 0.8 });
+  const woodMat = new THREE.MeshStandardMaterial({ color: 0x7a4826, roughness: 0.78 });
+  const darkWoodMat = new THREE.MeshStandardMaterial({ color: 0x4c2b16, roughness: 0.85 });
+  const brickMat = new THREE.MeshStandardMaterial({ color: 0x6b3228, roughness: 0.86 });
+  const copperMat = new THREE.MeshStandardMaterial({ color: 0xd97d45, metalness: 0.68, roughness: 0.32 });
+  const ironMat = new THREE.MeshStandardMaterial({ color: 0x292833, metalness: 0.62, roughness: 0.42 });
 
-  const top = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.14, 1.1), woodMat);
-  top.position.y = 0.82;
+  // Base de fogón de ladrillo + mesón de madera
+  const hearthBase = new THREE.Mesh(new THREE.BoxGeometry(1.68, 0.82, 1.18), brickMat);
+  hearthBase.position.y = 0.41;
+  group.add(hearthBase);
+
+  const ovenArch = new THREE.Mesh(
+    new THREE.BoxGeometry(0.68, 0.42, 0.16),
+    new THREE.MeshBasicMaterial({ color: 0xff6b24 })
+  );
+  ovenArch.position.set(0, 0.34, 0.56);
+  group.add(ovenArch);
+
+  const top = new THREE.Mesh(new THREE.BoxGeometry(1.86, 0.14, 1.3), woodMat);
+  top.position.y = 0.86;
   group.add(top);
 
-  [
-    [-0.6, -0.4],
-    [0.6, -0.4],
-    [-0.6, 0.4],
-    [0.6, 0.4],
-  ].forEach(([lx, lz]) => {
-    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.82, 0.12), woodMat);
-    leg.position.set(lx, 0.41, lz);
-    group.add(leg);
+  // Respaldo con repisa de especias y sartén colgante 3D
+  const backPanel = new THREE.Mesh(new THREE.BoxGeometry(1.78, 1.05, 0.1), darkWoodMat);
+  backPanel.position.set(0, 1.42, -0.58);
+  group.add(backPanel);
+
+  const spiceShelf = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.08, 0.24), woodMat);
+  spiceShelf.position.set(0, 1.72, -0.45);
+  group.add(spiceShelf);
+
+  const jarHex = [0xff6b8b, 0xffd166, 0x7ef2b8, 0x99d6ff];
+  jarHex.forEach((hex, idx) => {
+    const jar = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.06, 0.065, 0.18, 10),
+      new THREE.MeshStandardMaterial({ color: hex, roughness: 0.3 })
+    );
+    jar.position.set(-0.56 + idx * 0.24, 1.85, -0.44);
+    group.add(jar);
   });
 
-  const pot = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.32, 0.28, 0.26, 12),
-    new THREE.MeshStandardMaterial({ color: 0x2b2936, metalness: 0.5, roughness: 0.4 })
-  );
-  pot.position.set(0, 1.05, 0);
+  // Sartén de cobre colgando del respaldo
+  const hangPan = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.16, 0.05, 14), copperMat);
+  hangPan.rotation.x = Math.PI / 2;
+  hangPan.position.set(0.55, 1.44, -0.49);
+  group.add(hangPan);
+  const hangHandle = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.24, 0.03), ironMat);
+  hangHandle.position.set(0.55, 1.62, -0.49);
+  group.add(hangHandle);
+
+  // Hornilla + Olla de cobre con caldo y cucharón 3D
+  const stoveRing = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.44, 0.06, 16), ironMat);
+  stoveRing.position.set(-0.18, 0.96, 0.04);
+  group.add(stoveRing);
+
+  const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.29, 0.34, 16), copperMat);
+  pot.position.set(-0.18, 1.18, 0.04);
   group.add(pot);
 
+  const stew = new THREE.Mesh(
+    new THREE.CircleGeometry(0.3, 14),
+    new THREE.MeshStandardMaterial({ color: 0xffb35c, emissive: 0x7a3200, emissiveIntensity: 0.4 })
+  );
+  stew.rotation.x = -Math.PI / 2;
+  stew.position.set(-0.18, 1.355, 0.04);
+  group.add(stew);
+
+  const ladle = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.42, 8), woodMat);
+  ladle.position.set(-0.04, 1.44, 0.02);
+  ladle.rotation.z = -0.42;
+  group.add(ladle);
+
+  // Tabla de picar con tomatito y cuchillo 3D a la derecha
+  const cutBoard = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.05, 0.42), woodMat);
+  cutBoard.position.set(0.52, 0.96, 0.14);
+  group.add(cutBoard);
+
+  const tomato = new THREE.Mesh(
+    new THREE.SphereGeometry(0.09, 10, 8),
+    new THREE.MeshStandardMaterial({ color: 0xe63946, roughness: 0.35 })
+  );
+  tomato.position.set(0.45, 1.06, 0.16);
+  group.add(tomato);
+
+  const knifeBlade = new THREE.Mesh(
+    new THREE.BoxGeometry(0.24, 0.015, 0.06),
+    new THREE.MeshStandardMaterial({ color: 0xdbe2ef, metalness: 0.8, roughness: 0.2 })
+  );
+  knifeBlade.position.set(0.62, 0.995, 0.1);
+  knifeBlade.rotation.y = 0.4;
+  group.add(knifeBlade);
+
+  // Llama viva bajo la olla
   const fire = new THREE.Mesh(
-    new THREE.ConeGeometry(0.24, 0.34, 6),
+    new THREE.ConeGeometry(0.24, 0.32, 7),
     new THREE.MeshBasicMaterial({ color: 0xff8c2b })
   );
-  fire.position.set(0, 0.96, 0);
+  fire.position.set(-0.18, 1.02, 0.04);
   group.add(fire);
 
-  const warmLight = new THREE.PointLight(0xff9c42, 1.25, 11);
-  warmLight.position.set(0, 1.5, 0);
+  const warmLight = new THREE.PointLight(0xff9c42, 1.4, 12);
+  warmLight.position.set(0, 1.7, 0.3);
   group.add(warmLight);
 
   const glow = new THREE.Sprite(
     new THREE.SpriteMaterial({ map: createGlowTexture('rgba(255,180,95,0.85)'), transparent: true })
   );
-  glow.scale.set(2.4, 2.4, 1);
-  glow.position.y = 1.3;
+  glow.scale.set(2.6, 2.6, 1);
+  glow.position.y = 1.45;
   group.add(glow);
 
   const sGeo = new THREE.BufferGeometry();
-  const sPos = new Float32Array(14 * 3);
-  for (let i = 0; i < 14; i++) {
-    sPos[i * 3] = (Math.random() - 0.5) * 0.45;
-    sPos[i * 3 + 1] = 1.25 + Math.random() * 1.1;
-    sPos[i * 3 + 2] = (Math.random() - 0.5) * 0.45;
+  const sPos = new Float32Array(16 * 3);
+  for (let i = 0; i < 16; i++) {
+    sPos[i * 3] = -0.18 + (Math.random() - 0.5) * 0.45;
+    sPos[i * 3 + 1] = 1.42 + Math.random() * 1.15;
+    sPos[i * 3 + 2] = 0.04 + (Math.random() - 0.5) * 0.45;
   }
   sGeo.setAttribute('position', new THREE.BufferAttribute(sPos, 3));
   const steam = new THREE.Points(

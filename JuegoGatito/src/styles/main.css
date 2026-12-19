@@ -234,12 +234,41 @@
     -webkit-line-clamp: 1;
   }
 
-  .combat-grid {
-    display: grid;
-    grid-template-columns: 0.9fr 1.1fr;
-    gap: 0.75rem;
-    align-items: center;
+  .combat-dock {
+    padding: 0.4rem 0.55rem;
   }
+
+  .poke-plate {
+    width: 13.5rem;
+    padding: 0.35rem 0.55rem;
+  }
+
+  .poke-move-btn {
+    padding: 0.3rem 0.45rem;
+  }
+}
+
+.poke-plate {
+  background: linear-gradient(145deg, rgba(20, 12, 38, 0.84), rgba(11, 7, 24, 0.9));
+  backdrop-filter: blur(8px);
+}
+
+.combat-dock,
+.cooking-dock {
+  background: linear-gradient(160deg, rgba(20, 12, 38, 0.84), rgba(12, 7, 26, 0.92));
+  backdrop-filter: blur(8px);
+}
+
+.poke-move-btn {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  transition: transform 0.1s, filter 0.14s, border-color 0.14s;
+}
+
+.poke-move-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  filter: brightness(1.12);
 }
 
 @keyframes glowPulse {

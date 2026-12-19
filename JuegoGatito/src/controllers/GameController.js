@@ -62,6 +62,7 @@ export class GameController {
       cookingView,
       playerModel: this.player,
       gameState: this.gameState,
+      scene3DView: this.scene3D,
       audioView: this.audio,
       hudView: this.hud,
       onExitPointerLock: () => this.input.exitPointerLock(),
@@ -74,6 +75,7 @@ export class GameController {
       playerModel: this.player,
       worldModel: this.world,
       gameState: this.gameState,
+      scene3DView: this.scene3D,
       audioView: this.audio,
       hudView: this.hud,
       modalsView: this.modals,
@@ -293,6 +295,7 @@ export class GameController {
       this.player.reviveAfterLifeLoss(this.world.spawn);
       this.exploration.resetVelocity();
       this.gameState.setPhase(GAME_PHASES.EXPLORING);
+      this.hud.setVisible(true);
       this.saveGame({ silent: true });
       this.hud.showToast(`✨ Susana continúa con ❤️ ${this.player.lives}/${this.player.maxLives} vidas`);
       this.hud.setLog('Susana recupera el aliento en la entrada del mapa con HP, MP y PP llenos.');
@@ -372,8 +375,10 @@ export class GameController {
     }
 
     this.cooking.close();
+    this.combat.close(GAME_PHASES.EXPLORING);
     this.modals.closeOverlays();
     this.input.clearInputs();
+    this.hud.setVisible(true);
 
     this.world.fromJSON(saved.world);
     this.player.fromJSON(saved.player);
@@ -402,8 +407,10 @@ export class GameController {
 
   resetGame() {
     this.cooking.close();
+    this.combat.close(GAME_PHASES.EXPLORING);
     this.modals.closeOverlays();
     this.input.clearInputs();
+    this.hud.setVisible(true);
     this.world.reset();
     this.player.reset();
     this.exploration.resetVelocity();
@@ -422,8 +429,10 @@ export class GameController {
     if (!nextData) return;
 
     this.cooking.close();
+    this.combat.close(GAME_PHASES.EXPLORING);
     this.modals.closeOverlays();
     this.input.clearInputs();
+    this.hud.setVisible(true);
     this.exploration.resetVelocity();
     this.exploration.lastBiomeKey = null;
 

@@ -6,6 +6,7 @@ export class CookingController {
     cookingView,
     playerModel,
     gameState,
+    scene3DView,
     audioView,
     hudView,
     onExitPointerLock,
@@ -15,6 +16,7 @@ export class CookingController {
     this.view = cookingView;
     this.player = playerModel;
     this.gameState = gameState;
+    this.scene3D = scene3DView;
     this.audio = audioView;
     this.hud = hudView;
     this.onExitPointerLock = onExitPointerLock;
@@ -38,6 +40,8 @@ export class CookingController {
     const snapshot = this.model.start(recipeKey);
     if (!snapshot) return;
 
+    this.hud.setVisible(false);
+    this.scene3D?.startCooking3D(snapshot);
     this.gameState.setPhase(GAME_PHASES.COOKING);
     this.view.open(snapshot);
     this.mountCurrentPhase(snapshot);
@@ -49,12 +53,14 @@ export class CookingController {
     this.view.close();
     if (this.gameState.phase === GAME_PHASES.COOKING) {
       this.gameState.setPhase(GAME_PHASES.EXPLORING);
+      this.hud.setVisible(true);
     }
   }
 
   finishRecipe(snapshot) {
     this.clearTimer();
     this.audio.playSfx('ding');
+    this.scene3D?.syncCooking3D(snapshot, 'done');
 
     const result = this.player.completeRecipe(snapshot.recipeKey, {
       bonusPortion: snapshot.rating.bonusPortion,
@@ -86,6 +92,7 @@ export class CookingController {
 
   mountCurrentPhase(snapshot) {
     this.clearTimer();
+    this.scene3D?.syncCooking3D(snapshot);
     const { recipeKey, phase } = snapshot;
 
     if (recipeKey === 'chocolate') {
@@ -114,6 +121,7 @@ export class CookingController {
         const res = this.model.addChocolateBar(idx);
         if (!res) return;
         this.audio.playSfx(res.sfx);
+        this.scene3D?.syncCooking3D(res.snapshot, 'choc');
         if (res.phaseChanged) this.mountCurrentPhase(res.snapshot);
         else this.view.updateChocolatePhase1Live(res.snapshot);
       },
@@ -121,6 +129,7 @@ export class CookingController {
         const res = this.model.pourMilk(12);
         if (!res) return;
         this.audio.playSfx(res.sfx);
+        this.scene3D?.syncCooking3D(res.snapshot, 'milk');
         if (res.phaseChanged) this.mountCurrentPhase(res.snapshot);
         else this.view.updateChocolatePhase1Live(res.snapshot);
       },
@@ -133,12 +142,14 @@ export class CookingController {
         const res = this.model.stokeChocolateFire();
         if (!res) return;
         this.audio.playSfx(res.sfx);
+        this.scene3D?.syncCooking3D(res.snapshot, 'fire');
         this.view.updateChocolateLive(res.snapshot);
       },
       onWhisk: () => {
         const res = this.model.whiskChocolate(9);
         if (!res) return;
         this.audio.playSfx(res.sfx);
+        this.scene3D?.syncCooking3D(res.snapshot, 'whisk');
         if (res.phaseChanged) this.mountCurrentPhase(res.snapshot);
         else this.view.updateChocolateLive(res.snapshot);
       },
@@ -146,7 +157,10 @@ export class CookingController {
 
     this.timer = setInterval(() => {
       const snap = this.model.tickChocolate();
-      if (snap) this.view.updateChocolateLive(snap);
+      if (snap) {
+        this.scene3D?.syncCooking3D(snap);
+        this.view.updateChocolateLive(snap);
+      }
     }, 100);
   }
 
@@ -156,12 +170,14 @@ export class CookingController {
         const res = this.model.stokeChocolateFire();
         if (!res) return;
         this.audio.playSfx(res.sfx);
+        this.scene3D?.syncCooking3D(res.snapshot, 'fire');
         this.view.updateChocolateLive(res.snapshot);
       },
       onDropCheese: () => {
         const res = this.model.dropCheeseCube();
         if (!res) return;
         this.audio.playSfx(res.sfx);
+        this.scene3D?.syncCooking3D(res.snapshot, res.melted ? 'cheese' : null);
         if (res.snapshot.completed) {
           this.finishRecipe(res.snapshot);
         } else {
@@ -173,7 +189,10 @@ export class CookingController {
 
     this.timer = setInterval(() => {
       const snap = this.model.tickChocolate();
-      if (snap) this.view.updateChocolateLive(snap);
+      if (snap) {
+        this.scene3D?.syncCooking3D(snap);
+        this.view.updateChocolateLive(snap);
+      }
     }, 100);
   }
 
@@ -184,6 +203,7 @@ export class CookingController {
         const res = this.model.crackEggPrecision();
         if (!res) return;
         this.audio.playSfx(res.sfx);
+        this.scene3D?.syncCooking3D(res.snapshot, 'egg');
         if (res.phaseChanged) this.mountCurrentPhase(res.snapshot);
         else this.mountHuevosPhase1(res.snapshot);
       },
@@ -191,6 +211,7 @@ export class CookingController {
         const res = this.model.removeShellPiece();
         if (!res) return;
         this.audio.playSfx(res.sfx);
+        this.scene3D?.syncCooking3D(res.snapshot);
         if (res.phaseChanged) this.mountCurrentPhase(res.snapshot);
         else this.mountHuevosPhase1(res.snapshot);
       },
@@ -208,6 +229,7 @@ export class CookingController {
         const res = this.model.whiskEggs(9);
         if (!res) return;
         this.audio.playSfx(res.sfx);
+        this.scene3D?.syncCooking3D(res.snapshot, 'whisk');
         if (res.phaseChanged) this.mountCurrentPhase(res.snapshot);
         else this.view.updateHuevosPhase2Live(res.snapshot);
       },
@@ -215,6 +237,7 @@ export class CookingController {
         const res = this.model.addEggSeasoning(kind);
         if (!res) return;
         this.audio.playSfx(res.sfx);
+        this.scene3D?.syncCooking3D(res.snapshot, 'egg');
         if (res.phaseChanged) this.mountCurrentPhase(res.snapshot);
         else this.view.updateHuevosPhase2Live(res.snapshot);
       },
@@ -227,6 +250,7 @@ export class CookingController {
         const res = this.model.foldPanSpot(id);
         if (!res) return;
         this.audio.playSfx(res.sfx);
+        this.scene3D?.syncCooking3D(res.snapshot, res.folded ? 'saute' : null);
         if (res.snapshot.completed) {
           this.finishRecipe(res.snapshot);
         } else {
@@ -237,13 +261,17 @@ export class CookingController {
         const res = this.model.stokePanHeat();
         if (!res) return;
         this.audio.playSfx(res.sfx);
+        this.scene3D?.syncCooking3D(res.snapshot, 'fire');
         this.view.updateHuevosPhase3Spots(res.snapshot);
       },
     });
 
     this.timer = setInterval(() => {
       const snap = this.model.tickHuevos();
-      if (snap) this.view.updateHuevosPhase3Spots(snap);
+      if (snap) {
+        this.scene3D?.syncCooking3D(snap);
+        this.view.updateHuevosPhase3Spots(snap);
+      }
     }, 110);
   }
 
@@ -254,6 +282,7 @@ export class CookingController {
         const res = this.model.sliceTomato(id);
         if (!res) return;
         this.audio.playSfx(res.sfx);
+        this.scene3D?.syncCooking3D(res.snapshot, 'slice');
         if (res.phaseChanged) this.mountCurrentPhase(res.snapshot);
         else this.mountAtunPhase1(res.snapshot);
       },
@@ -266,12 +295,14 @@ export class CookingController {
         const res = this.model.pullCanTab(26);
         if (!res) return;
         this.audio.playSfx(res.sfx);
+        this.scene3D?.syncCooking3D(res.snapshot);
         this.mountAtunPhase2(res.snapshot);
       },
       onFlakeTuna: (idx) => {
         const res = this.model.flakeTuna(idx);
         if (!res) return;
         this.audio.playSfx(res.sfx);
+        this.scene3D?.syncCooking3D(res.snapshot, 'slice');
         if (res.phaseChanged) this.mountCurrentPhase(res.snapshot);
         else this.mountAtunPhase2(res.snapshot);
       },
@@ -284,6 +315,7 @@ export class CookingController {
         const res = this.model.attemptAtunSaute();
         if (!res) return;
         this.audio.playSfx(res.sfx);
+        this.scene3D?.syncCooking3D(res.snapshot, res.hit ? 'saute' : null);
         if (res.snapshot.state.sauteHits >= 3) {
           this.clearTimer();
           this.mountAtunPhase3(res.snapshot);
@@ -314,6 +346,7 @@ export class CookingController {
         const res = this.model.applyLasanaLayerAction(kind, delta);
         if (!res) return;
         this.audio.playSfx(res.sfx);
+        this.scene3D?.syncCooking3D(res.snapshot, res.valid ? 'cheese' : null);
         if (res.phaseChanged) this.mountCurrentPhase(res.snapshot);
         else if (res.layerFinished) this.mountLasanaPhase1(res.snapshot);
         else this.view.updateLasanaSpreadBar(res.snapshot);
@@ -327,6 +360,7 @@ export class CookingController {
         const res = this.model.grateCheese(11);
         if (!res) return;
         this.audio.playSfx(res.sfx);
+        this.scene3D?.syncCooking3D(res.snapshot, 'cheese');
         if (res.phaseChanged) this.mountCurrentPhase(res.snapshot);
         else this.view.updateLasanaGrate(res.snapshot);
       },
@@ -339,6 +373,7 @@ export class CookingController {
         const res = this.model.toggleOvenFlame();
         if (!res) return;
         this.audio.playSfx(res.sfx);
+        this.scene3D?.syncCooking3D(res.snapshot, 'fire');
         this.view.updateLasanaOvenLive(res.snapshot);
       },
       onPullOven: () => {
@@ -348,6 +383,7 @@ export class CookingController {
           this.finishRecipe(res.snapshot);
         } else {
           this.audio.playSfx(res.sfx);
+          this.scene3D?.syncCooking3D(res.snapshot);
           this.view.updateLasanaOvenLive(res.snapshot);
         }
       },
@@ -355,7 +391,10 @@ export class CookingController {
 
     this.timer = setInterval(() => {
       const snap = this.model.tickLasanaOven();
-      if (snap) this.view.updateLasanaOvenLive(snap);
+      if (snap) {
+        this.scene3D?.syncCooking3D(snap);
+        this.view.updateLasanaOvenLive(snap);
+      }
     }, 90);
   }
 }

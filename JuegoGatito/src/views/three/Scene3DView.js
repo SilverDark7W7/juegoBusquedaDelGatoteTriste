@@ -28,6 +28,9 @@ import {
   buildSusanaModel,
 } from './ModelFactory.js';
 import { ModelLoader } from './ModelLoader.js';
+import { BattleScene3D } from './BattleScene3D.js';
+import { CookingScene3D } from './CookingScene3D.js';
+import { GAME_PHASES } from '../../models/GameStateModel.js';
 
 export class Scene3DView {
   constructor(canvas) {
@@ -36,7 +39,10 @@ export class Scene3DView {
     this.camera = null;
     this.renderer = null;
     this.composer = null;
+    this.renderPass = null;
     this.bloomPass = null;
+    this.battleScene3D = null;
+    this.cookingScene3D = null;
     this.bloomEnabled = true;
     this.qualityMode = 'high';
     this.weatherParticles = null;
@@ -110,7 +116,8 @@ export class Scene3DView {
     // Post-procesado mágico (Bloom suave para cristales, llamas, portales y luna)
     try {
       this.composer = new EffectComposer(this.renderer);
-      this.composer.addPass(new RenderPass(this.scene, this.camera));
+      this.renderPass = new RenderPass(this.scene, this.camera);
+      this.composer.addPass(this.renderPass);
       this.bloomPass = new UnrealBloomPass(
         new THREE.Vector2(window.innerWidth, window.innerHeight),
         0.38,
@@ -121,7 +128,12 @@ export class Scene3DView {
       this.composer.addPass(new OutputPass());
     } catch {
       this.composer = null;
+      this.renderPass = null;
     }
+
+    // Escenas 3D dedicadas para Combate estilo Pokémon y Cocina 3D
+    this.battleScene3D = new BattleScene3D();
+    this.cookingScene3D = new CookingScene3D();
 
     this.hemiLight = new THREE.HemisphereLight(0xc2a8f5, 0x261a30, 0.75);
     this.scene.add(this.hemiLight);
@@ -391,10 +403,46 @@ export class Scene3DView {
   onResize() {
     this.camera.aspect = window.innerWidth / window.innerHeight;
     this.camera.updateProjectionMatrix();
+    this.battleScene3D?.onResize();
+    this.cookingScene3D?.onResize();
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     if (this.composer) {
       this.composer.setSize(window.innerWidth, window.innerHeight);
     }
+  }
+
+  // --- API de Combate 3D estilo Pokémon ---
+  startBattle(enemy, theme) {
+    this.battleScene3D?.startBattle(enemy, theme);
+  }
+
+  syncBattleStatuses(combatModel) {
+    this.battleScene3D?.syncStatuses(combatModel);
+  }
+
+  playBattlePlayerAction(opts) {
+    this.battleScene3D?.playPlayerAction(opts);
+  }
+
+  playBattleEnemyAction(opts) {
+    this.battleScene3D?.playEnemyAction(opts);
+  }
+
+  playBattleVictory() {
+    this.battleScene3D?.playVictory();
+  }
+
+  getBattleScreenAnchor(target = 'enemy') {
+    return this.battleScene3D?.getScreenAnchor(target) || { xPct: 50, yPct: 40 };
+  }
+
+  // --- API de Cocina 3D ---
+  startCooking3D(snapshot) {
+    this.cookingScene3D?.startRecipe(snapshot);
+  }
+
+  syncCooking3D(snapshot, actionKind = null) {
+    this.cookingScene3D?.syncFromSnapshot(snapshot, actionKind);
   }
 
   rebuildWorld(worldModel) {
@@ -831,6 +879,30 @@ export class Scene3DView {
   }
 
   render({ now, dt, player, world, gameState, moving }) {
+    if (gameState?.phase === GAME_PHASES.COMBAT && this.battleScene3D) {
+      this.battleScene3D.update(now, dt);
+      if (this.composer && this.renderPass && this.bloomEnabled) {
+        this.renderPass.scene = this.battleScene3D.scene;
+        this.renderPass.camera = this.battleScene3D.camera;
+        this.composer.render();
+      } else {
+        this.renderer.render(this.battleScene3D.scene, this.battleScene3D.camera);
+      }
+      return;
+    }
+
+    if (gameState?.phase === GAME_PHASES.COOKING && this.cookingScene3D) {
+      this.cookingScene3D.update(now, dt);
+      if (this.composer && this.renderPass && this.bloomEnabled) {
+        this.renderPass.scene = this.cookingScene3D.scene;
+        this.renderPass.camera = this.cookingScene3D.camera;
+        this.composer.render();
+      } else {
+        this.renderer.render(this.cookingScene3D.scene, this.cookingScene3D.camera);
+      }
+      return;
+    }
+
     this.animateSusana({ now, dt, player, moving });
 
     const wb = this.walkBlend;
@@ -1068,7 +1140,9 @@ export class Scene3DView {
 
     this.modelLoader.update(dt);
 
-    if (this.composer && this.bloomEnabled) {
+    if (this.composer && this.renderPass && this.bloomEnabled) {
+      this.renderPass.scene = this.scene;
+      this.renderPass.camera = this.camera;
       this.composer.render();
     } else {
       this.renderer.render(this.scene, this.camera);

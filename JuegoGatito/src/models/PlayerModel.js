@@ -12,40 +12,53 @@ export const MOVES_DATA = Object.freeze({
     name: 'Abrazo Valiente',
     emoji: '🐾',
     type: 'Físico',
+    category: 'damage',
     typeClass: 'bg-amber-500/30 text-amber-200 border-amber-300/60',
+    powerPct: 100,
+    accuracy: 100,
     maxPp: 10,
     mpCost: 0,
-    desc: 'Golpe físico confiable',
+    desc: 'Golpe físico confiable que nunca falla',
   },
   words: {
     key: 'words',
     name: 'Palabras Bonitas',
     emoji: '💌',
     type: 'Cariño',
+    category: 'damage',
     typeClass: 'bg-pink-500/30 text-pink-200 border-pink-300/60',
+    powerPct: 145,
+    accuracy: 90,
     maxPp: 6,
     mpCost: 6,
-    desc: 'Ataque especial sincero',
+    desc: 'Ataque especial sincero con gran potencia',
   },
   purr: {
     key: 'purr',
     name: 'Ronroneo',
     emoji: '💗',
     type: 'Calma',
+    category: 'heal',
     typeClass: 'bg-emerald-500/30 text-emerald-200 border-emerald-300/60',
+    powerPct: 0,
+    healPct: 45,
+    accuracy: 100,
     maxPp: 5,
     mpCost: 8,
-    desc: 'Recupera Corazón (HP)',
+    desc: 'Recupera Corazón (HP) y activa Escudo',
   },
   trust: {
     key: 'trust',
     name: 'Luz de Confianza',
     emoji: '✨',
     type: 'Luz',
+    category: 'damage',
     typeClass: 'bg-violet-500/35 text-yellow-200 border-yellow-300/60',
+    powerPct: 205,
+    accuracy: 78,
     maxPp: 3,
     mpCost: 12,
-    desc: 'Daño alto y baja ATQ rival',
+    desc: 'Golpe luminoso devastador que baja ATQ rival',
   },
 });
 
@@ -149,18 +162,59 @@ export class PlayerModel {
     if (!base) return null;
     const lvl = this.level || 1;
     if (moveKey === 'hug' && lvl >= 2) {
-      return { ...base, name: 'Abrazo Valiente+', maxPp: 12, powerMult: 1.15, evolved: true };
+      return {
+        ...base,
+        name: 'Abrazo Valiente+',
+        maxPp: 12,
+        powerPct: 115,
+        accuracy: 100,
+        powerMult: 1.15,
+        evolved: true,
+      };
     }
     if (moveKey === 'purr' && lvl >= 3) {
-      return { ...base, name: 'Ronroneo Protector', maxPp: 6, shieldTurns: 2, evolved: true };
+      return {
+        ...base,
+        name: 'Ronroneo Protector',
+        maxPp: 6,
+        healPct: 55,
+        accuracy: 100,
+        shieldTurns: 2,
+        evolved: true,
+      };
     }
     if (moveKey === 'words' && lvl >= 4) {
-      return { ...base, name: 'Palabras del Alma', maxPp: 7, powerMult: 1.2, canStun: true, evolved: true };
+      return {
+        ...base,
+        name: 'Palabras del Alma',
+        maxPp: 7,
+        powerPct: 165,
+        accuracy: 92,
+        powerMult: 1.2,
+        canStun: true,
+        evolved: true,
+      };
     }
     if (moveKey === 'trust' && lvl >= 5) {
-      return { ...base, name: 'Luz de Luna Llena', maxPp: 4, powerMult: 1.25, breaksCharge: true, evolved: true };
+      return {
+        ...base,
+        name: 'Luz de Luna Llena',
+        maxPp: 4,
+        powerPct: 235,
+        accuracy: 82,
+        powerMult: 1.25,
+        breaksCharge: true,
+        evolved: true,
+      };
     }
-    return { ...base, powerMult: 1.0, shieldTurns: 1, canStun: false, breaksCharge: false, evolved: false };
+    return {
+      ...base,
+      powerMult: 1.0,
+      shieldTurns: 1,
+      canStun: false,
+      breaksCharge: false,
+      evolved: false,
+    };
   }
 
   reviveAfterLifeLoss(spawn) {
