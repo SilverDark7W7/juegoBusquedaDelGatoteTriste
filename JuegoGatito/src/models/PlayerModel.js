@@ -1,0 +1,259 @@
+import { PLAYER_SPAWN, TILE_SIZE } from '../data/mapData.js';
+import { RECIPES_DATA, RECIPE_KEYS } from '../data/recipesData.js';
+
+export const MAX_PITCH = (42 * Math.PI) / 180;
+
+export class PlayerModel {
+  constructor(bus) {
+    this.bus = bus;
+    this.radius = 0.65;
+    this.speed = 5.6;
+    this.turnSpeed = 2.25;
+    this.reset();
+  }
+
+  reset() {
+    this.x = PLAYER_SPAWN.gx * TILE_SIZE;
+    this.z = PLAYER_SPAWN.gz * TILE_SIZE;
+    this.yaw = PLAYER_SPAWN.yaw;
+    this.pitch = 0;
+    this.bobPhase = 0;
+    this.stepAccum = 0;
+
+    this.level = 1;
+    this.hp = 65;
+    this.maxHp = 65;
+    this.mp = 35;
+    this.maxMp = 35;
+    this.xp = 0;
+    this.nextXp = 35;
+    this.atk = 11;
+    this.def = 3;
+    this.critChance = 0.1;
+
+    this.foods = { chocolate: 0, huevos: 0, atun: 0, lasana: 0 };
+    this.cooked = { chocolate: false, huevos: false, atun: false, lasana: false };
+
+    this.hasKey = false;
+    this.hasBow = false;
+    this.hasThread = false;
+    this.letters = [];
+    this.defeated = 0;
+    this.bossDefeated = false;
+
+    this.emitChange();
+  }
+
+  emitChange() {
+    this.bus?.emit('player:changed', this);
+  }
+
+  rotate(dx, dy, sens = 0.0042) {
+    this.yaw -= dx * sens;
+    this.pitch = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, this.pitch - dy * sens));
+  }
+
+  getCompass() {
+    const ang = Math.atan2(-Math.sin(this.yaw), Math.cos(this.yaw));
+    const deg = ((ang * 180) / Math.PI + 360) % 360;
+    const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'];
+    return dirs[Math.round(deg / 45) % 8];
+  }
+
+  heal(amount) {
+    const before = this.hp;
+    this.hp = Math.min(this.maxHp, this.hp + amount);
+    this.emitChange();
+    return this.hp - before;
+  }
+
+  restoreMp(amount) {
+    const before = this.mp;
+    this.mp = Math.min(this.maxMp, this.mp + amount);
+    this.emitChange();
+    return this.mp - before;
+  }
+
+  fullRestore() {
+    this.hp = this.maxHp;
+    this.mp = this.maxMp;
+    this.emitChange();
+  }
+
+  takeDamage(amount) {
+    this.hp = Math.max(0, this.hp - amount);
+    this.emitChange();
+    return this.hp;
+  }
+
+  spendMp(cost) {
+    if (this.mp < cost) return false;
+    this.mp -= cost;
+    this.emitChange();
+    return true;
+  }
+
+  gainXp(amount) {
+    this.xp += amount;
+    let leveledUp = false;
+    while (this.xp >= this.nextXp) {
+      this.xp -= this.nextXp;
+      this.level += 1;
+      this.nextXp = Math.floor(this.nextXp * 1.35);
+      this.maxHp += 12;
+      this.maxMp += 8;
+      this.hp = this.maxHp;
+      this.mp = this.maxMp;
+      this.atk += 3;
+      this.def += 1;
+      leveledUp = true;
+    }
+    this.emitChange();
+    return leveledUp;
+  }
+
+  completeRecipe(recipeKey, { bonusPortion = false } = {}) {
+    const recipe = RECIPES_DATA[recipeKey];
+    if (!recipe) return null;
+
+    const firstTime = !this.cooked[recipeKey];
+    const portions = bonusPortion ? 3 : 2;
+    this.cooked[recipeKey] = true;
+    this.foods[recipeKey] += portions;
+
+    if (firstTime) {
+      const b = recipe.statBonus;
+      if (b.maxHp) {
+        this.maxHp += b.maxHp;
+        this.hp = Math.min(this.maxHp, this.hp + b.maxHp);
+      }
+      if (b.maxMp) {
+        this.maxMp += b.maxMp;
+        this.mp = Math.min(this.maxMp, this.mp + b.maxMp);
+      }
+      if (b.atk) this.atk += b.atk;
+      if (b.def) this.def += b.def;
+      if (b.critChance) this.critChance += b.critChance;
+      if (b.fullRestore) {
+        this.hp = this.maxHp;
+        this.mp = this.maxMp;
+      }
+    }
+
+    this.emitChange();
+    return { firstTime, recipe, portions };
+  }
+
+  consumeFood(recipeKey) {
+    const recipe = RECIPES_DATA[recipeKey];
+    if (!recipe || this.foods[recipeKey] <= 0) return null;
+    this.foods[recipeKey] -= 1;
+    this.hp = Math.min(this.maxHp, this.hp + recipe.hp);
+    this.mp = Math.min(this.maxMp, this.mp + recipe.mp);
+    this.emitChange();
+    return recipe;
+  }
+
+  grantRelic(reward) {
+    if (reward === 'bow') {
+      this.hasBow = true;
+      this.def += 5;
+    } else if (reward === 'thread') {
+      this.hasThread = true;
+      this.atk += 6;
+    } else if (reward === 'key') {
+      this.hasKey = true;
+    }
+    this.emitChange();
+  }
+
+  addLetter(text) {
+    this.letters.push(text);
+    this.emitChange();
+    return this.letters.length;
+  }
+
+  recordEnemyDefeat(isBoss = false) {
+    this.defeated += 1;
+    if (isBoss) this.bossDefeated = true;
+    this.emitChange();
+  }
+
+  getCookedCount() {
+    return RECIPE_KEYS.filter((k) => this.cooked[k]).length;
+  }
+
+  getCookedNames() {
+    return RECIPE_KEYS.filter((k) => this.cooked[k]).map((k) => RECIPES_DATA[k].name.toLowerCase());
+  }
+
+  toJSON() {
+    return {
+      x: this.x,
+      z: this.z,
+      yaw: this.yaw,
+      pitch: this.pitch,
+      level: this.level,
+      hp: this.hp,
+      maxHp: this.maxHp,
+      mp: this.mp,
+      maxMp: this.maxMp,
+      xp: this.xp,
+      nextXp: this.nextXp,
+      atk: this.atk,
+      def: this.def,
+      critChance: this.critChance,
+      foods: { ...this.foods },
+      cooked: { ...this.cooked },
+      hasKey: this.hasKey,
+      hasBow: this.hasBow,
+      hasThread: this.hasThread,
+      letters: [...this.letters],
+      defeated: this.defeated,
+      bossDefeated: this.bossDefeated,
+    };
+  }
+
+  fromJSON(data) {
+    if (!data) return;
+    this.x = data.x ?? this.x;
+    this.z = data.z ?? this.z;
+    this.yaw = data.yaw ?? this.yaw;
+    this.pitch = data.pitch ?? 0;
+    this.bobPhase = 0;
+    this.stepAccum = 0;
+
+    this.level = data.level ?? 1;
+    this.maxHp = data.maxHp ?? 65;
+    this.hp = Math.min(this.maxHp, data.hp ?? this.maxHp);
+    this.maxMp = data.maxMp ?? 35;
+    this.mp = Math.min(this.maxMp, data.mp ?? this.maxMp);
+    this.xp = data.xp ?? 0;
+    this.nextXp = data.nextXp ?? 35;
+    this.atk = data.atk ?? 11;
+    this.def = data.def ?? 3;
+    this.critChance = data.critChance ?? 0.1;
+
+    this.foods = {
+      chocolate: data.foods?.chocolate ?? 0,
+      huevos: data.foods?.huevos ?? 0,
+      atun: data.foods?.atun ?? 0,
+      lasana: data.foods?.lasana ?? 0,
+    };
+    this.cooked = {
+      chocolate: Boolean(data.cooked?.chocolate),
+      huevos: Boolean(data.cooked?.huevos),
+      atun: Boolean(data.cooked?.atun),
+      lasana: Boolean(data.cooked?.lasana),
+    };
+
+    this.hasKey = Boolean(data.hasKey);
+    this.hasBow = Boolean(data.hasBow);
+    this.hasThread = Boolean(data.hasThread);
+    this.letters = Array.isArray(data.letters) ? [...data.letters] : [];
+    this.defeated = data.defeated ?? 0;
+    this.bossDefeated = Boolean(data.bossDefeated);
+
+    this.emitChange();
+  }
+}

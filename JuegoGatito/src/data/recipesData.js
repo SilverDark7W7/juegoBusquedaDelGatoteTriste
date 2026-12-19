@@ -1,0 +1,48 @@
+export const RECIPES_DATA = {
+  chocolate: {
+    key: 'chocolate',
+    name: 'Chocolate con Queso',
+    emoji: '☕🧀',
+    desc: '+45 HP y +20 MP',
+    hp: 45,
+    mp: 20,
+    buff: false,
+    upgrade: '+25 Corazón Máx, +15 Calma Máx, +4 DEF ("Abrigo del Alma")',
+    statBonus: { maxHp: 25, maxMp: 15, def: 4 },
+  },
+  huevos: {
+    key: 'huevos',
+    name: 'Huevos Revueltos',
+    emoji: '🍳',
+    desc: '+35 HP y +30% ATQ (2t)',
+    hp: 35,
+    mp: 0,
+    buff: true,
+    upgrade: '+6 Valentía (ATQ), +15 Corazón Máx ("Energía de Mañana Contigo")',
+    statBonus: { atk: 6, maxHp: 15 },
+  },
+  atun: {
+    key: 'atun',
+    name: 'Atún con Tomate',
+    emoji: '🐟🍅',
+    desc: '+40 HP y +30 MP',
+    hp: 40,
+    mp: 30,
+    buff: false,
+    upgrade: '+7 Valentía, +20 Calma Máx, +15% Crítico ("Favorito de Gatitos")',
+    statBonus: { atk: 7, maxMp: 20, critChance: 0.15 },
+  },
+  lasana: {
+    key: 'lasana',
+    name: 'Lasaña Casera',
+    emoji: '🍝',
+    desc: 'Restaura casi todo HP y MP',
+    hp: 120,
+    mp: 60,
+    buff: false,
+    upgrade: '+35 Corazón, +8 Valentía, +6 DEF, +25 Calma ("Banquete del Corazón")',
+    statBonus: { maxHp: 35, maxMp: 25, atk: 8, def: 6, fullRestore: true },
+  },
+};
+
+export const RECIPE_KEYS = Object.keys(RECIPES_DATA);

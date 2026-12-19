@@ -1,0 +1,319 @@
+import { GAME_PHASES } from '../models/GameStateModel.js';
+import { InputController } from './InputController.js';
+import { ExplorationController } from './ExplorationController.js';
+import { CombatController } from './CombatController.js';
+import { CookingController } from './CookingController.js';
+
+export class GameController {
+  constructor({
+    bus,
+    gameState,
+    playerModel,
+    worldModel,
+    combatModel,
+    cookingModel,
+    saveModel,
+    scene3DView,
+    hudView,
+    minimapView,
+    combatView,
+    cookingView,
+    modalsView,
+    audioView,
+    canvas,
+  }) {
+    this.bus = bus;
+    this.gameState = gameState;
+    this.player = playerModel;
+    this.world = worldModel;
+    this.saveModel = saveModel;
+    this.scene3D = scene3DView;
+    this.hud = hudView;
+    this.minimap = minimapView;
+    this.modals = modalsView;
+    this.audio = audioView;
+
+    this.lastTime = 0;
+
+    this.audio.setMusicCondition(() => this.gameState.isStarted);
+
+    this.input = new InputController({
+      canvas,
+      canControl: () => this.gameState.canExplore,
+      callbacks: {
+        onRotate: (dx, dy, sens) => this.player.rotate(dx, dy, sens),
+        onInteract: () => this.exploration.interact(),
+        onToggleCamera: () => this.exploration.toggleCamera(),
+        onToggleJournal: () => this.modals.toggleJournal(this.player.letters),
+        onToggleCookbook: () => this.modals.toggleCookbook(this.player),
+        onMeow: () => this.exploration.meow(),
+        onQuickSave: () => this.saveGame({ silent: false }),
+        onPointerLockChange: (locked) => this.hud.updatePointerLockButton(locked),
+        onPointerLockError: () => this.hud.showToast('Arrastra con el mouse para mirar en 360°.'),
+      },
+    });
+
+    this.cooking = new CookingController({
+      cookingModel,
+      cookingView,
+      playerModel: this.player,
+      gameState: this.gameState,
+      audioView: this.audio,
+      hudView: this.hud,
+      onExitPointerLock: () => this.input.exitPointerLock(),
+      onAutoSave: () => this.saveGame({ silent: true }),
+    });
+
+    this.combat = new CombatController({
+      combatModel,
+      combatView,
+      playerModel: this.player,
+      worldModel: this.world,
+      gameState: this.gameState,
+      audioView: this.audio,
+      hudView: this.hud,
+      modalsView: this.modals,
+      onExitPointerLock: () => this.input.exitPointerLock(),
+      onAutoSave: () => this.saveGame({ silent: true }),
+      hasSave: () => this.saveModel.hasSave(),
+    });
+
+    this.exploration = new ExplorationController({
+      gameState: this.gameState,
+      playerModel: this.player,
+      worldModel: this.world,
+      inputController: this.input,
+      hudView: this.hud,
+      audioView: this.audio,
+      onStartCombat: (enemy) => this.combat.start(enemy),
+      onStartCooking: (recipeKey) => this.cooking.start(recipeKey),
+      onTriggerReunion: () => this.triggerReunion(),
+      onAutoSave: () => this.saveGame({ silent: true }),
+    });
+
+    this.bindDomainEvents();
+    this.bindUiButtons();
+  }
+
+  bindDomainEvents() {
+    const syncHud = () => {
+      const mission = this.world.getMissionText(this.player, this.gameState.rescued);
+      this.hud.updateStats(this.player, mission);
+    };
+
+    this.bus.on('player:changed', syncHud);
+    this.bus.on('game:phaseChanged', syncHud);
+    this.bus.on('world:doorOpened', () => {
+      this.scene3D.removeDoor();
+      syncHud();
+    });
+    this.bus.on('world:objectRemoved', ({ id }) => {
+      this.scene3D.removeObjectMesh(id);
+      syncHud();
+    });
+  }
+
+  bindUiButtons() {
+    const startFresh = () => {
+      this.audio.init();
+      this.modals.hideStartScreen();
+      this.hud.setVisible(true);
+      this.saveModel.clear();
+      this.resetGame();
+    };
+
+    document.getElementById('btn-start').addEventListener('click', startFresh);
+    document.getElementById('btn-start-new')?.addEventListener('click', startFresh);
+
+    document.getElementById('btn-continue')?.addEventListener('click', () => {
+      this.audio.init();
+      this.modals.hideStartScreen();
+      this.hud.setVisible(true);
+      this.loadSavedGame();
+    });
+
+    document.getElementById('btn-save')?.addEventListener('click', () => {
+      this.saveGame({ silent: false });
+    });
+
+    document.getElementById('btn-cam-mode').addEventListener('click', () => {
+      this.exploration.toggleCamera();
+    });
+
+    document.getElementById('interact-prompt').addEventListener('click', () => {
+      this.exploration.interact();
+    });
+
+    document.getElementById('btn-interact-mobile').addEventListener('click', () => {
+      this.exploration.interact();
+    });
+
+    document.getElementById('btn-meow').addEventListener('click', () => {
+      this.exploration.meow();
+    });
+
+    document.getElementById('btn-journal').addEventListener('click', () => {
+      this.modals.toggleJournal(this.player.letters);
+    });
+
+    document.getElementById('btn-close-journal').addEventListener('click', () => {
+      this.modals.toggleJournal(this.player.letters);
+    });
+
+    document.getElementById('btn-cookbook').addEventListener('click', () => {
+      this.modals.toggleCookbook(this.player);
+    });
+
+    document.getElementById('btn-close-cookbook').addEventListener('click', () => {
+      this.modals.toggleCookbook(this.player);
+    });
+
+    document.getElementById('btn-music').addEventListener('click', () => {
+      const musicOn = this.audio.toggleMusic();
+      this.hud.updateAudioButtons({ musicOn });
+    });
+
+    document.getElementById('btn-sfx').addEventListener('click', () => {
+      const sfxOn = this.audio.toggleSfx();
+      this.hud.updateAudioButtons({ sfxOn });
+    });
+
+    document.getElementById('btn-keep-walking').addEventListener('click', () => {
+      this.modals.closeReunion();
+      this.gameState.setPhase(GAME_PHASES.EXPLORING);
+      this.hud.setLog(
+        '💖 El jardín brilla en paz junto a tu Gatote Negro. Puedes seguir paseando o cocinando.'
+      );
+    });
+
+    document.getElementById('btn-replay').addEventListener('click', () => {
+      this.modals.closeReunion();
+      this.saveModel.clear();
+      this.resetGame();
+    });
+
+    document.getElementById('btn-retry').addEventListener('click', () => {
+      this.modals.closeDefeat();
+      this.saveModel.clear();
+      this.resetGame();
+    });
+
+    document.getElementById('btn-retry-load')?.addEventListener('click', () => {
+      this.modals.closeDefeat();
+      this.loadSavedGame();
+    });
+  }
+
+  init() {
+    this.world.reset();
+    this.player.reset();
+    this.world.revealAt(this.player.x, this.player.z);
+    this.scene3D.rebuildWorld(this.world);
+    this.hud.updateStats(
+      this.player,
+      this.world.getMissionText(this.player, this.gameState.rescued)
+    );
+    this.modals.renderSaveSummary(this.saveModel.getSummary());
+    requestAnimationFrame((t) => this.loop(t));
+  }
+
+  saveGame({ silent = false } = {}) {
+    if (!this.gameState.isStarted) return false;
+    const ok = this.saveModel.save({
+      player: this.player,
+      world: this.world,
+      gameState: this.gameState,
+    });
+    if (ok && !silent) {
+      this.audio.playSfx('letter');
+      this.hud.showToast('💾 ¡Partida guardada correctamente!');
+    }
+    return ok;
+  }
+
+  loadSavedGame() {
+    const saved = this.saveModel.load();
+    if (!saved) {
+      this.resetGame();
+      return false;
+    }
+
+    this.cooking.close();
+    this.modals.closeOverlays();
+    this.input.clearInputs();
+
+    this.world.fromJSON(saved.world);
+    this.player.fromJSON(saved.player);
+    this.gameState.thirdPerson = Boolean(saved.gameState?.thirdPerson);
+    this.gameState.rescued = Boolean(saved.gameState?.rescued);
+    this.gameState.meowPulse = 0;
+    this.gameState.setPhase(GAME_PHASES.EXPLORING);
+
+    this.world.revealAt(this.player.x, this.player.z);
+    this.scene3D.rebuildWorld(this.world);
+    if (this.gameState.rescued) {
+      this.scene3D.showReunionCelebration();
+    }
+
+    this.hud.updateCameraButton(this.gameState.thirdPerson);
+    this.hud.setInteractPrompt(null, this.player.hasKey);
+    this.hud.updateStats(
+      this.player,
+      this.world.getMissionText(this.player, this.gameState.rescued)
+    );
+    this.hud.showToast('💾 ¡Partida cargada! Bienvenida de vuelta, Susana.');
+    this.hud.setLog('Retomas tu aventura donde la dejaste. ¡Tu Gatote te espera!');
+    return true;
+  }
+
+  resetGame() {
+    this.cooking.close();
+    this.modals.closeOverlays();
+    this.input.clearInputs();
+    this.world.reset();
+    this.player.reset();
+    this.gameState.reset({ keepStarted: true });
+    this.world.revealAt(this.player.x, this.player.z);
+    this.scene3D.rebuildWorld(this.world);
+    this.hud.updateCameraButton(this.gameState.thirdPerson);
+    this.hud.setInteractPrompt(null, false);
+    this.hud.setLog(
+      'Susana entra al jardín nocturno. Usa <strong>WASD</strong> o el <strong>joystick</strong>, desliza a la derecha para mirar 360° y busca los <strong>fogoncitos 🍳</strong>.'
+    );
+  }
+
+  triggerReunion() {
+    this.input.exitPointerLock();
+    this.gameState.markRescued();
+    this.scene3D.showReunionCelebration();
+    this.audio.playSfx('fanfare');
+    this.saveGame({ silent: true });
+    this.modals.openReunion(this.player);
+  }
+
+  loop(now = 0) {
+    requestAnimationFrame((t) => this.loop(t));
+    const dt = Math.min(0.05, (now - this.lastTime) / 1000);
+    this.lastTime = now;
+
+    this.gameState.tick(dt);
+    const moving = this.exploration.update(dt);
+
+    if (this.gameState.isStarted) {
+      this.minimap.render({
+        world: this.world,
+        player: this.player,
+        gameState: this.gameState,
+      });
+    }
+
+    this.scene3D.render({
+      now,
+      dt,
+      player: this.player,
+      world: this.world,
+      gameState: this.gameState,
+      moving,
+    });
+  }
+}

@@ -1,0 +1,97 @@
+import { SAD_CAT_COORDS, TILE_SIZE, TILE_TYPES } from '../../data/mapData.js';
+
+export class MinimapView {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext('2d');
+  }
+
+  render({ world, player, gameState }) {
+    const ctx = this.ctx;
+    const size = this.canvas.width;
+    const cell = size / world.size;
+
+    ctx.fillStyle = '#0e0717';
+    ctx.fillRect(0, 0, size, size);
+
+    for (let z = 0; z < world.size; z++) {
+      for (let x = 0; x < world.size; x++) {
+        if (!world.visited[z][x]) continue;
+        const tile = world.map[z][x];
+        ctx.fillStyle =
+          tile === TILE_TYPES.STONE_WALL
+            ? '#5e4b7a'
+            : tile === TILE_TYPES.HEDGE_WALL
+              ? '#234242'
+              : tile === TILE_TYPES.SANCTUARY_DOOR
+                ? '#e86ca8'
+                : '#261a38';
+        ctx.fillRect(x * cell, z * cell, cell, cell);
+      }
+    }
+
+    if (gameState.meowPulse > 0) {
+      ctx.strokeStyle = `rgba(255,175,215,${Math.min(1, gameState.meowPulse)})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(
+        (SAD_CAT_COORDS.gx + 0.5) * cell,
+        (SAD_CAT_COORDS.gz + 0.5) * cell,
+        Math.max(2, (1.1 - gameState.meowPulse / 2.2) * 26),
+        0,
+        Math.PI * 2
+      );
+      ctx.stroke();
+    }
+
+    world.objects.forEach((obj) => {
+      if (obj.opened || obj.defeated || obj.collected) return;
+      if (!world.visited[obj.gz][obj.gx] && !(obj.type === 'sadcat' && gameState.meowPulse > 0)) {
+        return;
+      }
+
+      const color =
+        obj.type === 'cook'
+          ? '#ff9f43'
+          : obj.type === 'enemy'
+            ? obj.isBoss
+              ? '#ff3366'
+              : '#ff7b7b'
+            : obj.type === 'chest'
+              ? '#ffd95e'
+              : obj.type === 'fountain'
+                ? '#8be9fd'
+                : obj.type === 'letter'
+                  ? '#ffa6d8'
+                  : '#ffffff';
+
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc((obj.gx + 0.5) * cell, (obj.gz + 0.5) * cell, cell * 0.32, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    const px = (player.x / TILE_SIZE + 0.5) * cell;
+    const pz = (player.z / TILE_SIZE + 0.5) * cell;
+    const dirAng = Math.atan2(-Math.cos(player.yaw), -Math.sin(player.yaw));
+
+    ctx.save();
+    ctx.translate(px, pz);
+    ctx.fillStyle = 'rgba(255, 224, 145, 0.28)';
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.arc(0, 0, cell * 2.4, dirAng - 0.5, dirAng + 0.5);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.rotate(dirAng);
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.moveTo(cell * 0.45, 0);
+    ctx.lineTo(-cell * 0.28, -cell * 0.28);
+    ctx.lineTo(-cell * 0.28, cell * 0.28);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+}

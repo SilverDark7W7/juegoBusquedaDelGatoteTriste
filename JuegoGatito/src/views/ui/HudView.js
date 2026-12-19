@@ -1,0 +1,143 @@
+import { SUSANA_PORTRAIT_SVG } from './PortraitsSvg.js';
+
+export class HudView {
+  constructor() {
+    this.hud = document.getElementById('hud');
+    this.toastContainer = document.getElementById('toast-container');
+    this.portraitEl = document.getElementById('hud-susana-portrait');
+
+    this.levelEl = document.getElementById('ui-level');
+    this.atkEl = document.getElementById('ui-atk');
+    this.defEl = document.getElementById('ui-def');
+    this.hpEl = document.getElementById('ui-hp');
+    this.maxHpEl = document.getElementById('ui-maxhp');
+    this.hpBar = document.getElementById('bar-hp');
+    this.mpEl = document.getElementById('ui-mp');
+    this.maxMpEl = document.getElementById('ui-maxmp');
+    this.mpBar = document.getElementById('bar-mp');
+    this.xpEl = document.getElementById('ui-xp');
+    this.nextXpEl = document.getElementById('ui-nextxp');
+    this.xpBar = document.getElementById('bar-xp');
+
+    this.missionEl = document.getElementById('ui-mission');
+    this.recipesEl = document.getElementById('ui-recipes');
+    this.lettersEl = document.getElementById('ui-letters');
+    this.compassEl = document.getElementById('ui-compass');
+
+    this.iconKey = document.getElementById('icon-key');
+    this.iconBow = document.getElementById('icon-bow');
+    this.iconThread = document.getElementById('icon-thread');
+
+    this.interactPrompt = document.getElementById('interact-prompt');
+    this.rpgLog = document.getElementById('rpg-log');
+
+    this.btnCamMode = document.getElementById('btn-cam-mode');
+    this.btnPointerLock = document.getElementById('btn-pointer-lock');
+    this.btnMusic = document.getElementById('btn-music');
+    this.btnSfx = document.getElementById('btn-sfx');
+
+    if (this.portraitEl) {
+      this.portraitEl.innerHTML = SUSANA_PORTRAIT_SVG('w-9 h-9');
+    }
+  }
+
+  setVisible(visible) {
+    if (visible) {
+      this.hud.classList.remove('hidden');
+      this.hud.classList.add('flex');
+    } else {
+      this.hud.classList.add('hidden');
+      this.hud.classList.remove('flex');
+    }
+  }
+
+  updateStats(player, missionText) {
+    this.levelEl.textContent = player.level;
+    this.atkEl.textContent = player.atk;
+    this.defEl.textContent = player.def;
+
+    this.hpEl.textContent = player.hp;
+    this.maxHpEl.textContent = player.maxHp;
+    this.hpBar.style.width = `${Math.max(0, (player.hp / player.maxHp) * 100)}%`;
+
+    this.mpEl.textContent = player.mp;
+    this.maxMpEl.textContent = player.maxMp;
+    this.mpBar.style.width = `${Math.max(0, (player.mp / player.maxMp) * 100)}%`;
+
+    this.xpEl.textContent = player.xp;
+    this.nextXpEl.textContent = player.nextXp;
+    this.xpBar.style.width = `${Math.min(100, (player.xp / player.nextXp) * 100)}%`;
+
+    this.recipesEl.textContent = player.getCookedCount();
+    this.lettersEl.textContent = player.letters.length;
+    this.compassEl.textContent = player.getCompass();
+    this.missionEl.textContent = missionText;
+
+    this.iconKey.className = player.hasKey
+      ? 'text-sm drop-shadow-[0_0_6px_gold]'
+      : 'opacity-25 grayscale text-sm';
+    this.iconBow.className = player.hasBow
+      ? 'text-sm drop-shadow-[0_0_6px_pink]'
+      : 'opacity-25 grayscale text-sm';
+    this.iconThread.className = player.hasThread
+      ? 'text-sm drop-shadow-[0_0_6px_red]'
+      : 'opacity-25 grayscale text-sm';
+  }
+
+  updateCompass(dir) {
+    this.compassEl.textContent = dir;
+  }
+
+  updateCameraButton(thirdPerson) {
+    this.btnCamMode.textContent = thirdPerson ? '👁️ 3ª [V]' : '👁️ 1ª [V]';
+  }
+
+  updatePointerLockButton(locked) {
+    if (this.btnPointerLock) {
+      this.btnPointerLock.textContent = locked ? '🔓 Salir' : '🖱️ Ratón';
+    }
+  }
+
+  updateAudioButtons({ musicOn, sfxOn }) {
+    if (typeof musicOn === 'boolean') {
+      this.btnMusic.textContent = musicOn ? '🎵' : '🔇';
+    }
+    if (typeof sfxOn === 'boolean') {
+      this.btnSfx.textContent = sfxOn ? '🔊' : '🔈';
+    }
+  }
+
+  setInteractPrompt(interactable, hasKey) {
+    if (!interactable) {
+      this.interactPrompt.classList.add('hidden');
+      return;
+    }
+
+    const labels = {
+      cook: `🔥 [E] o clic para cocinar: ${interactable.title}`,
+      chest: '🎁 [E] / Tocar para abrir cofre',
+      letter: '💌 [E] / Tocar para leer Cartita del Corazón',
+      fountain: '⛲ [E] / Tocar para beber de la Fuente',
+      door: hasKey
+        ? '🔑 [E] / Tocar para abrir la Puerta del Santuario'
+        : '🔒 Puerta del Santuario (Necesitas la Llave de la Confianza)',
+      sadcat: '🖤💖 [E] / Tocar para abrazar a tu Gatote Negro',
+    };
+
+    this.interactPrompt.textContent = labels[interactable.type] || '✨ [E] Interactuar';
+    this.interactPrompt.classList.remove('hidden');
+  }
+
+  setLog(html) {
+    this.rpgLog.innerHTML = html;
+  }
+
+  showToast(html) {
+    const el = document.createElement('div');
+    el.className =
+      'glass-panel px-4 py-2 text-xs sm:text-sm font-bold text-amber-100 text-center toast-anim';
+    el.innerHTML = html;
+    this.toastContainer.appendChild(el);
+    setTimeout(() => el.remove(), 3500);
+  }
+}

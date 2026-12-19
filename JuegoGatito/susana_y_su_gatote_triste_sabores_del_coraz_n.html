@@ -1,0 +1,2121 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Susana y su Gatote Triste: Sabores del Corazón</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700;900&family=Cinzel:wght@600;700;800&family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet">
+    <style>
+        * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+        html, body {
+            margin: 0; padding: 0; width: 100%; height: 100%;
+            overflow: hidden; background: #0b0716;
+            font-family: 'Quicksand', sans-serif; color: #f9f2ff;
+        }
+        .font-display { font-family: 'Cinzel Decorative', 'Cinzel', serif; }
+        .font-title { font-family: 'Cinzel', serif; }
+        #game-canvas {
+            position: fixed; inset: 0; width: 100%; height: 100%;
+            display: block; z-index: 1; cursor: grab; touch-action: none;
+        }
+        #game-canvas:active { cursor: grabbing; }
+
+        .glass-panel {
+            background: linear-gradient(155deg, rgba(25, 16, 44, 0.90), rgba(14, 9, 28, 0.95));
+            border: 1.5px solid rgba(242, 198, 122, 0.72);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.72), 0 0 22px rgba(235, 130, 185, 0.18), inset 0 0 14px rgba(242, 198, 122, 0.12);
+            border-radius: 16px;
+            backdrop-filter: blur(8px);
+        }
+        .gold-btn {
+            background: linear-gradient(180deg, #f5ce7d 0%, #bd8636 100%);
+            border: 1.5px solid #fff2c9;
+            color: #21102d; font-weight: 800; border-radius: 12px;
+            box-shadow: 0 4px 0 #6b4512, 0 8px 16px rgba(0,0,0,0.45);
+            transition: transform 0.1s, filter 0.15s;
+        }
+        .gold-btn:hover:not(:disabled) { filter: brightness(1.08); }
+        .gold-btn:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 #6b4512; }
+        .gold-btn:disabled { opacity: 0.42; cursor: not-allowed; }
+
+        .rose-btn {
+            background: linear-gradient(180deg, #a84d8d 0%, #63265d 100%);
+            border: 1.5px solid #f7bae2;
+            color: #fff5fc; font-weight: 700; border-radius: 12px;
+            box-shadow: 0 4px 0 #381236, 0 6px 14px rgba(0,0,0,0.45);
+            transition: transform 0.1s, filter 0.15s;
+        }
+        .rose-btn:hover:not(:disabled) { filter: brightness(1.12); }
+        .rose-btn:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 #381236; }
+        .rose-btn:disabled { opacity: 0.42; cursor: not-allowed; }
+
+        .pad-btn {
+            background: rgba(24, 15, 42, 0.80);
+            border: 1.5px solid rgba(242, 198, 122, 0.70);
+            color: #fde6b4; border-radius: 12px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.45);
+            transition: transform 0.08s, background 0.12s;
+        }
+        .pad-btn:active, .pad-btn.active { background: rgba(196, 98, 168, 0.55); transform: scale(0.93); }
+
+        .bar-bg { background: #190e29; border: 1px solid rgba(242, 198, 122, 0.45); border-radius: 999px; overflow: hidden; }
+
+        @keyframes glowPulse {
+            0%, 100% { box-shadow: 0 0 14px rgba(245, 206, 125, 0.45), 0 0 26px rgba(235, 130, 185, 0.25); }
+            50% { box-shadow: 0 0 28px rgba(245, 206, 125, 0.9), 0 0 40px rgba(235, 130, 185, 0.55); }
+        }
+        @keyframes floatUp {
+            0% { transform: translateY(0) scale(0.9); opacity: 1; }
+            100% { transform: translateY(-110px) scale(1.3); opacity: 0; }
+        }
+        .floating-particle {
+            position: fixed; pointer-events: none; z-index: 65;
+            animation: floatUp 2.6s ease-out forwards;
+        }
+        @keyframes dmgFloat {
+            0% { transform: translate(-50%, 0) scale(0.85); opacity: 1; }
+            100% { transform: translate(-50%, -48px) scale(1.22); opacity: 0; }
+        }
+        .dmg-num {
+            position: absolute; left: 50%; top: 18%; pointer-events: none; z-index: 40;
+            font-weight: 900; font-size: 1.35rem; text-shadow: 0 2px 8px rgba(0,0,0,0.88);
+            animation: dmgFloat 0.95s ease-out forwards;
+        }
+        @keyframes shakeAnim {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-8px) rotate(-4deg); }
+            75% { transform: translateX(8px) rotate(4deg); }
+        }
+        .shake { animation: shakeAnim 0.28s ease-in-out; }
+        @keyframes toastIn {
+            0% { opacity: 0; transform: translate(-50%, -14px); }
+            14%, 86% { opacity: 1; transform: translate(-50%, 0); }
+            100% { opacity: 0; transform: translate(-50%, -10px); }
+        }
+        .toast-anim { animation: toastIn 3.4s ease forwards; }
+    </style>
+</head>
+<body>
+    <!-- Lienzo 3D -->
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Notificaciones Toast -->
+    <div id="toast-container" class="fixed top-3 left-1/2 -translate-x-1/2 z-50 pointer-events-none flex flex-col items-center gap-1.5 w-[92%] max-w-md"></div>
+
+    <!-- HUD Principal -->
+    <div id="hud" class="fixed inset-0 pointer-events-none z-10 hidden flex-col justify-between p-2.5 sm:p-4">
+        <!-- Fila Superior -->
+        <div class="flex justify-between items-start gap-2">
+            <!-- Panel de Susana (Gatita Blanca con Moño) -->
+            <div class="glass-panel p-2.5 sm:p-3.5 w-56 sm:w-72 pointer-events-auto">
+                <div class="flex items-center gap-2 mb-2">
+                    <div class="w-10 h-10 rounded-full bg-indigo-950/90 border border-pink-300/80 flex items-center justify-center shrink-0 overflow-hidden">
+                        <!-- Retrato SVG Susana: Gatita Blanca con Moño Rosa/Rojo -->
+                        <svg viewBox="0 0 64 64" class="w-9 h-9">
+                            <path d="M16 28 L12 10 L26 20 Z" fill="#ffffff" stroke="#d8cce8" stroke-width="1.6"/>
+                            <path d="M48 28 L52 10 L38 20 Z" fill="#ffffff" stroke="#d8cce8" stroke-width="1.6"/>
+                            <path d="M17 25 L15 15 L23 21 Z" fill="#ff9ec4"/>
+                            <path d="M47 25 L49 15 L41 21 Z" fill="#ff9ec4"/>
+                            <ellipse cx="32" cy="36" rx="18" ry="15" fill="#ffffff" stroke="#d8cce8" stroke-width="1.8"/>
+                            <!-- Moño rosa/rojo en la cabecita -->
+                            <path d="M22 17 L32 22 L22 26 Z M42 17 L32 22 L42 26 Z" fill="#f04a7e" stroke="#ffd1e2" stroke-width="1"/>
+                            <circle cx="32" cy="22" r="3" fill="#ff85ad"/>
+                            <!-- Ojitos tiernos -->
+                            <ellipse cx="25" cy="36" rx="3.4" ry="4.2" fill="#2a1b3d"/>
+                            <ellipse cx="39" cy="36" rx="3.4" ry="4.2" fill="#2a1b3d"/>
+                            <circle cx="26.2" cy="34.2" r="1.2" fill="#ffffff"/>
+                            <circle cx="40.2" cy="34.2" r="1.2" fill="#ffffff"/>
+                            <ellipse cx="19.5" cy="40" rx="2.6" ry="1.4" fill="#ffb3d1" opacity="0.8"/>
+                            <ellipse cx="44.5" cy="40" rx="2.6" ry="1.4" fill="#ffb3d1" opacity="0.8"/>
+                            <path d="M30 41 L34 41 L32 43.2 Z" fill="#ff7aa8"/>
+                            <path d="M28 45 Q32 48 36 45" stroke="#805e7a" stroke-width="1.3" fill="none" stroke-linecap="round"/>
+                        </svg>
+                    </div>
+                    <div class="min-w-0">
+                        <div class="font-title font-bold text-amber-200 text-sm sm:text-base leading-none">Susana</div>
+                        <div class="text-[10px] text-pink-200/95 mt-0.5">
+                            Niv. <span id="ui-level">1</span> · Val <span id="ui-atk">11</span> · Def <span id="ui-def">3</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Corazón (HP) -->
+                <div class="mb-1.5">
+                    <div class="flex justify-between text-[11px] font-bold text-rose-200 mb-0.5">
+                        <span>💗 Corazón (HP)</span>
+                        <span><span id="ui-hp">65</span>/<span id="ui-maxhp">65</span></span>
+                    </div>
+                    <div class="bar-bg h-2.5">
+                        <div id="bar-hp" class="h-full bg-gradient-to-r from-rose-600 via-pink-500 to-rose-300 transition-all duration-300" style="width:100%"></div>
+                    </div>
+                </div>
+
+                <!-- Calma (MP) -->
+                <div class="mb-1.5">
+                    <div class="flex justify-between text-[11px] font-bold text-violet-200 mb-0.5">
+                        <span>✨ Calma (MP)</span>
+                        <span><span id="ui-mp">35</span>/<span id="ui-maxmp">35</span></span>
+                    </div>
+                    <div class="bar-bg h-2">
+                        <div id="bar-mp" class="h-full bg-gradient-to-r from-indigo-500 via-purple-400 to-pink-300 transition-all duration-300" style="width:100%"></div>
+                    </div>
+                </div>
+
+                <!-- XP -->
+                <div class="mb-2">
+                    <div class="flex justify-between text-[10px] font-bold text-amber-200/85 mb-0.5">
+                        <span>🌟 Experiencia</span>
+                        <span><span id="ui-xp">0</span>/<span id="ui-nextxp">35</span></span>
+                    </div>
+                    <div class="bar-bg h-1.5">
+                        <div id="bar-xp" class="h-full bg-gradient-to-r from-amber-500 to-yellow-300 transition-all duration-300" style="width:0%"></div>
+                    </div>
+                </div>
+
+                <!-- Misión actual -->
+                <div class="text-[11px] text-amber-100/95 bg-black/30 rounded-lg px-2 py-1 mb-2 border border-pink-400/25">
+                    <span class="text-pink-300 font-bold">Misión:</span> <span id="ui-mission">Cocina platillos y busca la Llave 🔑</span>
+                </div>
+
+                <!-- Recetas, Cartitas y Reliquias -->
+                <div class="flex items-center justify-between text-xs pt-1 border-t border-amber-400/25">
+                    <div class="flex items-center gap-2">
+                        <span title="Platillos cocinados">🍳<strong id="ui-recipes" class="ml-0.5 text-amber-200">0</strong>/4</span>
+                        <span title="Cartitas del Corazón">💌<strong id="ui-letters" class="ml-0.5 text-pink-200">0</strong>/5</span>
+                    </div>
+                    <div class="flex items-center gap-1">
+                        <span id="icon-key" title="Llave de la Confianza" class="opacity-25 grayscale text-sm">🔑</span>
+                        <span id="icon-bow" title="Moño de Promesa (+5 DEF)" class="opacity-25 grayscale text-sm">🎀</span>
+                        <span id="icon-thread" title="Hilo Rojo del Corazón (+6 ATQ)" class="opacity-25 grayscale text-sm">🧵</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Minimapa y utilidades -->
+            <div class="flex flex-col items-end gap-2 pointer-events-auto">
+                <div class="glass-panel p-2 flex flex-col items-center">
+                    <canvas id="minimap-canvas" width="150" height="150" class="rounded-lg border border-amber-400/45 bg-[#0f0818] w-24 h-24 sm:w-32 sm:h-32"></canvas>
+                    <div class="text-[10px] text-amber-200/90 mt-1 font-bold tracking-wider">BRÚJULA · <span id="ui-compass">E</span></div>
+                </div>
+                <div class="flex flex-wrap justify-end gap-1.5 max-w-[235px]">
+                    <button id="btn-cam-mode" title="Cambiar 1ª / 3ª Persona (V)" class="pad-btn px-2 py-1 text-[11px] font-bold">👁️ 1ª Pers. [V]</button>
+                    <button id="btn-pointer-lock" title="Mirar moviendo el mouse (ESC para salir)" class="pad-btn px-2 py-1 text-[11px] font-bold">🖱️ Ratón Libre</button>
+                    <button id="btn-cookbook" title="Recetario de Amor" class="pad-btn px-2 py-1 text-[11px] font-bold">🍳 Recetas</button>
+                    <button id="btn-journal" title="Diario de Cartitas (M)" class="pad-btn px-2 py-1 text-[11px] font-bold">💌 Cartitas</button>
+                    <button id="btn-music" title="Cajita de música" class="pad-btn px-2 py-1 text-xs font-bold">🎵</button>
+                    <button id="btn-sfx" title="Sonidos" class="pad-btn px-2 py-1 text-xs font-bold">🔊</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Centro: Mira sutil e indicador interactivo -->
+        <div class="self-center flex flex-col items-center gap-2 pointer-events-none my-auto">
+            <div class="w-1.5 h-1.5 rounded-full bg-pink-200/80 shadow-[0_0_8px_#f7a8d8]"></div>
+            <div id="interact-prompt" class="hidden glass-panel px-4 py-1.5 text-xs sm:text-sm font-bold text-amber-200 pointer-events-auto cursor-pointer animate-bounce">
+                ✨ [E] / Tocar para interactuar
+            </div>
+        </div>
+
+        <!-- Parte Inferior: Controles táctiles + Registro -->
+        <div class="flex flex-col gap-2 w-full max-w-4xl mx-auto">
+            <div class="flex justify-between items-end gap-2 pointer-events-none">
+                <!-- Pad de movimiento -->
+                <div class="grid grid-cols-3 gap-1.5 pointer-events-auto">
+                    <button id="btn-turn-l" class="pad-btn w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center text-sm font-bold" aria-label="Girar izquierda">↺</button>
+                    <button id="btn-fwd" class="pad-btn w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center text-base font-bold" aria-label="Avanzar">▲</button>
+                    <button id="btn-turn-r" class="pad-btn w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center text-sm font-bold" aria-label="Girar derecha">↻</button>
+                    <button id="btn-strafe-l" class="pad-btn w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center text-base font-bold" aria-label="Paso izquierda">◀</button>
+                    <button id="btn-back" class="pad-btn w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center text-base font-bold" aria-label="Retroceder">▼</button>
+                    <button id="btn-strafe-r" class="pad-btn w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center text-base font-bold" aria-label="Paso derecha">▶</button>
+                </div>
+
+                <!-- Acciones rápidas -->
+                <div class="flex flex-col sm:flex-row gap-1.5 pointer-events-auto">
+                    <button id="btn-interact-mobile" class="gold-btn px-3.5 py-2 text-xs sm:text-sm flex items-center gap-1.5">
+                        <span>✨</span> <span>Interactuar [E]</span>
+                    </button>
+                    <button id="btn-meow" class="rose-btn px-3 py-2 text-xs sm:text-sm flex items-center gap-1">
+                        <span>🐾</span> <span>Maullar</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Registro -->
+            <div class="glass-panel px-3.5 py-2 pointer-events-auto">
+                <p id="rpg-log" class="text-xs sm:text-sm text-purple-100 leading-snug min-h-[2.1rem]">
+                    Susana entra al jardín nocturno. Pulsa <strong>V</strong> para alternar entre 1ª y 3ª persona, busca los <strong>fogoncitos 🍳</strong> para cocinar mejoras y rescata a tu Gatote Negro.
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Minijuegos de Cocina -->
+    <div id="cooking-modal" class="fixed inset-0 z-30 hidden items-center justify-center bg-black/78 backdrop-blur-sm p-3">
+        <div class="glass-panel w-full max-w-lg p-4 sm:p-5 text-center relative">
+            <div class="flex items-center justify-between mb-1">
+                <span class="text-[11px] uppercase tracking-widest text-amber-300 font-bold">🔥 Fogoncito Acogedor</span>
+                <button id="btn-close-cooking" class="pad-btn px-2.5 py-0.5 text-xs font-bold">✕ Salir</button>
+            </div>
+            <h2 id="cook-title" class="font-title text-2xl font-bold text-amber-100 mb-1">Chocolate con Queso</h2>
+            <p id="cook-subtitle" class="text-xs text-pink-200/95 mb-3"></p>
+
+            <!-- Área interactiva del minijuego -->
+            <div id="cook-stage" class="bg-[#170e26]/90 border border-amber-400/40 rounded-2xl p-3 sm:p-4 min-h-[245px] flex flex-col items-center justify-center relative overflow-hidden"></div>
+
+            <!-- Barra de progreso general del minijuego -->
+            <div class="mt-3">
+                <div class="flex justify-between text-xs font-bold text-amber-200 mb-1">
+                    <span id="cook-progress-label">Progreso del platillo</span>
+                    <span id="cook-progress-pct">0%</span>
+                </div>
+                <div class="bar-bg h-3">
+                    <div id="cook-progress-bar" class="h-full bg-gradient-to-r from-amber-500 via-orange-400 to-yellow-300 transition-all duration-150" style="width:0%"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Combate RPG -->
+    <div id="combat-modal" class="fixed inset-0 z-30 hidden items-center justify-center bg-black/74 backdrop-blur-sm p-3">
+        <div class="glass-panel w-full max-w-lg p-4 sm:p-5 text-center relative overflow-hidden">
+            <div id="combat-flash" class="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-200"></div>
+
+            <div id="enemy-tag" class="text-[11px] uppercase tracking-widest text-pink-300 font-bold mb-0.5">Sombra del Corazón</div>
+            <h2 id="enemy-name" class="font-title text-2xl font-bold text-amber-100 mb-2">Los Celos</h2>
+
+            <!-- Escenario: Susana (blanca con moño) vs Sombra -->
+            <div class="flex items-center justify-around gap-3 my-2">
+                <div class="flex flex-col items-center">
+                    <div id="susana-combat-box" class="w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-indigo-950/85 border-2 border-pink-300/80 flex items-center justify-center shadow-inner">
+                        <svg viewBox="0 0 64 64" class="w-16 h-16 sm:w-20 sm:h-20">
+                            <path d="M16 28 L12 10 L26 20 Z" fill="#ffffff" stroke="#d8cce8" stroke-width="1.6"/>
+                            <path d="M48 28 L52 10 L38 20 Z" fill="#ffffff" stroke="#d8cce8" stroke-width="1.6"/>
+                            <path d="M17 25 L15 15 L23 21 Z" fill="#ff9ec4"/>
+                            <path d="M47 25 L49 15 L41 21 Z" fill="#ff9ec4"/>
+                            <ellipse cx="32" cy="36" rx="18" ry="15" fill="#ffffff" stroke="#d8cce8" stroke-width="1.8"/>
+                            <path d="M22 17 L32 22 L22 26 Z M42 17 L32 22 L42 26 Z" fill="#f04a7e" stroke="#ffd1e2" stroke-width="1"/>
+                            <circle cx="32" cy="22" r="3" fill="#ff85ad"/>
+                            <ellipse cx="25" cy="36" rx="3.4" ry="4.2" fill="#2a1b3d"/>
+                            <ellipse cx="39" cy="36" rx="3.4" ry="4.2" fill="#2a1b3d"/>
+                            <circle cx="26.2" cy="34.2" r="1.2" fill="#ffffff"/>
+                            <circle cx="40.2" cy="34.2" r="1.2" fill="#ffffff"/>
+                            <path d="M30 41 L34 41 L32 43.2 Z" fill="#ff7aa8"/>
+                            <path d="M28 45 Q32 48 36 45" stroke="#805e7a" stroke-width="1.3" fill="none"/>
+                        </svg>
+                    </div>
+                    <span class="text-[11px] font-bold text-pink-200 mt-1">Susana</span>
+                    <span id="susana-buff-tag" class="text-[10px] text-amber-300 h-3.5"></span>
+                </div>
+
+                <div class="flex flex-col items-center relative">
+                    <div id="enemy-art-wrap" class="relative w-28 h-28 sm:w-32 sm:h-32 rounded-full bg-black/45 border-2 border-amber-400/60 flex items-center justify-center shadow-inner overflow-visible">
+                        <div id="enemy-art" class="w-24 h-24 sm:w-28 sm:h-28 flex items-center justify-center"></div>
+                    </div>
+                    <span id="enemy-status" class="text-[11px] font-bold text-fuchsia-300 h-4 mt-1"></span>
+                </div>
+            </div>
+
+            <!-- Barra HP Enemigo -->
+            <div class="max-w-xs mx-auto mb-2">
+                <div class="flex justify-between text-xs font-bold text-amber-200 mb-0.5">
+                    <span>Fuerza de la sombra</span>
+                    <span><span id="enemy-hp">30</span>/<span id="enemy-maxhp">30</span></span>
+                </div>
+                <div class="bar-bg h-3">
+                    <div id="enemy-hp-bar" class="h-full bg-gradient-to-r from-amber-500 to-rose-400 transition-all duration-300" style="width:100%"></div>
+                </div>
+            </div>
+
+            <div id="enemy-quote" class="text-xs italic text-pink-200/95 mb-1.5 min-h-[1.2rem]"></div>
+            <p id="combat-log" class="text-xs sm:text-sm text-purple-100 min-h-[2.6rem] mb-3 bg-black/35 rounded-xl p-2 border border-pink-400/30">
+                ¿Cómo responderá Susana?
+            </p>
+
+            <!-- Habilidades -->
+            <div class="grid grid-cols-2 gap-2">
+                <button id="cmd-hug" class="gold-btn py-2 text-xs sm:text-sm">🐾 Abrazo Valiente</button>
+                <button id="cmd-words" class="rose-btn py-2 text-xs sm:text-sm">💌 Palabras Bonitas (8 MP)</button>
+                <button id="cmd-purr" class="rose-btn py-2 text-xs sm:text-sm">💗 Ronroneo Calma (10 MP)</button>
+                <button id="cmd-trust" class="rose-btn py-2 text-xs sm:text-sm">✨ Confianza Pura (14 MP)</button>
+            </div>
+
+            <!-- Submenú Comidita / Objetos -->
+            <div id="combat-food-panel" class="hidden grid-cols-2 gap-1.5 mt-2 bg-black/35 p-2 rounded-xl border border-amber-400/35"></div>
+
+            <div class="flex items-center justify-center gap-4 mt-2.5">
+                <button id="btn-toggle-food" class="pad-btn px-3 py-1 text-xs font-bold">🍲 Comidita / Objetos</button>
+                <button id="cmd-flee" class="text-xs text-purple-300/85 hover:text-amber-200 underline font-semibold">💨 Alejarse por ahora</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Recetario de Amor -->
+    <div id="cookbook-modal" class="fixed inset-0 z-30 hidden items-center justify-center bg-black/68 backdrop-blur-sm p-4">
+        <div class="glass-panel w-full max-w-md p-5">
+            <div class="flex items-center justify-between mb-3">
+                <h3 class="font-title text-xl text-amber-200 font-bold">🍳 Recetario de Susana</h3>
+                <button id="btn-close-cookbook" class="pad-btn px-2.5 py-1 text-xs font-bold">✕</button>
+            </div>
+            <div id="cookbook-list" class="space-y-2.5 text-xs sm:text-sm text-purple-100/95 max-h-72 overflow-y-auto pr-1"></div>
+        </div>
+    </div>
+
+    <!-- Modal Diario de Cartitas -->
+    <div id="journal-modal" class="fixed inset-0 z-30 hidden items-center justify-center bg-black/68 backdrop-blur-sm p-4">
+        <div class="glass-panel w-full max-w-md p-5">
+            <div class="flex items-center justify-between mb-3">
+                <h3 class="font-title text-xl text-amber-200 font-bold">💌 Cartitas del Corazón</h3>
+                <button id="btn-close-journal" class="pad-btn px-2.5 py-1 text-xs font-bold">✕</button>
+            </div>
+            <div id="journal-list" class="space-y-2.5 text-xs sm:text-sm text-purple-100/95 max-h-72 overflow-y-auto pr-1"></div>
+        </div>
+    </div>
+
+    <!-- Modal Gran Final Romántico -->
+    <div id="reunion-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/78 backdrop-blur-sm p-4">
+        <div class="glass-panel max-w-lg w-full p-5 sm:p-7 text-center">
+            <!-- Ilustración SVG: Gatita blanca con moño abrazando a su Gatote negro bajo la luna -->
+            <div class="flex justify-center mb-2">
+                <svg viewBox="0 0 220 120" class="w-52 h-28 drop-shadow-[0_0_20px_rgba(255,190,220,0.55)]">
+                    <circle cx="110" cy="48" r="36" fill="#fff3cc" opacity="0.9"/>
+                    <circle cx="110" cy="48" r="46" fill="#ffe6f2" opacity="0.2"/>
+                    <!-- Corazoncito flotando -->
+                    <path d="M110 38 C104 30 94 33 98 42 C101 47 110 53 110 53 C110 53 119 47 122 42 C126 33 116 30 110 38 Z" fill="#ff5e9c"/>
+                    <!-- Gatote Negro (derecha) -->
+                    <ellipse cx="136" cy="86" rx="28" ry="24" fill="#17141f" stroke="#4c3e66" stroke-width="1.8"/>
+                    <path d="M116 68 L112 46 L128 58 Z M156 68 L160 46 L144 58 Z" fill="#17141f" stroke="#4c3e66" stroke-width="1.5"/>
+                    <circle cx="136" cy="70" r="20" fill="#17141f" stroke="#4c3e66" stroke-width="1.5"/>
+                    <ellipse cx="129" cy="68" rx="3.5" ry="4" fill="#ffcb57"/>
+                    <ellipse cx="143" cy="68" rx="3.5" ry="4" fill="#ffcb57"/>
+                    <path d="M132 76 Q136 80 140 76" stroke="#ff9ec4" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+                    <!-- Gatita Blanca Susana con Moño (izquierda, abrazándolo) -->
+                    <ellipse cx="86" cy="90" rx="22" ry="20" fill="#ffffff" stroke="#e2d4f0" stroke-width="1.8"/>
+                    <path d="M68 74 L65 56 L79 66 Z M104 74 L107 56 L93 66 Z" fill="#ffffff" stroke="#e2d4f0" stroke-width="1.5"/>
+                    <circle cx="86" cy="76" r="17" fill="#ffffff" stroke="#e2d4f0" stroke-width="1.5"/>
+                    <path d="M77 60 L86 64 L77 68 Z M95 60 L86 64 L95 68 Z" fill="#f04a7e"/>
+                    <circle cx="86" cy="64" r="2.8" fill="#ff94b8"/>
+                    <path d="M78 75 Q81 72 84 75 M88 75 Q91 72 94 75" stroke="#2a1b3d" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+                    <path d="M84 80 Q86 83 88 80" stroke="#ff7aa8" stroke-width="1.5" fill="none"/>
+                </svg>
+            </div>
+            <h2 class="font-display text-2xl sm:text-3xl font-bold text-amber-200 mb-2">¡Por fin juntos bajo la luna!</h2>
+            <div id="reunion-dialogue" class="space-y-2.5 text-left bg-black/35 rounded-xl p-3.5 border border-pink-400/35 mb-4 text-xs sm:text-sm leading-relaxed"></div>
+            <div id="reunion-stats" class="text-xs text-amber-300 mb-4"></div>
+            <div class="flex flex-col sm:flex-row justify-center gap-2.5">
+                <button id="btn-keep-walking" class="gold-btn px-5 py-2.5 text-sm">🌙 Seguir paseando juntos</button>
+                <button id="btn-replay" class="rose-btn px-5 py-2.5 text-sm">🔄 Volver a jugar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Derrota -->
+    <div id="defeat-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/78 backdrop-blur-sm p-4">
+        <div class="glass-panel max-w-md w-full p-6 text-center">
+            <div class="text-5xl mb-2">😿🌙</div>
+            <h2 class="font-display text-2xl font-bold text-amber-200 mb-2">Un pequeño respiro</h2>
+            <p class="text-sm text-purple-100/90 mb-5 leading-relaxed">
+                Las sombras fueron muy fuertes por un momento, pero el cariño de Susana nunca se rinde. ¡Cocina algo rico para fortalecerse e inténtalo de nuevo!
+            </p>
+            <button id="btn-retry" class="gold-btn px-8 py-3 text-base">Intentar de nuevo</button>
+        </div>
+    </div>
+
+    <!-- Pantalla de Inicio -->
+    <div id="start-screen" class="fixed inset-0 z-40 flex items-center justify-center bg-[#0b0616]/92 backdrop-blur-sm p-4">
+        <div class="glass-panel max-w-lg w-full p-5 sm:p-7 text-center">
+            <!-- Ilustración SVG de Portada: Susana (blanca con moño) y Gatote Triste (negro) -->
+            <div class="flex justify-center mb-2">
+                <svg viewBox="0 0 220 105" class="w-56 h-28 drop-shadow-[0_0_18px_rgba(245,190,220,0.45)]">
+                    <!-- Susana (izquierda, gatita blanca con moño) -->
+                    <path d="M44 48 L39 24 L58 38 Z M84 48 L89 24 L70 38 Z" fill="#ffffff" stroke="#d8cce8" stroke-width="1.6"/>
+                    <path d="M46 44 L43 31 L54 39 Z M82 44 L85 31 L74 39 Z" fill="#ff9ec4"/>
+                    <ellipse cx="64" cy="58" rx="24" ry="20" fill="#ffffff" stroke="#d8cce8" stroke-width="1.8"/>
+                    <path d="M52 34 L64 40 L52 46 Z M76 34 L64 40 L76 46 Z" fill="#f04a7e" stroke="#ffd1e2" stroke-width="1.2"/>
+                    <circle cx="64" cy="40" r="3.6" fill="#ff8eb3"/>
+                    <ellipse cx="55" cy="57" rx="3.8" ry="4.6" fill="#2a1b3d"/>
+                    <ellipse cx="73" cy="57" rx="3.8" ry="4.6" fill="#2a1b3d"/>
+                    <circle cx="56.5" cy="55" r="1.4" fill="#fff"/>
+                    <circle cx="74.5" cy="55" r="1.4" fill="#fff"/>
+                    <path d="M62 63 L66 63 L64 66 Z" fill="#ff7aa8"/>
+                    <!-- Corazón en medio -->
+                    <path d="M110 50 C104 42 94 45 98 54 C101 59 110 65 110 65 C110 65 119 59 122 54 C126 45 116 42 110 50 Z" fill="#ff66a3"/>
+                    <!-- Gatote Triste (derecha, gato negro grande con lagrimita) -->
+                    <path d="M132 46 L124 28 L144 36 Z M178 46 L186 28 L166 36 Z" fill="#17141f" stroke="#5c4b7a" stroke-width="1.6"/>
+                    <ellipse cx="155" cy="58" rx="26" ry="22" fill="#17141f" stroke="#5c4b7a" stroke-width="1.8"/>
+                    <ellipse cx="145" cy="56" rx="4.4" ry="5.2" fill="#ffcb57"/>
+                    <ellipse cx="165" cy="56" rx="4.4" ry="5.2" fill="#ffcb57"/>
+                    <circle cx="145" cy="56" r="2.1" fill="#120a1a"/>
+                    <circle cx="165" cy="56" r="2.1" fill="#120a1a"/>
+                    <circle cx="144" cy="65" r="2.6" fill="#7fd8ff"/>
+                    <path d="M150 67 Q155 63 160 67" stroke="#b39ddb" stroke-width="1.6" fill="none"/>
+                </svg>
+            </div>
+            <h1 class="font-display text-2xl sm:text-3xl font-black text-amber-200 tracking-wide mb-1">Susana y su Gatote Triste</h1>
+            <h2 class="font-title text-xs sm:text-sm text-pink-300 tracking-widest uppercase mb-3">Sabores del Corazón</h2>
+            <p class="text-xs sm:text-sm text-purple-100/90 leading-relaxed mb-4">
+                Eres <strong>Susana</strong>, una valiente gatita blanca con moño. Recorre el jardín nocturno en 3D, cocina platillos llenos de cariño en los <strong>fogoncitos 🍳</strong> (Chocolate con Queso, Huevos Revueltos, Atún con Tomate y Lasaña) para hacerte más fuerte, vence a las sombras emocionales y abraza a tu <strong>Gatote Negro Triste</strong>.
+            </p>
+            <div class="grid grid-cols-2 gap-1.5 text-[11px] sm:text-xs text-amber-200/90 bg-black/35 rounded-xl p-3 mb-5 border border-pink-400/30 text-left">
+                <div>⌨️ <strong>WASD / ↑↓:</strong> Caminar adonde miras</div>
+                <div>🖱️ <strong>Arrastrar / ←→:</strong> Mirar 360°</div>
+                <div>👁️ <strong>V:</strong> 1ª Persona / 3ª Persona</div>
+                <div>✨ <strong>E / Espacio:</strong> Cocinar / Abrir</div>
+            </div>
+            <button id="btn-start" class="gold-btn px-10 py-3 text-base sm:text-lg w-full sm:w-auto" style="animation: glowPulse 2.4s infinite;">
+                Comenzar Aventura
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // ============================================================
+        // 1. AUDIO SINTETIZADO (Web Audio API: Cajita de Música + Cocina + RPG)
+        // ============================================================
+        const AudioSys = {
+            ctx: null, sfxOn: true, musicOn: true, musicTimer: null, stepIdx: 0,
+            melody: [
+                523.25, 0, 659.25, 0, 783.99, 0, 659.25, 0,
+                587.33, 0, 698.46, 0, 880.00, 0, 783.99, 0,
+                523.25, 0, 659.25, 0, 783.99, 0, 987.77, 0,
+                880.00, 0, 783.99, 0, 659.25, 0, 0, 0
+            ],
+            init() {
+                if (!this.ctx) {
+                    const AC = window.AudioContext || window.webkitAudioContext;
+                    if (AC) this.ctx = new AC();
+                }
+                if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+                if (!this.musicTimer) this.startMusicLoop();
+            },
+            tone(f1, f2, dur, type = 'sine', vol = 0.08, delay = 0) {
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime + delay;
+                const o = this.ctx.createOscillator();
+                const g = this.ctx.createGain();
+                o.type = type;
+                o.frequency.setValueAtTime(f1, now);
+                o.frequency.exponentialRampToValueAtTime(Math.max(40, f2), now + dur);
+                g.gain.setValueAtTime(0.0001, now);
+                g.gain.linearRampToValueAtTime(vol, now + 0.02);
+                g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+                o.connect(g); g.connect(this.ctx.destination);
+                o.start(now); o.stop(now + dur + 0.03);
+            },
+            startMusicLoop() {
+                this.musicTimer = setInterval(() => {
+                    if (!this.musicOn || !this.ctx || !gameStarted) return;
+                    const f = this.melody[this.stepIdx % this.melody.length];
+                    if (f > 0) {
+                        this.tone(f, f * 0.998, 0.56, 'sine', 0.024, 0);
+                        this.tone(f * 2, f * 1.99, 0.24, 'triangle', 0.007, 0.01);
+                    }
+                    this.stepIdx++;
+                }, 320);
+            },
+            sfx(name) {
+                if (!this.sfxOn) return;
+                this.init();
+                if (name === 'step') this.tone(115, 65, 0.06, 'triangle', 0.038);
+                else if (name === 'meow') {
+                    this.tone(590, 820, 0.15, 'triangle', 0.085, 0);
+                    this.tone(820, 540, 0.24, 'sine', 0.08, 0.14);
+                } else if (name === 'meowSad') {
+                    this.tone(290, 330, 0.22, 'triangle', 0.095, 0);
+                    this.tone(330, 210, 0.42, 'sine', 0.095, 0.2);
+                } else if (name === 'crack') {
+                    this.tone(420, 140, 0.07, 'square', 0.07, 0);
+                    this.tone(680, 260, 0.06, 'triangle', 0.06, 0.05);
+                } else if (name === 'chop') {
+                    this.tone(300, 95, 0.06, 'triangle', 0.085);
+                } else if (name === 'sizzle') {
+                    this.tone(880, 620, 0.09, 'sawtooth', 0.035);
+                } else if (name === 'ding') {
+                    this.tone(1046, 1050, 0.45, 'sine', 0.11, 0);
+                    this.tone(1318, 1322, 0.55, 'triangle', 0.09, 0.12);
+                } else if (name === 'chest') {
+                    [523, 659, 784, 1046].forEach((n, i) => this.tone(n, n * 1.01, 0.24, 'triangle', 0.09, i * 0.09));
+                } else if (name === 'letter') {
+                    [659, 784, 987].forEach((n, i) => this.tone(n, n * 1.01, 0.25, 'sine', 0.08, i * 0.1));
+                } else if (name === 'heal') {
+                    [440, 554, 659, 880].forEach((n, i) => this.tone(n, n * 1.02, 0.28, 'sine', 0.08, i * 0.08));
+                } else if (name === 'hit') {
+                    this.tone(240, 70, 0.14, 'sawtooth', 0.1);
+                } else if (name === 'magic') {
+                    this.tone(720, 320, 0.26, 'sine', 0.1);
+                    this.tone(1040, 520, 0.22, 'triangle', 0.07, 0.04);
+                } else if (name === 'fanfare') {
+                    [523, 659, 784, 987, 1046, 1318, 1568].forEach((n, i) => this.tone(n, n * 1.01, 0.44, 'triangle', 0.1, i * 0.14));
+                }
+            }
+        };
+
+        // ============================================================
+        // 2. TEXTURAS PROCEDURALES (Canvas)
+        // ============================================================
+        function texLunarStone() {
+            const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#241c33'; ctx.fillRect(0, 0, 256, 256);
+            for (let r = 0; r < 4; r++) {
+                const off = (r % 2) * 64;
+                for (let col = -1; col < 3; col++) {
+                    const v = 54 + Math.floor(Math.random() * 24);
+                    ctx.fillStyle = `rgb(${v + 8}, ${v + 3}, ${v + 22})`;
+                    ctx.fillRect(col * 128 + off + 3, r * 64 + 3, 122, 58);
+                }
+            }
+            ctx.strokeStyle = 'rgba(242, 198, 122, 0.2)'; ctx.lineWidth = 3;
+            ctx.beginPath(); ctx.moveTo(64, 240); ctx.lineTo(64, 120);
+            ctx.quadraticCurveTo(128, 30, 192, 120); ctx.lineTo(192, 240); ctx.stroke();
+            for (let i = 0; i < 130; i++) {
+                ctx.fillStyle = `rgba(${34 + Math.random()*22}, ${78 + Math.random()*36}, ${60}, 0.45)`;
+                ctx.beginPath(); ctx.arc(Math.random()*256, 180 + Math.random()*76, 2 + Math.random()*6, 0, Math.PI*2); ctx.fill();
+            }
+            return new THREE.CanvasTexture(c);
+        }
+
+        function texDarkHedge() {
+            const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#17242f'; ctx.fillRect(0, 0, 256, 256);
+            for (let i = 0; i < 780; i++) {
+                ctx.fillStyle = `rgb(${22 + Math.random()*22}, ${42 + Math.random()*42}, ${46 + Math.random()*28})`;
+                ctx.beginPath(); ctx.arc(Math.random()*256, Math.random()*256, 3 + Math.random()*7, 0, Math.PI*2); ctx.fill();
+            }
+            const roses = ['#ff94c8', '#d285ff', '#ffadc8', '#ffe082'];
+            for (let i = 0; i < 40; i++) {
+                ctx.fillStyle = roses[i % roses.length];
+                ctx.beginPath(); ctx.arc(Math.random()*256, Math.random()*256, 3 + Math.random()*2.5, 0, Math.PI*2); ctx.fill();
+            }
+            return new THREE.CanvasTexture(c);
+        }
+
+        function texCobbleFloor() {
+            const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#161024'; ctx.fillRect(0, 0, 256, 256);
+            for (let y = 0; y < 256; y += 64) {
+                for (let x = 0; x < 256; x += 64) {
+                    const v = 38 + Math.floor(Math.random() * 18);
+                    ctx.fillStyle = `rgb(${v + 6}, ${v + 2}, ${v + 18})`;
+                    ctx.fillRect(x + 3, y + 3, 58, 58);
+                }
+            }
+            const t = new THREE.CanvasTexture(c);
+            t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.RepeatWrapping;
+            return t;
+        }
+
+        function texGlow(color = 'rgba(255,215,140,0.85)') {
+            const c = document.createElement('canvas'); c.width = 128; c.height = 128;
+            const ctx = c.getContext('2d');
+            const g = ctx.createRadialGradient(64, 64, 4, 64, 64, 62);
+            g.addColorStop(0, color);
+            g.addColorStop(0.45, color.replace(/0\.\d+\)/, '0.28)'));
+            g.addColorStop(1, 'rgba(0,0,0,0)');
+            ctx.fillStyle = g; ctx.fillRect(0, 0, 128, 128);
+            return new THREE.CanvasTexture(c);
+        }
+
+        // ============================================================
+        // 3. RETRATOS SVG DE LAS 5 SOMBRAS EMOCIONALES
+        // ============================================================
+        const ENEMY_SVGS = {
+            celos: `<svg viewBox="0 0 110 110" class="w-24 h-24">
+                <path d="M22 44 L14 14 L42 30 Z M88 44 L96 14 L68 30 Z" fill="#0f3d2e" stroke="#45e8a4" stroke-width="2"/>
+                <ellipse cx="55" cy="58" rx="30" ry="26" fill="#0d2e24" stroke="#45e8a4" stroke-width="2.5"/>
+                <path d="M35 48 L48 54 L36 58 Z M75 48 L62 54 L74 58 Z" fill="#7dffb3"/>
+                <path d="M40 72 Q55 64 70 72" stroke="#45e8a4" stroke-width="2.5" fill="none"/>
+            </svg>`,
+            vacio: `<svg viewBox="0 0 110 110" class="w-24 h-24">
+                <ellipse cx="55" cy="56" rx="32" ry="36" fill="#14111f" stroke="#9b87c7" stroke-width="2.2"/>
+                <path d="M55 56 m-20 0 a20 20 0 1 1 40 0 a14 14 0 1 1 -28 0 a8 8 0 1 1 16 0" stroke="#c3a6ff" stroke-width="2.4" fill="none"/>
+                <circle cx="42" cy="30" r="2.5" fill="#9f91bf"/><circle cx="68" cy="30" r="2.5" fill="#9f91bf"/>
+            </svg>`,
+            duda: `<svg viewBox="0 0 110 110" class="w-24 h-24">
+                <circle cx="55" cy="55" r="34" fill="#18234a" stroke="#759eff" stroke-width="2.2"/>
+                <text x="55" y="66" text-anchor="middle" fill="#e0ecff" font-size="38" font-weight="bold">?</text>
+            </svg>`,
+            silencio: `<svg viewBox="0 0 110 110" class="w-24 h-24">
+                <polygon points="55,14 86,44 74,90 36,90 24,44" fill="#19334d" stroke="#8ce6ff" stroke-width="2.4"/>
+                <line x1="38" y1="50" x2="48" y2="50" stroke="#c7f6ff" stroke-width="3"/>
+                <line x1="62" y1="50" x2="72" y2="50" stroke="#c7f6ff" stroke-width="3"/>
+                <line x1="42" y1="68" x2="68" y2="68" stroke="#8ce6ff" stroke-width="2.5"/>
+            </svg>`,
+            soledad: `<svg viewBox="0 0 110 110" class="w-24 h-24">
+                <path d="M26 32 L34 14 L46 28 L55 10 L64 28 L76 14 L84 32" stroke="#d49cff" stroke-width="2.8" fill="none"/>
+                <ellipse cx="55" cy="60" rx="32" ry="30" fill="#160a24" stroke="#c97aff" stroke-width="2.6"/>
+                <ellipse cx="43" cy="54" rx="5" ry="6" fill="#ff73a8"/>
+                <ellipse cx="67" cy="54" rx="5" ry="6" fill="#ff73a8"/>
+                <path d="M43 62 Q40 74 43 82 M67 62 Q70 74 67 82" stroke="#a66bff" stroke-width="3.2" fill="none" stroke-linecap="round"/>
+            </svg>`
+        };
+
+        // ============================================================
+        // 4. MAPA 15x15 (100% ACCESIBLE, SANTUARIO SELLADO POR PUERTA)
+        // ============================================================
+        const TILE = 4;
+        const MAP_TEMPLATE = [
+            [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+            [1,0,0,0,2,0,0,0,0,0,2,0,0,0,1],
+            [1,0,2,0,2,0,1,1,1,0,2,0,2,0,1],
+            [1,0,2,0,0,0,0,0,1,0,0,0,2,0,1],
+            [1,0,1,1,1,2,1,0,2,2,1,0,0,0,1],
+            [1,0,0,0,0,0,1,0,0,0,1,0,2,0,1],
+            [1,2,2,0,2,0,1,1,0,2,2,0,2,0,1],
+            [1,0,0,0,2,0,0,0,0,0,0,0,0,0,1],
+            [1,0,1,1,1,2,2,1,1,2,1,0,1,0,1],
+            [1,0,0,0,0,0,0,0,1,0,0,0,1,0,1],
+            [1,0,2,2,1,0,1,0,1,1,1,1,1,1,1],
+            [1,0,0,0,1,0,1,0,3,0,0,0,0,0,1],
+            [1,1,1,0,1,0,1,1,1,1,0,0,0,0,1],
+            [1,0,0,0,0,0,0,0,1,1,0,0,0,0,1],
+            [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]
+        ];
+        const MAP_SIZE = MAP_TEMPLATE.length;
+
+        let map = [], visited = [];
+        let gameStarted = false, inCombat = false, inCooking = false, rescued = false;
+        let thirdPerson = false;
+        let meowPulse = 0;
+
+        // ============================================================
+        // 5. ESTADO DE SUSANA (GATITA BLANCA CON MOÑO)
+        // ============================================================
+        const player = {
+            x: TILE, z: TILE, yaw: -Math.PI / 2, pitch: 0,
+            radius: 0.65, speed: 5.6, turnSpeed: 2.25,
+            bobPhase: 0, stepAccum: 0,
+            level: 1, hp: 65, maxHp: 65, mp: 35, maxMp: 35,
+            xp: 0, nextXp: 35, atk: 11, def: 3, critChance: 0.1,
+            foods: { chocolate: 0, huevos: 0, atun: 0, lasana: 0 },
+            cooked: { chocolate: false, huevos: false, atun: false, lasana: false },
+            hasKey: false, hasBow: false, hasThread: false,
+            letters: [], defeated: 0, bossDefeated: false
+        };
+
+        const FOOD_META = {
+            chocolate: { name: 'Chocolate con Queso', emoji: '☕🧀', desc: '+45 HP y +20 MP', hp: 45, mp: 20, upgrade: '+25 Corazón Máx, +15 Calma Máx, +4 DEF ("Abrigo del Alma")' },
+            huevos:    { name: 'Huevos Revueltos', emoji: '🍳', desc: '+35 HP y +30% ATQ (2t)', hp: 35, mp: 0, buff: true, upgrade: '+6 Valentía (ATQ), +15 Corazón Máx ("Energía de Mañana Contigo")' },
+            atun:      { name: 'Atún con Tomate', emoji: '🐟🍅', desc: '+40 HP y +30 MP', hp: 40, mp: 30, upgrade: '+7 Valentía, +20 Calma Máx, +15% Crítico ("Favorito de Gatitos")' },
+            lasana:    { name: 'Lasaña Casera', emoji: '🍝', desc: 'Restaura casi todo HP y MP', hp: 120, mp: 60, upgrade: '+35 Corazón, +8 Valentía, +6 DEF, +25 Calma ("Banquete del Corazón")' }
+        };
+
+        const MAX_PITCH = (42 * Math.PI) / 180;
+        const keys = {};
+        const touchMove = { fwd: false, back: false, left: false, right: false, turnL: false, turnR: false };
+        let isDragging = false, lastX = 0, lastY = 0, activeTouchId = null;
+
+        let objects = [], nearbyInteractable = null;
+        let currentEnemy = null, enemyAtkDebuff = 0, susanaBuffTurns = 0;
+        let doorMesh = null, sadCatGroup = null, sadCatEars = [], sadCatTear = null, sadCatAura = null;
+        let susana3D = null, susanaTail = null, fpPawsGroup = null;
+        let fireflies = null, petals = null, lanternLights = [], cookingFires = [], cookingSteams = [], fountainParticles = null, heart3DGroup = null;
+
+        let scene, camera, renderer, worldGroup, playerLight;
+        const canvas = document.getElementById('game-canvas');
+        const miniCanvas = document.getElementById('minimap-canvas');
+        const miniCtx = miniCanvas.getContext('2d');
+
+        function showToast(msg) {
+            const box = document.getElementById('toast-container');
+            const el = document.createElement('div');
+            el.className = 'glass-panel px-4 py-2 text-xs sm:text-sm font-bold text-amber-100 text-center toast-anim';
+            el.innerHTML = msg;
+            box.appendChild(el);
+            setTimeout(() => el.remove(), 3500);
+        }
+
+        // ============================================================
+        // 6. ESCENA THREE.JS + MODELOS 3D (SUSANA BLANCA Y GATOTE NEGRO)
+        // ============================================================
+        function buildSusana3D() {
+            const g = new THREE.Group();
+            const whiteFur = new THREE.MeshStandardMaterial({ color: 0xfdfaff, roughness: 0.75 });
+            const pinkMat = new THREE.MeshStandardMaterial({ color: 0xff8cb8, roughness: 0.6 });
+            const bowMat = new THREE.MeshStandardMaterial({ color: 0xf03e78, roughness: 0.45, emissive: 0x4a0b22, emissiveIntensity: 0.35 });
+
+            // Cuerpo
+            const body = new THREE.Mesh(new THREE.SphereGeometry(0.45, 14, 12), whiteFur);
+            body.scale.set(0.95, 0.85, 1.25); body.position.set(0, 0.48, 0); g.add(body);
+            // Cabeza
+            const head = new THREE.Mesh(new THREE.SphereGeometry(0.38, 16, 14), whiteFur);
+            head.position.set(0, 0.94, -0.22); g.add(head);
+            // Orejitas blancas con interior rosa
+            [-1, 1].forEach(s => {
+                const ear = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.3, 4), whiteFur);
+                ear.position.set(s * 0.22, 1.28, -0.22); ear.rotation.z = s * -0.22; g.add(ear);
+                const inner = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.18, 4), pinkMat);
+                inner.position.set(s * 0.22, 1.26, -0.26); inner.rotation.z = s * -0.22; g.add(inner);
+            });
+            // Moño rosa/rojo en la cabecita
+            const bowL = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.22, 4), bowMat);
+            bowL.position.set(-0.12, 1.32, -0.24); bowL.rotation.z = Math.PI / 2; g.add(bowL);
+            const bowR = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.22, 4), bowMat);
+            bowR.position.set(0.12, 1.32, -0.24); bowR.rotation.z = -Math.PI / 2; g.add(bowR);
+            const bowC = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 8), pinkMat);
+            bowC.position.set(0, 1.32, -0.24); g.add(bowC);
+            // Colita blanca animada
+            susanaTail = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 0.65, 8), whiteFur);
+            susanaTail.position.set(0, 0.62, 0.56); susanaTail.rotation.x = 0.65; g.add(susanaTail);
+
+            g.visible = false; // Oculto en 1ª persona
+            scene.add(g);
+            return g;
+        }
+
+        function buildFirstPersonPaws() {
+            const g = new THREE.Group();
+            const whiteFur = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7 });
+            const pinkPad = new THREE.MeshBasicMaterial({ color: 0xffa6c9 });
+            [-0.28, 0.28].forEach(x => {
+                const paw = new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 10), whiteFur);
+                paw.scale.set(1.0, 0.75, 1.4);
+                paw.position.set(x, -0.34, -0.58);
+                g.add(paw);
+                const pad = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 8), pinkPad);
+                pad.position.set(x, -0.33, -0.68);
+                g.add(pad);
+            });
+            camera.add(g);
+            return g;
+        }
+
+        function initThree() {
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x100a20);
+            scene.fog = new THREE.FogExp2(0x1b1130, 0.05);
+
+            camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.1, 160);
+            scene.add(camera);
+            fpPawsGroup = buildFirstPersonPaws();
+
+            renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+            scene.add(new THREE.HemisphereLight(0xc2a8f5, 0x261a30, 0.75));
+            const moonDir = new THREE.DirectionalLight(0xe6d6ff, 0.55);
+            moonDir.position.set(50, 42, 50);
+            scene.add(moonDir);
+
+            playerLight = new THREE.PointLight(0xffd28a, 1.3, 16);
+            scene.add(playerLight);
+
+            // Luna llena
+            const moon = new THREE.Mesh(new THREE.SphereGeometry(6, 24, 24), new THREE.MeshBasicMaterial({ color: 0xfff5d6 }));
+            moon.position.set(MAP_SIZE * TILE + 12, 28, MAP_SIZE * TILE + 12);
+            scene.add(moon);
+            const moonHalo = new THREE.Sprite(new THREE.SpriteMaterial({ map: texGlow('rgba(245,220,255,0.85)'), transparent: true }));
+            moonHalo.scale.set(38, 38, 1); moonHalo.position.copy(moon.position); scene.add(moonHalo);
+
+            // Estrellas
+            const stGeo = new THREE.BufferGeometry();
+            const stPos = new Float32Array(260 * 3);
+            for (let i = 0; i < 260; i++) {
+                stPos[i*3] = (Math.random() - 0.5) * 130 + (MAP_SIZE * TILE) / 2;
+                stPos[i*3+1] = 11 + Math.random() * 25;
+                stPos[i*3+2] = (Math.random() - 0.5) * 130 + (MAP_SIZE * TILE) / 2;
+            }
+            stGeo.setAttribute('position', new THREE.BufferAttribute(stPos, 3));
+            scene.add(new THREE.Points(stGeo, new THREE.PointsMaterial({ color: 0xffe9b8, size: 0.28 })));
+
+            // Luciérnagas y pétalos
+            const ffGeo = new THREE.BufferGeometry();
+            const ffPos = new Float32Array(80 * 3);
+            for (let i = 0; i < 80; i++) {
+                ffPos[i*3] = Math.random() * MAP_SIZE * TILE;
+                ffPos[i*3+1] = 0.6 + Math.random() * 2.5;
+                ffPos[i*3+2] = Math.random() * MAP_SIZE * TILE;
+            }
+            ffGeo.setAttribute('position', new THREE.BufferAttribute(ffPos, 3));
+            fireflies = new THREE.Points(ffGeo, new THREE.PointsMaterial({ color: 0xffe275, size: 0.16, transparent: true, opacity: 0.9 }));
+            scene.add(fireflies);
+
+            const ptGeo = new THREE.BufferGeometry();
+            const ptPos = new Float32Array(60 * 3);
+            for (let i = 0; i < 60; i++) {
+                ptPos[i*3] = Math.random() * MAP_SIZE * TILE;
+                ptPos[i*3+1] = 0.8 + Math.random() * 4.5;
+                ptPos[i*3+2] = Math.random() * MAP_SIZE * TILE;
+            }
+            ptGeo.setAttribute('position', new THREE.BufferAttribute(ptPos, 3));
+            petals = new THREE.Points(ptGeo, new THREE.PointsMaterial({ color: 0xffa6d8, size: 0.15, transparent: true, opacity: 0.82 }));
+            scene.add(petals);
+
+            susana3D = buildSusana3D();
+            worldGroup = new THREE.Group();
+            scene.add(worldGroup);
+
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+        }
+
+        // ============================================================
+        // 7. PROPS 3D: FOGONCITOS DE COCINA, ENEMIGOS, COFRES, GATOTE NEGRO
+        // ============================================================
+        function buildCookingStation3D(gx, gz) {
+            const g = new THREE.Group();
+            // Mesita rústica de madera
+            const woodMat = new THREE.MeshStandardMaterial({ color: 0x6b4125, roughness: 0.8 });
+            const top = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.14, 1.1), woodMat);
+            top.position.y = 0.82; g.add(top);
+            [[-0.6,-0.4],[0.6,-0.4],[-0.6,0.4],[0.6,0.4]].forEach(([lx, lz]) => {
+                const leg = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.82, 0.12), woodMat);
+                leg.position.set(lx, 0.41, lz); g.add(leg);
+            });
+            // Fogón y ollita/sartén
+            const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.28, 0.26, 12), new THREE.MeshStandardMaterial({ color: 0x2b2936, metalness: 0.5, roughness: 0.4 }));
+            pot.position.set(0, 1.05, 0); g.add(pot);
+            const fire = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.34, 6), new THREE.MeshBasicMaterial({ color: 0xff8c2b }));
+            fire.position.set(0, 0.96, 0); g.add(fire);
+            cookingFires.push(fire);
+
+            const warmLight = new THREE.PointLight(0xff9c42, 1.25, 11);
+            warmLight.position.set(0, 1.5, 0); g.add(warmLight);
+
+            const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: texGlow('rgba(255,180,95,0.85)'), transparent: true }));
+            glow.scale.set(2.4, 2.4, 1); glow.position.y = 1.3; g.add(glow);
+
+            // Vapor aromático
+            const sGeo = new THREE.BufferGeometry();
+            const sPos = new Float32Array(14 * 3);
+            for (let i = 0; i < 14; i++) {
+                sPos[i*3] = (Math.random() - 0.5) * 0.45;
+                sPos[i*3+1] = 1.25 + Math.random() * 1.1;
+                sPos[i*3+2] = (Math.random() - 0.5) * 0.45;
+            }
+            sGeo.setAttribute('position', new THREE.BufferAttribute(sPos, 3));
+            const steam = new THREE.Points(sGeo, new THREE.PointsMaterial({ color: 0xfff3e0, size: 0.16, transparent: true, opacity: 0.72 }));
+            g.add(steam);
+            cookingSteams.push(steam);
+
+            g.position.set(gx * TILE, 0, gz * TILE);
+            worldGroup.add(g);
+            return g;
+        }
+
+        function buildFeelingEnemy3D(gx, gz, key, isBoss) {
+            const g = new THREE.Group();
+            const sc = isBoss ? 1.45 : 0.9;
+            const colors = {
+                celos: { main: 0x114d38, glow: 'rgba(70,235,165,0.85)', eye: 0x7dffb3 },
+                vacio: { main: 0x161224, glow: 'rgba(155,140,195,0.85)', eye: 0xd9cef5 },
+                duda: { main: 0x1c2b5e, glow: 'rgba(115,155,255,0.85)', eye: 0xa8c8ff },
+                silencio: { main: 0x1c3f63, glow: 'rgba(135,230,255,0.85)', eye: 0xd4f8ff },
+                soledad: { main: 0x180a29, glow: 'rgba(205,120,255,0.9)', eye: 0xff73a8 }
+            }[key];
+
+            const mat = new THREE.MeshStandardMaterial({ color: colors.main, roughness: 0.55, metalness: 0.25 });
+            const body = new THREE.Mesh(
+                key === 'silencio' ? new THREE.OctahedronGeometry(0.7 * sc, 0) : new THREE.SphereGeometry(0.66 * sc, 16, 14),
+                mat
+            );
+            body.position.y = 1.2 * sc; g.add(body);
+
+            const eyeMat = new THREE.MeshBasicMaterial({ color: colors.eye });
+            [-0.22, 0.22].forEach(ox => {
+                const eye = new THREE.Mesh(new THREE.SphereGeometry(0.11 * sc, 8, 8), eyeMat);
+                eye.position.set(ox * sc, 1.3 * sc, 0.56 * sc); g.add(eye);
+            });
+
+            const aura = new THREE.Sprite(new THREE.SpriteMaterial({ map: texGlow(colors.glow), transparent: true }));
+            aura.scale.set(isBoss ? 3.8 : 2.3, isBoss ? 3.8 : 2.3, 1); aura.position.y = 1.2 * sc; g.add(aura);
+
+            g.position.set(gx * TILE, 0, gz * TILE);
+            worldGroup.add(g);
+            return g;
+        }
+
+        function buildLetter3D(gx, gz) {
+            const g = new THREE.Group();
+            const env = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.48, 0.08), new THREE.MeshStandardMaterial({ color: 0xffeef7, emissive: 0x7a2b58, emissiveIntensity: 0.45 }));
+            env.position.y = 1.15; g.add(env);
+            const seal = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8), new THREE.MeshBasicMaterial({ color: 0xff5c9e }));
+            seal.position.set(0, 1.15, 0.05); g.add(seal);
+            const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: texGlow('rgba(255,165,215,0.85)'), transparent: true }));
+            glow.scale.set(2.0, 2.0, 1); glow.position.y = 1.15; g.add(glow);
+            g.position.set(gx * TILE, 0, gz * TILE);
+            worldGroup.add(g);
+            return g;
+        }
+
+        function buildChest3D(gx, gz) {
+            const g = new THREE.Group();
+            const base = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.65, 0.8), new THREE.MeshStandardMaterial({ color: 0x5c3420, roughness: 0.65 }));
+            base.position.y = 0.34; g.add(base);
+            const trim = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.14, 0.86), new THREE.MeshStandardMaterial({ color: 0xf0c97a, metalness: 0.6, roughness: 0.3 }));
+            trim.position.y = 0.68; g.add(trim);
+            const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: texGlow('rgba(255,220,120,0.85)'), transparent: true }));
+            glow.scale.set(2.3, 2.3, 1); glow.position.y = 0.9; g.add(glow);
+            g.position.set(gx * TILE, 0, gz * TILE);
+            worldGroup.add(g);
+            return g;
+        }
+
+        function buildFountain3D(gx, gz) {
+            const g = new THREE.Group();
+            const basin = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.0, 0.58, 14), new THREE.MeshStandardMaterial({ color: 0x4b3f63, roughness: 0.65 }));
+            basin.position.y = 0.29; g.add(basin);
+            const water = new THREE.Mesh(new THREE.CircleGeometry(1.0, 18), new THREE.MeshBasicMaterial({ color: 0xffd6ec }));
+            water.rotation.x = -Math.PI / 2; water.position.y = 0.6; g.add(water);
+            const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: texGlow('rgba(255,195,220,0.9)'), transparent: true }));
+            glow.scale.set(3.4, 3.4, 1); glow.position.y = 1.2; g.add(glow);
+
+            const pGeo = new THREE.BufferGeometry();
+            const pPos = new Float32Array(24 * 3);
+            for (let i = 0; i < 24; i++) {
+                pPos[i*3] = (Math.random() - 0.5) * 1.4;
+                pPos[i*3+1] = 0.7 + Math.random() * 1.8;
+                pPos[i*3+2] = (Math.random() - 0.5) * 1.4;
+            }
+            pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+            fountainParticles = new THREE.Points(pGeo, new THREE.PointsMaterial({ color: 0xffe49e, size: 0.14 }));
+            g.add(fountainParticles);
+
+            g.position.set(gx * TILE, 0, gz * TILE);
+            worldGroup.add(g);
+            return g;
+        }
+
+        // Gatote Triste: Gato Negro Grande y Cariñoso en el Santuario Lunar
+        function buildBlackCatSanctuary(gx, gz) {
+            const sanLight = new THREE.PointLight(0xffc2e2, 1.5, 18);
+            sanLight.position.set(gx * TILE, 3.2, gz * TILE);
+            worldGroup.add(sanLight);
+
+            const g = new THREE.Group();
+            const blackFur = new THREE.MeshStandardMaterial({ color: 0x17141f, roughness: 0.68, metalness: 0.12 });
+
+            const body = new THREE.Mesh(new THREE.SphereGeometry(1.08, 18, 16), blackFur);
+            body.scale.set(1.12, 0.96, 1.2); body.position.set(0, 1.0, 0); g.add(body);
+            const head = new THREE.Mesh(new THREE.SphereGeometry(0.76, 18, 16), blackFur);
+            head.position.set(0, 1.88, 0.36); g.add(head);
+
+            sadCatEars = [];
+            [-1, 1].forEach(side => {
+                const ear = new THREE.Mesh(new THREE.ConeGeometry(0.25, 0.56, 4), blackFur);
+                ear.position.set(side * 0.54, 2.34, 0.34);
+                ear.rotation.z = side * -0.95; // Orejitas caídas
+                g.add(ear); sadCatEars.push(ear);
+            });
+
+            // Ojos grandes color ámbar brillante
+            [-0.26, 0.26].forEach(ox => {
+                const eye = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 10), new THREE.MeshBasicMaterial({ color: 0xffc847 }));
+                eye.position.set(ox, 1.94, 1.0); g.add(eye);
+            });
+            sadCatTear = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 8), new THREE.MeshBasicMaterial({ color: 0x7fd8ff }));
+            sadCatTear.position.set(-0.27, 1.72, 1.06); g.add(sadCatTear);
+
+            const nose = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 8), new THREE.MeshBasicMaterial({ color: 0xff8cb8 }));
+            nose.position.set(0, 1.78, 1.09); g.add(nose);
+
+            sadCatAura = new THREE.Sprite(new THREE.SpriteMaterial({ map: texGlow('rgba(130,175,255,0.85)'), transparent: true }));
+            sadCatAura.scale.set(4.8, 4.8, 1); sadCatAura.position.set(0, 1.65, 0); g.add(sadCatAura);
+
+            g.position.set(gx * TILE, 0, gz * TILE);
+            g.lookAt((gx - 2) * TILE, 0, gz * TILE);
+            worldGroup.add(g);
+            return g;
+        }
+
+        function buildWorld() {
+            while (worldGroup.children.length > 0) worldGroup.remove(worldGroup.children[0]);
+            lanternLights = []; cookingFires = []; cookingSteams = []; heart3DGroup = null;
+            map = MAP_TEMPLATE.map(r => [...r]);
+            visited = Array.from({ length: MAP_SIZE }, () => Array(MAP_SIZE).fill(false));
+
+            const stoneMat = new THREE.MeshStandardMaterial({ map: texLunarStone(), roughness: 0.85 });
+            const hedgeMat = new THREE.MeshStandardMaterial({ map: texDarkHedge(), roughness: 0.92 });
+            const floorTex = texCobbleFloor(); floorTex.repeat.set(MAP_SIZE, MAP_SIZE);
+
+            const floor = new THREE.Mesh(
+                new THREE.PlaneGeometry(MAP_SIZE * TILE, MAP_SIZE * TILE),
+                new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.78 })
+            );
+            floor.rotation.x = -Math.PI / 2;
+            floor.position.set((MAP_SIZE - 1) * TILE / 2, 0, (MAP_SIZE - 1) * TILE / 2);
+            worldGroup.add(floor);
+
+            const wallGeo = new THREE.BoxGeometry(TILE, 3.4, TILE);
+            for (let z = 0; z < MAP_SIZE; z++) {
+                for (let x = 0; x < MAP_SIZE; x++) {
+                    const v = map[z][x];
+                    if (v === 1 || v === 2) {
+                        const w = new THREE.Mesh(wallGeo, v === 1 ? stoneMat : hedgeMat);
+                        w.position.set(x * TILE, 1.7, z * TILE);
+                        worldGroup.add(w);
+                    } else if (v === 3) {
+                        doorMesh = new THREE.Mesh(
+                            new THREE.BoxGeometry(TILE * 0.45, 3.4, TILE),
+                            new THREE.MeshStandardMaterial({ color: 0x6e2a5c, emissive: 0x5c184e, emissiveIntensity: 0.75, metalness: 0.45 })
+                        );
+                        doorMesh.position.set(x * TILE, 1.7, z * TILE);
+                        worldGroup.add(doorMesh);
+                    }
+                }
+            }
+
+            // Huellas luminosas en el suelo guiando hacia el santuario
+            const pawMat = new THREE.MeshBasicMaterial({ color: 0xffb8dc, transparent: true, opacity: 0.5 });
+            [[2,1],[3,3],[5,5],[7,7],[7,11],[10,11]].forEach(([px, pz]) => {
+                const p = new THREE.Mesh(new THREE.CircleGeometry(0.28, 10), pawMat);
+                p.rotation.x = -Math.PI / 2; p.position.set(px * TILE, 0.03, pz * TILE);
+                worldGroup.add(p);
+            });
+
+            // Faroles cálidos
+            const haloTex = texGlow('rgba(255,208,115,0.85)');
+            [[1,1],[5,1],[11,1],[1,7],[7,7],[5,9],[13,7],[12,12]].forEach(([x, z]) => {
+                const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, transparent: true }));
+                halo.scale.set(2.0, 2.0, 1); halo.position.set(x * TILE - 1.2, 2.4, z * TILE - 1.2);
+                worldGroup.add(halo);
+                const l = new THREE.PointLight(0xffbd63, 0.85, 12);
+                l.position.set(x * TILE - 1.2, 2.4, z * TILE - 1.2);
+                worldGroup.add(l); lanternLights.push(l);
+            });
+
+            // Objetos del mundo: 4 Estaciones de Cocina, 5 Cartitas, 3 Cofres, Fuente, 5 Sombras, Gatote Negro
+            objects = [
+                // 4 Estaciones de Cocina (Fogoncitos 3D)
+                { type: 'cook', recipe: 'chocolate', gx: 2, gz: 1, title: '☕🧀 Chocolate con Queso' },
+                { type: 'cook', recipe: 'huevos',    gx: 5, gz: 5, title: '🍳 Huevos Revueltos' },
+                { type: 'cook', recipe: 'atun',      gx: 11, gz: 3, title: '🐟🍅 Atún con Tomate' },
+                { type: 'cook', recipe: 'lasana',    gx: 7, gz: 11, title: '🍝 Lasaña Casera' },
+
+                // 5 Cartitas del Corazón
+                { type: 'letter', gx: 3, gz: 1, text: '“Mi gatita blanca con moño, gracias por buscarme incluso en mis noches más oscuras.”' },
+                { type: 'letter', gx: 1, gz: 5, text: '“Cuando me abrazas y compartimos un chocolate calientito, todas mis dudas desaparecen.”' },
+                { type: 'letter', gx: 7, gz: 3, text: '“Eres lo más bonito que me ha pasado, Susana. Perdón si a veces me gana la tristeza.”' },
+                { type: 'letter', gx: 13, gz: 5, text: '“Cada desayuno y cada platillo contigo sabe a hogar.”' },
+                { type: 'letter', gx: 3, gz: 13, text: '“Te espero bajo la luna llena, mi amor. Ya casi llegas conmigo.”' },
+
+                // Cofres de Reliquias
+                { type: 'chest', gx: 13, gz: 1, reward: 'bow', label: '🎀 Moño de Promesa (+5 DEF)', opened: false },
+                { type: 'chest', gx: 1, gz: 13, reward: 'thread', label: '🧵 Hilo Rojo del Corazón (+6 ATQ)', opened: false },
+                { type: 'chest', gx: 13, gz: 7, reward: 'key', label: '🔑 Llave de la Confianza', opened: false },
+
+                // Fuente de los Buenos Recuerdos
+                { type: 'fountain', gx: 5, gz: 9 },
+
+                // 5 Sombras Emocionales
+                { type: 'enemy', gx: 3, gz: 3, key: 'celos', name: 'Los Celos', hp: 30, maxHp: 30, atk: 8, xp: 25, defeated: false,
+                  quotes: ['“¿Y si alguien más le importa?”', '“Seguro te oculta algo...”'] },
+                { type: 'enemy', gx: 7, gz: 5, key: 'vacio', name: 'El Vacío', hp: 38, maxHp: 38, atk: 10, xp: 32, defeated: false,
+                  quotes: ['“Todo aquí adentro está tan frío...”', '“¿Para qué intentarlo?”'] },
+                { type: 'enemy', gx: 11, gz: 7, key: 'duda', name: 'La Duda', hp: 44, maxHp: 44, atk: 11, xp: 38, defeated: false,
+                  quotes: ['“¿De verdad crees que te quiere?”', '“¿Qué tal si te equivocas?”'] },
+                { type: 'enemy', gx: 5, gz: 11, key: 'silencio', name: 'El Silencio Frío', hp: 50, maxHp: 50, atk: 12, xp: 45, defeated: false,
+                  quotes: ['“Mejor no digas lo que sientes...”', '“Aléjate antes de que duela...”'] },
+                { type: 'enemy', gx: 9, gz: 11, key: 'soledad', name: 'La Soledad', isBoss: true, hp: 92, maxHp: 92, atk: 15, xp: 100, defeated: false,
+                  quotes: ['“Nadie se queda para siempre...”', '“¡Déjalo solo en su tristeza!”'] },
+
+                // Gatote Negro Triste
+                { type: 'sadcat', gx: 12, gz: 12 }
+            ];
+
+            objects.forEach(o => {
+                o.wx = o.gx * TILE; o.wz = o.gz * TILE;
+                if (o.type === 'cook') o.mesh = buildCookingStation3D(o.gx, o.gz);
+                else if (o.type === 'letter') o.mesh = buildLetter3D(o.gx, o.gz);
+                else if (o.type === 'chest') o.mesh = buildChest3D(o.gx, o.gz);
+                else if (o.type === 'fountain') o.mesh = buildFountain3D(o.gx, o.gz);
+                else if (o.type === 'enemy') o.mesh = buildFeelingEnemy3D(o.gx, o.gz, o.key, o.isBoss);
+            });
+
+            sadCatGroup = buildBlackCatSanctuary(12, 12);
+
+            // Reiniciar Susana
+            player.x = TILE; player.z = TILE; player.yaw = -Math.PI / 2; player.pitch = 0;
+            player.level = 1; player.hp = 65; player.maxHp = 65; player.mp = 35; player.maxMp = 35;
+            player.xp = 0; player.nextXp = 35; player.atk = 11; player.def = 3; player.critChance = 0.1;
+            player.foods = { chocolate: 0, huevos: 0, atun: 0, lasana: 0 };
+            player.cooked = { chocolate: false, huevos: false, atun: false, lasana: false };
+            player.hasKey = false; player.hasBow = false; player.hasThread = false;
+            player.letters = []; player.defeated = 0; player.bossDefeated = false;
+            inCombat = false; inCooking = false; rescued = false;
+
+            revealAt(player.x, player.z);
+            updateUI();
+        }
+
+        // ============================================================
+        // 8. 4 MINIJUEGOS DE COCINA INTERACTIVOS
+        // ============================================================
+        let cookInterval = null;
+
+        function closeCooking() {
+            if (cookInterval) { clearInterval(cookInterval); cookInterval = null; }
+            inCooking = false;
+            const m = document.getElementById('cooking-modal');
+            m.classList.add('hidden'); m.classList.remove('flex');
+        }
+
+        function setCookProgress(pct, label) {
+            const clamped = Math.max(0, Math.min(100, Math.round(pct)));
+            document.getElementById('cook-progress-bar').style.width = `${clamped}%`;
+            document.getElementById('cook-progress-pct').textContent = `${clamped}%`;
+            if (label) document.getElementById('cook-progress-label').textContent = label;
+        }
+
+        function completeRecipe(recipeKey) {
+            if (cookInterval) { clearInterval(cookInterval); cookInterval = null; }
+            AudioSys.sfx('ding');
+            const firstTime = !player.cooked[recipeKey];
+            player.cooked[recipeKey] = true;
+            player.foods[recipeKey] += 2;
+
+            let upgradeText = '';
+            if (firstTime) {
+                if (recipeKey === 'chocolate') {
+                    player.maxHp += 25; player.hp = Math.min(player.maxHp, player.hp + 25);
+                    player.maxMp += 15; player.mp = Math.min(player.maxMp, player.mp + 15);
+                    player.def += 4;
+                } else if (recipeKey === 'huevos') {
+                    player.atk += 6; player.maxHp += 15; player.hp = Math.min(player.maxHp, player.hp + 15);
+                } else if (recipeKey === 'atun') {
+                    player.atk += 7; player.maxMp += 20; player.mp = Math.min(player.maxMp, player.mp + 20);
+                    player.critChance += 0.15;
+                } else if (recipeKey === 'lasana') {
+                    player.maxHp += 35; player.hp = player.maxHp;
+                    player.maxMp += 25; player.mp = player.maxMp;
+                    player.atk += 8; player.def += 6;
+                }
+                upgradeText = FOOD_META[recipeKey].upgrade;
+            }
+
+            const stage = document.getElementById('cook-stage');
+            setCookProgress(100, '¡Platillo listo con mucho amor!');
+            stage.innerHTML = `
+                <div class="text-5xl mb-2">${FOOD_META[recipeKey].emoji}✨</div>
+                <h3 class="font-title text-xl font-bold text-amber-200 mb-1">¡${FOOD_META[recipeKey].name} perfecto!</h3>
+                <p class="text-xs sm:text-sm text-pink-200 mb-2">Obtuviste <strong>+2 porciones</strong> para tu inventario.</p>
+                ${firstTime ? `<div class="text-xs bg-amber-900/50 border border-amber-400/50 rounded-xl p-2 text-amber-100 mb-3"><strong>Mejora Permanente:</strong> ${upgradeText}</div>` : ''}
+                <button id="btn-cook-done" class="gold-btn px-6 py-2 text-sm">¡Guardar en mi cesta!</button>
+            `;
+            document.getElementById('btn-cook-done').addEventListener('click', () => {
+                closeCooking();
+                showToast(`🍳 ¡Cocinaste ${FOOD_META[recipeKey].name}!`);
+                setLog(`Susana preparó <strong>${FOOD_META[recipeKey].name}</strong> con mucho amor. ¡Se siente más fuerte!`);
+                updateUI();
+            });
+            updateUI();
+        }
+
+        function startCookingMinigame(recipeKey) {
+            if (document.pointerLockElement) document.exitPointerLock();
+            inCooking = true;
+            const m = document.getElementById('cooking-modal');
+            m.classList.remove('hidden'); m.classList.add('flex');
+            document.getElementById('cook-title').textContent = `${FOOD_META[recipeKey].emoji} ${FOOD_META[recipeKey].name}`;
+            const stage = document.getElementById('cook-stage');
+            setCookProgress(0, 'Progreso del platillo');
+
+            if (recipeKey === 'chocolate') {
+                // MINIJUEGO 1: CHOCOLATE CON QUESO
+                document.getElementById('cook-subtitle').textContent = 'Mantén el calor en la zona dorada y toca los cubitos de queso para derretirlos.';
+                let heat = 45, prog = 0;
+                stage.innerHTML = `
+                    <div class="w-full max-w-xs mb-3">
+                        <div class="flex justify-between text-[11px] font-bold mb-1">
+                            <span class="text-sky-300">Frío</span>
+                            <span class="text-amber-300">✨ Calientito (40-75)</span>
+                            <span class="text-rose-400">Quemado</span>
+                        </div>
+                        <div class="relative h-5 rounded-full bg-slate-900 border border-amber-400/50 overflow-hidden">
+                            <div class="absolute top-0 bottom-0 left-[40%] w-[35%] bg-amber-400/35 border-x border-amber-300"></div>
+                            <div id="choc-heat-bar" class="h-full bg-gradient-to-r from-orange-500 to-amber-300 transition-all duration-75" style="width:45%"></div>
+                        </div>
+                    </div>
+                    <div id="choc-pot" class="relative w-44 h-28 rounded-b-3xl bg-[#3d1f14] border-4 border-amber-600/80 flex items-center justify-center mb-3 overflow-hidden">
+                        <span class="text-3xl opacity-80">☕</span>
+                    </div>
+                    <div class="flex gap-2">
+                        <button id="btn-choc-heat" class="gold-btn px-4 py-2 text-xs sm:text-sm">🔥 Avivar Fuego</button>
+                        <button id="btn-choc-cheese" class="rose-btn px-4 py-2 text-xs sm:text-sm">🧀 Agregar Queso</button>
+                    </div>
+                `;
+                document.getElementById('btn-choc-heat').addEventListener('click', () => {
+                    heat = Math.min(98, heat + 14); AudioSys.sfx('sizzle');
+                });
+                document.getElementById('btn-choc-cheese').addEventListener('click', () => {
+                    if (heat >= 38 && heat <= 78) {
+                        prog += 18; AudioSys.sfx('heal');
+                        const pot = document.getElementById('choc-pot');
+                        pot.classList.remove('shake'); void pot.offsetWidth; pot.classList.add('shake');
+                    } else {
+                        AudioSys.sfx('hit');
+                    }
+                });
+                cookInterval = setInterval(() => {
+                    heat = Math.max(5, heat - 1.6);
+                    if (heat >= 40 && heat <= 75) prog += 1.4;
+                    document.getElementById('choc-heat-bar').style.width = `${heat}%`;
+                    setCookProgress(prog, 'Derritiendo queso en chocolate...');
+                    if (prog >= 100) completeRecipe('chocolate');
+                }, 100);
+
+            } else if (recipeKey === 'huevos') {
+                // MINIJUEGO 2: HUEVOS REVUELTOS (2 fases: romper 3 huevos + revolver)
+                document.getElementById('cook-subtitle').textContent = 'Fase 1: Toca los 3 huevitos para romperlos en la sartén.';
+                let cracked = 0, stirProg = 0, lastSide = 0;
+                stage.innerHTML = `
+                    <div id="egg-phase-1" class="flex flex-col items-center">
+                        <div class="flex gap-4 mb-3">
+                            <button class="egg-btn text-5xl transition-transform hover:scale-110 active:scale-90">🥚</button>
+                            <button class="egg-btn text-5xl transition-transform hover:scale-110 active:scale-90">🥚</button>
+                            <button class="egg-btn text-5xl transition-transform hover:scale-110 active:scale-90">🥚</button>
+                        </div>
+                        <p class="text-xs text-amber-200">Toca cada huevito para abrirlo</p>
+                    </div>
+                    <div id="egg-phase-2" class="hidden flex-col items-center w-full">
+                        <div id="pan-area" class="w-48 h-32 rounded-full bg-slate-800 border-4 border-amber-400/70 flex items-center justify-center cursor-ew-resize mb-2 relative">
+                            <span id="pan-emoji" class="text-5xl transition-transform">🍳</span>
+                        </div>
+                        <button id="btn-stir-tap" class="gold-btn px-5 py-1.5 text-xs">🥄 Revolver (o mueve el dedo/mouse en la sartén)</button>
+                    </div>
+                `;
+                stage.querySelectorAll('.egg-btn').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        if (btn.disabled) return;
+                        btn.disabled = true; btn.textContent = '🍳'; btn.classList.add('opacity-50');
+                        cracked++; AudioSys.sfx('crack');
+                        setCookProgress(cracked * 12, `Huevitos rotos: ${cracked}/3`);
+                        if (cracked === 3) {
+                            document.getElementById('egg-phase-1').classList.add('hidden');
+                            const p2 = document.getElementById('egg-phase-2');
+                            p2.classList.remove('hidden'); p2.classList.add('flex');
+                            document.getElementById('cook-subtitle').textContent = 'Fase 2: ¡Mueve el mouse/dedo de lado a lado sobre la sartén o pulsa Revolver!';
+                        }
+                    });
+                });
+                const doStir = () => {
+                    stirProg += 7; AudioSys.sfx('sizzle');
+                    const em = document.getElementById('pan-emoji');
+                    em.style.transform = `rotate(${(Math.random()-0.5)*36}deg) scale(1.1)`;
+                    setCookProgress(36 + stirProg * 0.64, '¡Revolviendo esponjositos!');
+                    if (36 + stirProg * 0.64 >= 100) completeRecipe('huevos');
+                };
+                document.getElementById('btn-stir-tap').addEventListener('click', doStir);
+                const pan = document.getElementById('pan-area');
+                const onMove = (clientX) => {
+                    const rect = pan.getBoundingClientRect();
+                    const side = clientX < rect.left + rect.width / 2 ? -1 : 1;
+                    if (side !== lastSide) { lastSide = side; doStir(); }
+                };
+                pan.addEventListener('mousemove', (e) => onMove(e.clientX));
+                pan.addEventListener('touchmove', (e) => { if (e.touches[0]) onMove(e.touches[0].clientX); }, { passive: true });
+
+            } else if (recipeKey === 'atun') {
+                // MINIJUEGO 3: ATÚN CON TOMATE (picar tomates + mezclar rítmico)
+                document.getElementById('cook-subtitle').textContent = 'Fase 1: Pica los 5 tomates frescos tocándolos en la tabla.';
+                let chopped = 0, mixPos = 0, mixDir = 1, mixHits = 0;
+                stage.innerHTML = `
+                    <div id="tuna-p1" class="flex flex-wrap justify-center gap-3">
+                        ${[1,2,3,4,5].map(() => `<button class="tom-btn text-4xl p-2 bg-amber-950/60 rounded-xl border border-amber-500/50 hover:scale-110">🍅</button>`).join('')}
+                    </div>
+                    <div id="tuna-p2" class="hidden flex-col items-center w-full max-w-xs">
+                        <div class="text-4xl mb-2">🐟🍅🥣</div>
+                        <div class="relative w-full h-6 bg-slate-900 rounded-full border border-amber-400/50 overflow-hidden mb-3">
+                            <div class="absolute top-0 bottom-0 left-[38%] w-[24%] bg-emerald-400/45 border-x-2 border-emerald-300"></div>
+                            <div id="mix-needle" class="absolute top-0 bottom-0 w-3 bg-amber-200 rounded-full shadow" style="left:0%"></div>
+                        </div>
+                        <button id="btn-mix-hit" class="gold-btn px-6 py-2 text-sm">🥄 ¡Mezclar en zona verde!</button>
+                    </div>
+                `;
+                stage.querySelectorAll('.tom-btn').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        if (btn.disabled) return;
+                        btn.disabled = true; btn.textContent = '✨'; btn.classList.add('opacity-40');
+                        chopped++; AudioSys.sfx('chop');
+                        setCookProgress(chopped * 10, `Tomates picados: ${chopped}/5`);
+                        if (chopped === 5) {
+                            document.getElementById('tuna-p1').classList.add('hidden');
+                            const p2 = document.getElementById('tuna-p2');
+                            p2.classList.remove('hidden'); p2.classList.add('flex');
+                            document.getElementById('cook-subtitle').textContent = 'Fase 2: Pulsa Mezclar justo cuando la barra pase por la zona verde (3 veces).';
+                            cookInterval = setInterval(() => {
+                                mixPos += mixDir * 3.8;
+                                if (mixPos >= 94) { mixPos = 94; mixDir = -1; }
+                                if (mixPos <= 0) { mixPos = 0; mixDir = 1; }
+                                const needle = document.getElementById('mix-needle');
+                                if (needle) needle.style.left = `${mixPos}%`;
+                            }, 35);
+                        }
+                    });
+                });
+                document.getElementById('btn-mix-hit').addEventListener('click', () => {
+                    if (mixPos >= 35 && mixPos <= 65) {
+                        mixHits++; AudioSys.sfx('heal');
+                        setCookProgress(50 + mixHits * 17, `Mezcla perfecta: ${mixHits}/3`);
+                        if (mixHits >= 3) completeRecipe('atun');
+                    } else {
+                        AudioSys.sfx('hit');
+                    }
+                });
+
+            } else if (recipeKey === 'lasana') {
+                // MINIJUEGO 4: LASAÑA CASERA (Fase 1: Armar capas en orden + Fase 2: Gratinado en horno)
+                const order = ['pasta', 'salsa', 'queso', 'pasta', 'salsa', 'queso'];
+                const names = { pasta: '🟨 Pasta', salsa: '🍅 Salsa', queso: '🧀 Queso' };
+                let step = 0, ovenPos = 0, ovenDir = 1;
+                document.getElementById('cook-subtitle').textContent = 'Fase 1: Apila las 6 capas en orden: Pasta → Salsa → Queso → Pasta → Salsa → Queso.';
+                stage.innerHTML = `
+                    <div id="las-p1" class="flex flex-col items-center w-full">
+                        <div class="text-xs text-amber-200 mb-2">Siguiente capa: <strong id="las-next" class="text-pink-300">🟨 Pasta</strong></div>
+                        <div id="las-stack" class="w-44 h-24 bg-slate-900/80 border-2 border-amber-500/60 rounded-b-xl flex flex-col-reverse p-1 gap-0.5 mb-3 overflow-hidden"></div>
+                        <div class="flex gap-2">
+                            <button data-ing="pasta" class="las-btn gold-btn px-3 py-2 text-xs">🟨 Pasta</button>
+                            <button data-ing="salsa" class="las-btn rose-btn px-3 py-2 text-xs">🍅 Salsa</button>
+                            <button data-ing="queso" class="las-btn pad-btn px-3 py-2 text-xs font-bold">🧀 Queso</button>
+                        </div>
+                    </div>
+                    <div id="las-p2" class="hidden flex-col items-center w-full max-w-xs">
+                        <div class="text-4xl mb-2">🔥🍝🔥</div>
+                        <div class="relative w-full h-6 bg-slate-900 rounded-full border border-amber-400/50 overflow-hidden mb-3">
+                            <div class="absolute top-0 bottom-0 left-[55%] w-[24%] bg-amber-400/50 border-x-2 border-yellow-200"></div>
+                            <div id="oven-needle" class="absolute top-0 bottom-0 w-3 bg-rose-300 rounded-full shadow" style="left:0%"></div>
+                        </div>
+                        <button id="btn-oven-pull" class="gold-btn px-6 py-2 text-sm">🧤 ¡Sacar en gratinado dorado!</button>
+                    </div>
+                `;
+                const layerColors = { pasta: 'bg-amber-300', salsa: 'bg-rose-600', queso: 'bg-yellow-200' };
+                stage.querySelectorAll('.las-btn').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const ing = btn.dataset.ing;
+                        if (ing === order[step]) {
+                            AudioSys.sfx('chop');
+                            const div = document.createElement('div');
+                            div.className = `w-full h-3 rounded ${layerColors[ing]}`;
+                            document.getElementById('las-stack').appendChild(div);
+                            step++;
+                            setCookProgress(step * 11, `Capas armadas: ${step}/6`);
+                            if (step < order.length) {
+                                document.getElementById('las-next').textContent = names[order[step]];
+                            } else {
+                                document.getElementById('las-p1').classList.add('hidden');
+                                const p2 = document.getElementById('las-p2');
+                                p2.classList.remove('hidden'); p2.classList.add('flex');
+                                document.getElementById('cook-subtitle').textContent = 'Fase 2: ¡Saca la lasaña del horno justo en la zona dorada!';
+                                cookInterval = setInterval(() => {
+                                    ovenPos += ovenDir * 3.4;
+                                    if (ovenPos >= 94) { ovenPos = 94; ovenDir = -1; }
+                                    if (ovenPos <= 0) { ovenPos = 0; ovenDir = 1; }
+                                    const n = document.getElementById('oven-needle');
+                                    if (n) n.style.left = `${ovenPos}%`;
+                                }, 32);
+                            }
+                        } else {
+                            AudioSys.sfx('hit');
+                        }
+                    });
+                });
+                document.getElementById('btn-oven-pull').addEventListener('click', () => {
+                    if (ovenPos >= 52 && ovenPos <= 82) {
+                        completeRecipe('lasana');
+                    } else {
+                        AudioSys.sfx('hit');
+                    }
+                });
+            }
+        }
+
+        // ============================================================
+        // 9. COLISIÓN SUAVE, MINIMAPA Y PROXIMIDAD
+        // ============================================================
+        function isSolid(gx, gz) {
+            if (gx < 0 || gx >= MAP_SIZE || gz < 0 || gz >= MAP_SIZE) return true;
+            const v = map[gz][gx];
+            return v === 1 || v === 2 || v === 3;
+        }
+        function collidesAt(nx, nz, r = player.radius) {
+            for (const [cx, cz] of [[nx-r,nz-r],[nx+r,nz-r],[nx-r,nz+r],[nx+r,nz+r]]) {
+                if (isSolid(Math.round(cx / TILE), Math.round(cz / TILE))) return true;
+            }
+            return false;
+        }
+        function revealAt(wx, wz) {
+            const gx = Math.round(wx / TILE), gz = Math.round(wz / TILE);
+            for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+                const nx = gx + dx, nz = gz + dz;
+                if (nx >= 0 && nx < MAP_SIZE && nz >= 0 && nz < MAP_SIZE) visited[nz][nx] = true;
+            }
+        }
+        function getCompass(yaw) {
+            const ang = Math.atan2(-Math.sin(yaw), Math.cos(yaw));
+            const deg = ((ang * 180 / Math.PI) + 360) % 360;
+            return ['N','NE','E','SE','S','SO','O','NO'][Math.round(deg / 45) % 8];
+        }
+
+        function updateUI() {
+            document.getElementById('ui-level').textContent = player.level;
+            document.getElementById('ui-atk').textContent = player.atk;
+            document.getElementById('ui-def').textContent = player.def;
+            document.getElementById('ui-hp').textContent = player.hp;
+            document.getElementById('ui-maxhp').textContent = player.maxHp;
+            document.getElementById('bar-hp').style.width = `${Math.max(0, (player.hp / player.maxHp) * 100)}%`;
+            document.getElementById('ui-mp').textContent = player.mp;
+            document.getElementById('ui-maxmp').textContent = player.maxMp;
+            document.getElementById('bar-mp').style.width = `${Math.max(0, (player.mp / player.maxMp) * 100)}%`;
+            document.getElementById('ui-xp').textContent = player.xp;
+            document.getElementById('ui-nextxp').textContent = player.nextXp;
+            document.getElementById('bar-xp').style.width = `${Math.min(100, (player.xp / player.nextXp) * 100)}%`;
+
+            const cookedCount = Object.values(player.cooked).filter(Boolean).length;
+            document.getElementById('ui-recipes').textContent = cookedCount;
+            document.getElementById('ui-letters').textContent = player.letters.length;
+            document.getElementById('ui-compass').textContent = getCompass(player.yaw);
+
+            let mission = 'Cocina platillos 🍳 y busca la Llave 🔑';
+            if (rescued) mission = '¡Disfruta el jardín junto a tu Gatote! 💖';
+            else if (player.bossDefeated) mission = 'Acércate y abraza a tu Gatote Negro 🖤';
+            else if (map[11][8] === 0) mission = 'Vence a La Soledad en la entrada del Santuario ⚔️';
+            else if (player.hasKey) mission = 'Abre la Puerta del Santuario al sureste 🚪';
+            document.getElementById('ui-mission').textContent = mission;
+
+            document.getElementById('icon-key').className = player.hasKey ? 'text-sm drop-shadow-[0_0_6px_gold]' : 'opacity-25 grayscale text-sm';
+            document.getElementById('icon-bow').className = player.hasBow ? 'text-sm drop-shadow-[0_0_6px_pink]' : 'opacity-25 grayscale text-sm';
+            document.getElementById('icon-thread').className = player.hasThread ? 'text-sm drop-shadow-[0_0_6px_red]' : 'opacity-25 grayscale text-sm';
+        }
+
+        function drawMinimap() {
+            const s = miniCanvas.width, cell = s / MAP_SIZE;
+            miniCtx.fillStyle = '#0e0717'; miniCtx.fillRect(0, 0, s, s);
+
+            for (let z = 0; z < MAP_SIZE; z++) {
+                for (let x = 0; x < MAP_SIZE; x++) {
+                    if (!visited[z][x]) continue;
+                    const v = map[z][x];
+                    miniCtx.fillStyle = v === 1 ? '#5e4b7a' : (v === 2 ? '#234242' : (v === 3 ? '#e86ca8' : '#261a38'));
+                    miniCtx.fillRect(x * cell, z * cell, cell, cell);
+                }
+            }
+
+            if (meowPulse > 0) {
+                miniCtx.strokeStyle = `rgba(255,175,215,${Math.min(1, meowPulse)})`;
+                miniCtx.lineWidth = 2;
+                miniCtx.beginPath();
+                miniCtx.arc((12 + 0.5) * cell, (12 + 0.5) * cell, Math.max(2, (1.1 - meowPulse / 2.2) * 26), 0, Math.PI * 2);
+                miniCtx.stroke();
+            }
+
+            objects.forEach(o => {
+                if (o.opened || o.defeated || o.collected) return;
+                if (!visited[o.gz][o.gx] && !(o.type === 'sadcat' && meowPulse > 0)) return;
+                const col = o.type === 'cook' ? '#ff9f43'
+                    : (o.type === 'enemy' ? (o.isBoss ? '#ff3366' : '#ff7b7b')
+                    : (o.type === 'chest' ? '#ffd95e'
+                    : (o.type === 'fountain' ? '#8be9fd'
+                    : (o.type === 'letter' ? '#ffa6d8' : '#ffffff'))));
+                miniCtx.fillStyle = col;
+                miniCtx.beginPath();
+                miniCtx.arc((o.gx + 0.5) * cell, (o.gz + 0.5) * cell, cell * 0.32, 0, Math.PI * 2);
+                miniCtx.fill();
+            });
+
+            // Susana + cono de visión
+            const px = (player.x / TILE + 0.5) * cell;
+            const pz = (player.z / TILE + 0.5) * cell;
+            const dirAng = Math.atan2(-Math.cos(player.yaw), -Math.sin(player.yaw));
+
+            miniCtx.save();
+            miniCtx.translate(px, pz);
+            miniCtx.fillStyle = 'rgba(255, 224, 145, 0.28)';
+            miniCtx.beginPath(); miniCtx.moveTo(0, 0);
+            miniCtx.arc(0, 0, cell * 2.4, dirAng - 0.5, dirAng + 0.5);
+            miniCtx.closePath(); miniCtx.fill();
+
+            miniCtx.rotate(dirAng);
+            miniCtx.fillStyle = '#ffffff';
+            miniCtx.beginPath();
+            miniCtx.moveTo(cell * 0.45, 0);
+            miniCtx.lineTo(-cell * 0.28, -cell * 0.28);
+            miniCtx.lineTo(-cell * 0.28, cell * 0.28);
+            miniCtx.closePath(); miniCtx.fill();
+            miniCtx.restore();
+        }
+
+        function setLog(msg) { document.getElementById('rpg-log').innerHTML = msg; }
+
+        function checkProximity() {
+            nearbyInteractable = null;
+            const promptEl = document.getElementById('interact-prompt');
+
+            if (map[11][8] === 3 && Math.hypot(player.x - 8 * TILE, player.z - 11 * TILE) < 3.2) {
+                nearbyInteractable = { type: 'door' };
+            }
+
+            for (const o of objects) {
+                if (o.opened || o.defeated || o.collected) continue;
+                const d = Math.hypot(player.x - o.wx, player.z - o.wz);
+                if (o.type === 'enemy' && d < 2.2) {
+                    startCombat(o);
+                    promptEl.classList.add('hidden');
+                    return;
+                }
+                if ((o.type === 'cook' || o.type === 'chest' || o.type === 'letter' || o.type === 'fountain' || (o.type === 'sadcat' && !rescued)) && d < 2.95) {
+                    nearbyInteractable = o;
+                }
+            }
+
+            if (nearbyInteractable) {
+                const labels = {
+                    cook: `🔥 [E] o clic para cocinar: ${nearbyInteractable.title}`,
+                    chest: '🎁 [E] / Tocar para abrir cofre',
+                    letter: '💌 [E] / Tocar para leer Cartita del Corazón',
+                    fountain: '⛲ [E] / Tocar para beber de la Fuente',
+                    door: player.hasKey ? '🔑 [E] / Tocar para abrir la Puerta del Santuario' : '🔒 Puerta del Santuario (Necesitas la Llave de la Confianza)',
+                    sadcat: '🖤💖 [E] / Tocar para abrazar a tu Gatote Negro'
+                };
+                promptEl.textContent = labels[nearbyInteractable.type];
+                promptEl.classList.remove('hidden');
+            } else {
+                promptEl.classList.add('hidden');
+            }
+        }
+
+        function triggerInteract() {
+            if (!gameStarted || inCombat || inCooking || !nearbyInteractable) return;
+            AudioSys.init();
+            const o = nearbyInteractable;
+
+            if (o.type === 'cook') {
+                startCookingMinigame(o.recipe);
+            } else if (o.type === 'door') {
+                if (player.hasKey) {
+                    map[11][8] = 0;
+                    if (doorMesh) { worldGroup.remove(doorMesh); doorMesh = null; }
+                    AudioSys.sfx('chest');
+                    showToast('🔑 ¡Abriste la Puerta del Santuario!');
+                    setLog('La Puerta del Santuario se abre. Adelante te espera <strong>La Soledad</strong> antes de abrazar a tu Gatote.');
+                    nearbyInteractable = null;
+                } else {
+                    showToast('🔒 Busca la Llave de la Confianza en un cofre del laberinto.');
+                }
+            } else if (o.type === 'chest') {
+                o.opened = true; worldGroup.remove(o.mesh); AudioSys.sfx('chest');
+                if (o.reward === 'bow') { player.hasBow = true; player.def += 5; }
+                else if (o.reward === 'thread') { player.hasThread = true; player.atk += 6; }
+                else if (o.reward === 'key') { player.hasKey = true; }
+                showToast(`🎁 ¡Encontraste: ${o.label}!`);
+                setLog(`Abriste un cofre y obtuviste: <strong>${o.label}</strong>.`);
+            } else if (o.type === 'letter') {
+                o.collected = true; worldGroup.remove(o.mesh);
+                player.letters.push(o.text); AudioSys.sfx('letter');
+                showToast(`💌 Cartita #${player.letters.length} guardada`);
+                setLog(`💌 <em>Cartita del Gatote:</em> ${o.text}`);
+            } else if (o.type === 'fountain') {
+                player.hp = player.maxHp; player.mp = player.maxMp; AudioSys.sfx('heal');
+                showToast('⛲ Corazón y Calma restaurados al 100%');
+                setLog('La Fuente de los Buenos Recuerdos llena a Susana de paz y energía.');
+            } else if (o.type === 'sadcat' && !rescued) {
+                triggerReunion();
+            }
+            updateUI();
+        }
+
+        // ============================================================
+        // 10. COMBATE RPG POR TURNOS (CON PLATILLOS COCINADOS)
+        // ============================================================
+        function spawnDmgNumber(text, color = '#ffe58f') {
+            const wrap = document.getElementById('enemy-art-wrap');
+            const el = document.createElement('div');
+            el.className = 'dmg-num'; el.style.color = color; el.textContent = text;
+            wrap.appendChild(el); setTimeout(() => el.remove(), 950);
+        }
+        function flashCombat(color) {
+            const fl = document.getElementById('combat-flash');
+            fl.style.background = color; fl.style.opacity = '0.32';
+            setTimeout(() => { fl.style.opacity = '0'; }, 200);
+        }
+
+        function renderCombatFoodPanel() {
+            const panel = document.getElementById('combat-food-panel');
+            panel.innerHTML = Object.keys(FOOD_META).map(k => {
+                const count = player.foods[k];
+                const f = FOOD_META[k];
+                return `<button data-food="${k}" ${count <= 0 ? 'disabled' : ''} class="food-use-btn pad-btn py-1.5 px-2 text-[11px] font-bold text-left ${count <= 0 ? 'opacity-40' : ''}">
+                    ${f.emoji} ${f.name.split(' ')[0]} (${count})<div class="text-[9px] text-amber-200/80">${f.desc}</div>
+                </button>`;
+            }).join('');
+            panel.querySelectorAll('.food-use-btn').forEach(btn => {
+                btn.addEventListener('click', () => useFoodInCombat(btn.dataset.food));
+            });
+        }
+
+        function useFoodInCombat(k) {
+            if (!inCombat || !currentEnemy || player.foods[k] <= 0) return;
+            player.foods[k]--;
+            const f = FOOD_META[k];
+            player.hp = Math.min(player.maxHp, player.hp + f.hp);
+            player.mp = Math.min(player.maxMp, player.mp + f.mp);
+            if (f.buff) susanaBuffTurns = 2;
+            AudioSys.sfx('heal'); flashCombat('#ffd180');
+            renderCombatFoodPanel();
+            enemyTurn(`Susana disfruta <strong>${f.emoji} ${f.name}</strong> y siente el calor del hogar.`);
+        }
+
+        function startCombat(e) {
+            if (document.pointerLockElement) document.exitPointerLock();
+            inCombat = true; currentEnemy = e; enemyAtkDebuff = 0; susanaBuffTurns = 0;
+            document.getElementById('enemy-tag').textContent = e.isBoss ? '👑 Jefe Final · Miedo al Abandono' : 'Sombra del Corazón';
+            document.getElementById('enemy-name').textContent = e.name;
+            document.getElementById('enemy-art').innerHTML = ENEMY_SVGS[e.key];
+            document.getElementById('enemy-quote').textContent = e.quotes[0];
+            document.getElementById('combat-log').textContent = `¡${e.name} intenta nublar el camino de Susana!`;
+            document.getElementById('cmd-flee').style.display = e.isBoss ? 'none' : 'inline-block';
+            document.getElementById('combat-food-panel').classList.add('hidden');
+            document.getElementById('combat-food-panel').classList.remove('grid');
+            renderCombatFoodPanel();
+            updateCombatUI();
+            const m = document.getElementById('combat-modal');
+            m.classList.remove('hidden'); m.classList.add('flex');
+        }
+
+        function updateCombatUI() {
+            if (!currentEnemy) return;
+            document.getElementById('enemy-hp').textContent = currentEnemy.hp;
+            document.getElementById('enemy-maxhp').textContent = currentEnemy.maxHp;
+            document.getElementById('enemy-hp-bar').style.width = `${Math.max(0, (currentEnemy.hp / currentEnemy.maxHp) * 100)}%`;
+            document.getElementById('enemy-status').textContent = enemyAtkDebuff > 0 ? `✨ Debilitado (-${enemyAtkDebuff} ATQ)` : '';
+            document.getElementById('susana-buff-tag').textContent = susanaBuffTurns > 0 ? `✨ Energía (${susanaBuffTurns}t)` : '';
+            document.getElementById('cmd-words').disabled = player.mp < 8;
+            document.getElementById('cmd-purr').disabled = player.mp < 10;
+            document.getElementById('cmd-trust').disabled = player.mp < 14;
+        }
+
+        function closeCombat() {
+            inCombat = false; currentEnemy = null;
+            const m = document.getElementById('combat-modal');
+            m.classList.add('hidden'); m.classList.remove('flex');
+            updateUI();
+        }
+
+        function gainXp(amount) {
+            player.xp += amount;
+            let up = false;
+            while (player.xp >= player.nextXp) {
+                player.xp -= player.nextXp; player.level++;
+                player.nextXp = Math.floor(player.nextXp * 1.35);
+                player.maxHp += 12; player.maxMp += 8;
+                player.hp = player.maxHp; player.mp = player.maxMp;
+                player.atk += 3; player.def += 1;
+                up = true;
+            }
+            return up;
+        }
+
+        function enemyTurn(prefix) {
+            if (!currentEnemy || currentEnemy.hp <= 0) return;
+            if (susanaBuffTurns > 0) susanaBuffTurns--;
+            document.getElementById('enemy-quote').textContent = currentEnemy.quotes[Math.floor(Math.random() * currentEnemy.quotes.length)];
+            const dmg = Math.max(2, currentEnemy.atk - enemyAtkDebuff - Math.floor(player.def * 0.45) + Math.floor(Math.random() * 3) - 1);
+            player.hp = Math.max(0, player.hp - dmg);
+            AudioSys.sfx('hit');
+            const sBox = document.getElementById('susana-combat-box');
+            sBox.classList.remove('shake'); void sBox.offsetWidth; sBox.classList.add('shake');
+            document.getElementById('combat-log').innerHTML = `${prefix} ${currentEnemy.name} hiere tu corazón por <strong>${dmg} HP</strong>.`;
+            updateCombatUI(); updateUI();
+
+            if (player.hp <= 0) {
+                closeCombat();
+                const d = document.getElementById('defeat-modal');
+                d.classList.remove('hidden'); d.classList.add('flex');
+            }
+        }
+
+        function combatAction(act) {
+            if (!inCombat || !currentEnemy) return;
+            const art = document.getElementById('enemy-art');
+            const shakeEnemy = () => { art.classList.remove('shake'); void art.offsetWidth; art.classList.add('shake'); };
+            const mult = (susanaBuffTurns > 0 ? 1.3 : 1.0) * (Math.random() < player.critChance ? 1.5 : 1.0);
+            const isCrit = mult >= 1.5;
+
+            if (act === 'hug') {
+                const dmg = Math.round((player.atk + Math.floor(Math.random() * 4)) * mult);
+                currentEnemy.hp = Math.max(0, currentEnemy.hp - dmg);
+                AudioSys.sfx('hit'); shakeEnemy(); spawnDmgNumber(isCrit ? `💖 -${dmg}!` : `-${dmg}`, '#ffe285');
+                if (checkEnemyDefeat('¡Abrazo Valiente!')) return;
+                enemyTurn(`¡Abrazo Valiente${isCrit ? ' Crítico' : ''}! Debilitas la sombra por <strong>${dmg}</strong>.`);
+            } else if (act === 'words' && player.mp >= 8) {
+                player.mp -= 8;
+                const dmg = Math.round((player.atk * 1.7 + 6) * mult);
+                currentEnemy.hp = Math.max(0, currentEnemy.hp - dmg);
+                AudioSys.sfx('magic'); shakeEnemy(); flashCombat('#f78fc4'); spawnDmgNumber(`-${dmg}`, '#ffa6d8');
+                if (checkEnemyDefeat('¡Palabras Bonitas!')) return;
+                enemyTurn(`¡Palabras Bonitas! Un destello sincero inflige <strong>${dmg}</strong>.`);
+            } else if (act === 'purr' && player.mp >= 10) {
+                player.mp -= 10;
+                const heal = 30 + player.level * 4;
+                player.hp = Math.min(player.maxHp, player.hp + heal);
+                AudioSys.sfx('heal'); flashCombat('#ff99cc');
+                enemyTurn(`💗 Ronroneo de Calma recupera <strong>+${heal} HP</strong>.`);
+            } else if (act === 'trust' && player.mp >= 14) {
+                player.mp -= 14;
+                const dmg = Math.round((player.atk * 2.25 + 10) * mult);
+                currentEnemy.hp = Math.max(0, currentEnemy.hp - dmg);
+                enemyAtkDebuff = Math.min(6, enemyAtkDebuff + 2);
+                AudioSys.sfx('magic'); shakeEnemy(); flashCombat('#ffe285'); spawnDmgNumber(`✨ -${dmg}`, '#fff099');
+                if (checkEnemyDefeat('¡Confianza Pura!')) return;
+                enemyTurn(`✨ Confianza Pura inflige <strong>${dmg}</strong> y baja el ataque de la sombra.`);
+            } else if (act === 'flee' && !currentEnemy.isBoss) {
+                const bx = player.x + Math.sin(player.yaw) * 2.2;
+                const bz = player.z + Math.cos(player.yaw) * 2.2;
+                if (!collidesAt(bx, bz)) { player.x = bx; player.z = bz; }
+                setLog(`Susana respira hondo y se aleja de ${currentEnemy.name} por ahora.`);
+                closeCombat();
+            }
+        }
+
+        function checkEnemyDefeat(move) {
+            if (currentEnemy.hp > 0) return false;
+            currentEnemy.defeated = true; player.defeated++;
+            if (currentEnemy.isBoss) player.bossDefeated = true;
+            worldGroup.remove(currentEnemy.mesh);
+            const up = gainXp(currentEnemy.xp);
+            AudioSys.sfx('chest');
+            showToast(up ? `🌟 ¡Subiste a Nivel ${player.level}!` : `✨ ¡Disipaste a ${currentEnemy.name}!`);
+            setLog(`${move} Disipaste a <strong>${currentEnemy.name}</strong> (+${currentEnemy.xp} XP).${currentEnemy.isBoss ? ' ¡El camino al Santuario está libre!' : ''}`);
+            closeCombat();
+            return true;
+        }
+
+        // ============================================================
+        // 11. GRAN FINAL EMOTIVO PERSONALIZADO CON LOS PLATILLOS
+        // ============================================================
+        function spawnHeartsUI() {
+            const list = ['💖', '❤️', '✨', '🌙', '🐾', '💕'];
+            for (let i = 0; i < 32; i++) {
+                const el = document.createElement('div');
+                el.className = 'floating-particle text-2xl';
+                el.textContent = list[i % list.length];
+                el.style.left = `${8 + Math.random() * 84}vw`;
+                el.style.bottom = `${8 + Math.random() * 18}vh`;
+                el.style.animationDelay = `${Math.random() * 1.2}s`;
+                document.body.appendChild(el);
+                setTimeout(() => el.remove(), 3800);
+            }
+        }
+
+        function triggerReunion() {
+            if (document.pointerLockElement) document.exitPointerLock();
+            rescued = true;
+            if (sadCatTear) sadCatTear.visible = false;
+            sadCatEars.forEach((e, i) => { e.rotation.z = (i === 0 ? 1 : -1) * 0.2; });
+            if (sadCatAura) sadCatAura.material.map = texGlow('rgba(255,195,215,0.95)');
+
+            heart3DGroup = new THREE.Group();
+            const hMat = new THREE.MeshBasicMaterial({ color: 0xff6ea8 });
+            for (let i = 0; i < 16; i++) {
+                const h = new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), hMat);
+                h.position.set(12 * TILE + (Math.random() - 0.5) * 4, 1 + Math.random() * 3, 12 * TILE + (Math.random() - 0.5) * 4);
+                heart3DGroup.add(h);
+            }
+            worldGroup.add(heart3DGroup);
+
+            const cookedNames = Object.keys(player.cooked).filter(k => player.cooked[k]).map(k => FOOD_META[k].name.toLowerCase());
+            const foodLine = cookedNames.length > 0
+                ? `“¿Y además cocinaste <strong>${cookedNames.join(', ')}</strong> para compartir conmigo? ¡Eres la gatita blanca más hermosa del mundo, te amo muchísimo!”`
+                : `“Gracias por cruzar todas estas sombras solo para abrazarme. Eres mi lugar seguro, te amo muchísimo.”`;
+
+            document.getElementById('reunion-dialogue').innerHTML = `
+                <p><strong class="text-pink-300">Susana 🤍🎀:</strong> “¡Por fin te encontré, mi gatote hermoso! Ya no tienes que pelear solo contra el vacío ni la tristeza. Aquí estoy contigo.”</p>
+                <p><strong class="text-amber-200">Gatote Negro 🖤:</strong> ${foodLine}</p>
+            `;
+            document.getElementById('reunion-stats').innerHTML = `Nivel: <strong>${player.level}</strong> · Platillos cocinados: <strong>${cookedNames.length}/4</strong> · Cartitas: <strong>${player.letters.length}/5</strong> · Sombras disipadas: <strong>${player.defeated}/5</strong>`;
+
+            AudioSys.sfx('fanfare');
+            spawnHeartsUI();
+            const m = document.getElementById('reunion-modal');
+            m.classList.remove('hidden'); m.classList.add('flex');
+            updateUI();
+        }
+
+        // ============================================================
+        // 12. BUCLE PRINCIPAL (1ª PERSONA / 3ª PERSONA + MOVIMIENTO 360°)
+        // ============================================================
+        let lastT = 0;
+        function animate(now = 0) {
+            requestAnimationFrame(animate);
+            const dt = Math.min(0.05, (now - lastT) / 1000);
+            lastT = now;
+
+            if (meowPulse > 0) meowPulse = Math.max(0, meowPulse - dt);
+
+            let moving = false;
+            if (gameStarted && !inCombat && !inCooking) {
+                if (keys['arrowleft'] || keys['q'] || touchMove.turnL) player.yaw += player.turnSpeed * dt;
+                if (keys['arrowright'] || keys['e'] || touchMove.turnR) player.yaw -= player.turnSpeed * dt;
+
+                const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw);
+                const rx = Math.cos(player.yaw), rz = -Math.sin(player.yaw);
+
+                let mf = 0, mr = 0;
+                if (keys['w'] || keys['arrowup'] || touchMove.fwd) mf += 1;
+                if (keys['s'] || keys['arrowdown'] || touchMove.back) mf -= 1;
+                if (keys['d'] || touchMove.right) mr += 1;
+                if (keys['a'] || touchMove.left) mr -= 1;
+
+                let vx = fx * mf + rx * mr;
+                let vz = fz * mf + rz * mr;
+                const len = Math.hypot(vx, vz);
+
+                if (len > 0.01) {
+                    moving = true;
+                    vx = (vx / len) * player.speed * dt;
+                    vz = (vz / len) * player.speed * dt;
+                    if (!collidesAt(player.x + vx, player.z)) player.x += vx;
+                    if (!collidesAt(player.x, player.z + vz)) player.z += vz;
+
+                    player.bobPhase += dt * 10;
+                    player.stepAccum += dt;
+                    if (player.stepAccum > 0.42) { player.stepAccum = 0; AudioSys.sfx('step'); }
+                    revealAt(player.x, player.z);
+                }
+                checkProximity();
+                document.getElementById('ui-compass').textContent = getCompass(player.yaw);
+            }
+
+            // Posicionamiento de cámara: 1ª Persona vs 3ª Persona
+            const bob = Math.sin(player.bobPhase) * 0.05;
+            if (thirdPerson) {
+                susana3D.visible = true;
+                fpPawsGroup.visible = false;
+                susana3D.position.set(player.x, Math.abs(bob) * 1.4, player.z);
+                susana3D.rotation.y = player.yaw;
+                if (susanaTail) susanaTail.rotation.z = Math.sin(now * 0.008) * (moving ? 0.45 : 0.18);
+
+                // Cámara detrás de Susana con pull-in si hay pared detrás
+                let dist = 2.6;
+                const backX = Math.sin(player.yaw), backZ = Math.cos(player.yaw);
+                while (dist > 0.6 && collidesAt(player.x + backX * dist, player.z + backZ * dist, 0.3)) {
+                    dist -= 0.25;
+                }
+                camera.position.set(player.x + backX * dist, 2.05 - player.pitch * 0.8, player.z + backZ * dist);
+                camera.lookAt(player.x - backX * 2.5, 1.1 + player.pitch * 2.5, player.z - backZ * 2.5);
+            } else {
+                susana3D.visible = false;
+                fpPawsGroup.visible = true;
+                fpPawsGroup.position.y = bob * 0.55;
+                camera.position.set(player.x, 1.48 + bob, player.z);
+                camera.rotation.order = 'YXZ';
+                camera.rotation.y = player.yaw;
+                camera.rotation.x = player.pitch;
+            }
+            playerLight.position.set(player.x, 2.0, player.z);
+
+            // Animaciones del mundo
+            objects.forEach((o, i) => {
+                if (o.type === 'chest' && !o.opened && o.mesh) o.mesh.rotation.y = Math.sin(now * 0.002 + i) * 0.25;
+                if (o.type === 'letter' && !o.collected && o.mesh) {
+                    o.mesh.rotation.y += dt * 1.4; o.mesh.position.y = Math.sin(now * 0.003 + i) * 0.16;
+                }
+                if (o.type === 'enemy' && !o.defeated && o.mesh) {
+                    o.mesh.position.y = Math.sin(now * 0.003 + i) * 0.16;
+                    o.mesh.lookAt(player.x, o.mesh.position.y, player.z);
+                }
+            });
+
+            lanternLights.forEach((l, i) => { l.intensity = 0.82 + Math.sin(now * 0.006 + i * 2) * 0.12; });
+            cookingFires.forEach((f, i) => { f.scale.y = 0.85 + Math.sin(now * 0.015 + i) * 0.22; });
+            cookingSteams.forEach((s) => { s.position.y = (now * 0.0005) % 0.45; });
+            if (sadCatGroup) {
+                sadCatGroup.position.y = Math.sin(now * 0.0025) * 0.05;
+                if (sadCatTear && !rescued) sadCatTear.position.y = 1.72 - ((now * 0.00045) % 0.34);
+            }
+            if (heart3DGroup) {
+                heart3DGroup.children.forEach((h) => {
+                    h.position.y += dt * 0.85; h.rotation.y += dt * 2;
+                    if (h.position.y > 5.5) h.position.y = 1.0;
+                });
+            }
+            if (fountainParticles) fountainParticles.rotation.y += dt * 0.5;
+            if (fireflies) fireflies.position.y = Math.sin(now * 0.0012) * 0.25;
+            if (petals) petals.position.y = Math.cos(now * 0.001) * 0.32;
+
+            if (gameStarted) drawMinimap();
+            renderer.render(scene, camera);
+        }
+
+        // ============================================================
+        // 13. CONTROLES, MODALES Y EVENTOS
+        // ============================================================
+        function rotateCam(dx, dy, sens = 0.0042) {
+            player.yaw -= dx * sens;
+            player.pitch = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, player.pitch - dy * sens));
+        }
+
+        canvas.addEventListener('mousedown', (e) => {
+            if (!gameStarted || inCombat || inCooking) return;
+            isDragging = true; lastX = e.clientX; lastY = e.clientY;
+        });
+        window.addEventListener('mousemove', (e) => {
+            if (!gameStarted || inCombat || inCooking) return;
+            if (document.pointerLockElement === canvas) rotateCam(e.movementX, e.movementY, 0.0028);
+            else if (isDragging) { rotateCam(e.clientX - lastX, e.clientY - lastY, 0.0048); lastX = e.clientX; lastY = e.clientY; }
+        });
+        window.addEventListener('mouseup', () => { isDragging = false; });
+
+        canvas.addEventListener('touchstart', (e) => {
+            if (!gameStarted || inCombat || inCooking) return;
+            if (activeTouchId === null && e.changedTouches.length > 0) {
+                activeTouchId = e.changedTouches[0].identifier;
+                lastX = e.changedTouches[0].clientX; lastY = e.changedTouches[0].clientY;
+            }
+        }, { passive: true });
+        canvas.addEventListener('touchmove', (e) => {
+            if (!gameStarted || inCombat || inCooking || activeTouchId === null) return;
+            for (const t of e.changedTouches) {
+                if (t.identifier === activeTouchId) {
+                    rotateCam(t.clientX - lastX, t.clientY - lastY, 0.006);
+                    lastX = t.clientX; lastY = t.clientY;
+                }
+            }
+        }, { passive: true });
+        canvas.addEventListener('touchend', (e) => {
+            for (const t of e.changedTouches) if (t.identifier === activeTouchId) activeTouchId = null;
+        });
+
+        function toggleCamMode() {
+            thirdPerson = !thirdPerson;
+            document.getElementById('btn-cam-mode').textContent = thirdPerson ? '👁️ 3ª Pers. [V]' : '👁️ 1ª Pers. [V]';
+            showToast(thirdPerson ? '👁️ Vista en 3ª Persona (ves a Susana)' : '👁️ Vista en 1ª Persona (inmersiva)');
+        }
+
+        const btnLock = document.getElementById('btn-pointer-lock');
+        btnLock.addEventListener('click', () => {
+            if (!gameStarted || inCombat || inCooking) return;
+            try {
+                if (document.pointerLockElement === canvas) document.exitPointerLock();
+                else if (canvas.requestPointerLock) canvas.requestPointerLock();
+            } catch (e) { showToast('Arrastra con el mouse para mirar en 360°.'); }
+        });
+        document.addEventListener('pointerlockchange', () => {
+            btnLock.textContent = document.pointerLockElement === canvas ? '🔓 Salir Ratón' : '🖱️ Ratón Libre';
+        });
+
+        function bindHold(id, prop) {
+            const el = document.getElementById(id);
+            const on = (e) => { e.preventDefault(); touchMove[prop] = true; el.classList.add('active'); };
+            const off = () => { touchMove[prop] = false; el.classList.remove('active'); };
+            el.addEventListener('mousedown', on);
+            el.addEventListener('touchstart', on, { passive: false });
+            window.addEventListener('mouseup', off);
+            el.addEventListener('touchend', off);
+            el.addEventListener('touchcancel', off);
+        }
+        bindHold('btn-fwd', 'fwd'); bindHold('btn-back', 'back');
+        bindHold('btn-strafe-l', 'left'); bindHold('btn-strafe-r', 'right');
+        bindHold('btn-turn-l', 'turnL'); bindHold('btn-turn-r', 'turnR');
+
+        function toggleJournal() {
+            const m = document.getElementById('journal-modal');
+            if (!m.classList.contains('hidden')) { m.classList.add('hidden'); m.classList.remove('flex'); return; }
+            const list = document.getElementById('journal-list');
+            list.innerHTML = player.letters.length === 0
+                ? '<p class="text-purple-300/75 italic">Aún no has encontrado Cartitas del Corazón en el laberinto…</p>'
+                : player.letters.map((t, i) => `<div class="bg-black/35 p-3 rounded-xl border border-pink-400/30"><strong class="text-pink-300">💌 Cartita #${i+1}:</strong> ${t}</div>`).join('');
+            m.classList.remove('hidden'); m.classList.add('flex');
+        }
+
+        function toggleCookbook() {
+            const m = document.getElementById('cookbook-modal');
+            if (!m.classList.contains('hidden')) { m.classList.add('hidden'); m.classList.remove('flex'); return; }
+            const list = document.getElementById('cookbook-list');
+            list.innerHTML = Object.keys(FOOD_META).map(k => {
+                const f = FOOD_META[k], done = player.cooked[k];
+                return `<div class="bg-black/35 p-3 rounded-xl border ${done ? 'border-amber-400/60' : 'border-purple-700/40 opacity-60'}">
+                    <div class="flex justify-between font-bold ${done ? 'text-amber-200' : 'text-purple-300'}">
+                        <span>${f.emoji} ${f.name}</span>
+                        <span>${done ? `✅ (${player.foods[k]} en cesta)` : '🔒 Por descubrir'}</span>
+                    </div>
+                    <div class="text-[11px] text-pink-200/90 mt-1">${f.upgrade}</div>
+                </div>`;
+            }).join('');
+            m.classList.remove('hidden'); m.classList.add('flex');
+        }
+
+        // Botones UI
+        document.getElementById('btn-start').addEventListener('click', () => {
+            AudioSys.init();
+            document.getElementById('start-screen').classList.add('hidden');
+            const hud = document.getElementById('hud');
+            hud.classList.remove('hidden'); hud.classList.add('flex');
+            gameStarted = true; buildWorld();
+        });
+        document.getElementById('btn-cam-mode').addEventListener('click', toggleCamMode);
+        document.getElementById('btn-close-cooking').addEventListener('click', closeCooking);
+        document.getElementById('btn-keep-walking').addEventListener('click', () => {
+            const m = document.getElementById('reunion-modal');
+            m.classList.add('hidden'); m.classList.remove('flex');
+            setLog('💖 El jardín brilla en paz junto a tu Gatote Negro. Puedes seguir paseando o cocinando.');
+        });
+        document.getElementById('btn-replay').addEventListener('click', () => {
+            const m = document.getElementById('reunion-modal');
+            m.classList.add('hidden'); m.classList.remove('flex');
+            buildWorld();
+        });
+        document.getElementById('btn-retry').addEventListener('click', () => {
+            const m = document.getElementById('defeat-modal');
+            m.classList.add('hidden'); m.classList.remove('flex');
+            buildWorld();
+        });
+
+        document.getElementById('interact-prompt').addEventListener('click', triggerInteract);
+        document.getElementById('btn-interact-mobile').addEventListener('click', triggerInteract);
+        document.getElementById('btn-meow').addEventListener('click', () => {
+            if (!gameStarted || inCombat || inCooking) return;
+            AudioSys.sfx('meow'); meowPulse = 2.2;
+            const dx = 12 * TILE - player.x, dz = 12 * TILE - player.z;
+            const dir = Math.abs(dz) > Math.abs(dx) ? (dz > 0 ? 'el sur' : 'el norte') : (dx > 0 ? 'el este' : 'el oeste');
+            if (!rescued) setTimeout(() => AudioSys.sfx('meowSad'), 450);
+            setLog(rescued ? '¡Miau! Tu Gatote Negro ronronea feliz a tu lado.' : `¡Miau! Un suspiro suave de tu Gatote Negro viene desde <strong>${dir}</strong>.`);
+        });
+
+        document.getElementById('btn-journal').addEventListener('click', toggleJournal);
+        document.getElementById('btn-close-journal').addEventListener('click', toggleJournal);
+        document.getElementById('btn-cookbook').addEventListener('click', toggleCookbook);
+        document.getElementById('btn-close-cookbook').addEventListener('click', toggleCookbook);
+        document.getElementById('btn-music').addEventListener('click', (e) => {
+            AudioSys.musicOn = !AudioSys.musicOn; e.target.textContent = AudioSys.musicOn ? '🎵' : '🔇';
+        });
+        document.getElementById('btn-sfx').addEventListener('click', (e) => {
+            AudioSys.sfxOn = !AudioSys.sfxOn; e.target.textContent = AudioSys.sfxOn ? '🔊' : '🔈';
+        });
+
+        // Combate
+        document.getElementById('cmd-hug').addEventListener('click', () => combatAction('hug'));
+        document.getElementById('cmd-words').addEventListener('click', () => combatAction('words'));
+        document.getElementById('cmd-purr').addEventListener('click', () => combatAction('purr'));
+        document.getElementById('cmd-trust').addEventListener('click', () => combatAction('trust'));
+        document.getElementById('cmd-flee').addEventListener('click', () => combatAction('flee'));
+        document.getElementById('btn-toggle-food').addEventListener('click', () => {
+            renderCombatFoodPanel();
+            const p = document.getElementById('combat-food-panel');
+            p.classList.toggle('hidden'); p.classList.toggle('grid');
+        });
+
+        window.addEventListener('keydown', (e) => {
+            const k = e.key.toLowerCase();
+            keys[k] = true;
+            if (!gameStarted || inCombat || inCooking) return;
+            if (k === 'e' || e.code === 'Space') { e.preventDefault(); triggerInteract(); }
+            else if (k === 'm') { e.preventDefault(); toggleJournal(); }
+            else if (k === 'v') { e.preventDefault(); toggleCamMode(); }
+        });
+        window.addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
+
+        window.onload = function () {
+            initThree();
+            buildWorld();
+            animate();
+        };
+    </script>
+</body>
+</html>
