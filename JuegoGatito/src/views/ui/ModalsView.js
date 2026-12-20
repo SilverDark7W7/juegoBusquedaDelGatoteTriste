@@ -333,6 +333,12 @@ export class ModalsView {
         desc: 'Al cocinar, convierten tus platillos en Dorados (+35% curación, purifican silencio y llenan +30% Vínculo).',
       },
       {
+        have: (player.ak47Ammo || 0) > 0,
+        icon: '🔫',
+        name: `AK-47 de Susana (${player.ak47Ammo || 0}/3 usos)`,
+        desc: 'Hallazgo ultra raro. Permite lanzar hasta 3 ráfagas masivas en combate que ignoran defensa.',
+      },
+      {
         have: player.hasBackpack,
         icon: '🎒',
         name: 'Mochila Aventurera',

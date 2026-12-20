@@ -2949,4 +2949,123 @@ export function buildSpicePickupMesh(gx, gz, colorHex = 0xffd166) {
   return group;
 }
 
+/**
+ * Modelo estilizado Cel-Shaded de la AK-47 (apuntando hacia -Z local).
+ */
+export function buildAk47Model() {
+  const group = new THREE.Group();
+  const metalDark = createToonMaterial({ color: 0x262933 });
+  const metalMid = createToonMaterial({ color: 0x454b5c });
+  const woodMat = createToonMaterial({ color: 0x9c5526 });
+  const goldMat = createToonMaterial({ color: 0xffd766, emissive: 0x5c3c08, emissiveIntensity: 0.28 });
+
+  // Culata de madera icónica (hacia +Z)
+  const stock = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.13, 0.36), woodMat);
+  stock.position.set(0, -0.02, 0.34);
+  stock.rotation.x = 0.12;
+  group.add(stock);
+
+  // Cuerpo metálico (receiver)
+  const receiver = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.14, 0.42), metalDark);
+  receiver.position.set(0, 0.02, 0.0);
+  group.add(receiver);
+
+  // Empuñadura de pistola
+  const grip = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.18, 0.08), woodMat);
+  grip.position.set(0, -0.12, 0.1);
+  grip.rotation.x = 0.32;
+  group.add(grip);
+
+  // Cargador curvo banana característico
+  const mag1 = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.18, 0.1), metalMid);
+  mag1.position.set(0, -0.14, -0.12);
+  mag1.rotation.x = -0.22;
+  group.add(mag1);
+  const mag2 = new THREE.Mesh(new THREE.BoxGeometry(0.066, 0.17, 0.095), metalMid);
+  mag2.position.set(0, -0.27, -0.19);
+  mag2.rotation.x = -0.5;
+  group.add(mag2);
+
+  // Guardamanos de madera
+  const handguard = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.11, 0.28), woodMat);
+  handguard.position.set(0, 0.02, -0.32);
+  group.add(handguard);
+
+  // Tubo de gases y cañón largo hacia -Z
+  const gasTube = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.28, 8), metalMid);
+  gasTube.rotation.x = Math.PI / 2;
+  gasTube.position.set(0, 0.08, -0.34);
+  group.add(gasTube);
+
+  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.028, 0.56, 8), metalDark);
+  barrel.rotation.x = Math.PI / 2;
+  barrel.position.set(0, 0.03, -0.62);
+  group.add(barrel);
+
+  // Mira delantera
+  const sight = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.09, 0.03), goldMat);
+  sight.position.set(0, 0.085, -0.82);
+  group.add(sight);
+
+  // Fogonazo de disparo (oculto en reposo)
+  const muzzleFlash = new THREE.Group();
+  muzzleFlash.position.set(0, 0.03, -0.94);
+  const flashMatOuter = new THREE.MeshBasicMaterial({ color: 0xff8c1a, transparent: true, opacity: 0.95 });
+  const flashMatInner = new THREE.MeshBasicMaterial({ color: 0xfff5a8, transparent: true, opacity: 0.98 });
+  const cone1 = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.36, 5), flashMatOuter);
+  cone1.rotation.x = -Math.PI / 2;
+  cone1.position.z = -0.14;
+  muzzleFlash.add(cone1);
+  const cone2 = new THREE.Mesh(new THREE.OctahedronGeometry(0.13, 0), flashMatInner);
+  muzzleFlash.add(cone2);
+  muzzleFlash.visible = false;
+  muzzleFlash.userData.skipToon = true;
+  group.add(muzzleFlash);
+
+  stylizeGroupToon(group, {
+    outlineColor: 0x12091f,
+    outlineThickness: 0.05,
+    addOutlines: true,
+    maxOutlineMeshes: 12,
+  });
+
+  group.userData.muzzleFlash = muzzleFlash;
+  return group;
+}
+
+/**
+ * Pickup ultra raro de la AK-47 flotando en los primeros 5 niveles.
+ */
+export function buildAk47PickupMesh(gx, gz) {
+  const group = new THREE.Group();
+  const holder = new THREE.Group();
+  holder.position.y = 1.05;
+  group.add(holder);
+
+  const gun = buildAk47Model();
+  gun.scale.setScalar(1.25);
+  gun.rotation.z = 0.22;
+  holder.add(gun);
+
+  const ring = new THREE.Mesh(
+    new THREE.TorusGeometry(0.66, 0.04, 8, 24),
+    new THREE.MeshBasicMaterial({ color: 0xffb703 })
+  );
+  ring.rotation.x = Math.PI / 2;
+  ring.position.y = -0.35;
+  holder.add(ring);
+
+  const glow = new THREE.Sprite(
+    new THREE.SpriteMaterial({ map: createGlowTexture('rgba(255,195,75,0.95)'), transparent: true })
+  );
+  glow.scale.set(2.8, 2.8, 1);
+  glow.position.y = 1.05;
+  group.add(glow);
+
+  group.add(createContactShadow(0.65, 0.44));
+  group.userData = { holder, ring };
+  group.position.set(gx * TILE_SIZE, 0, gz * TILE_SIZE);
+  return group;
+}
+
 export { getAlertTex };

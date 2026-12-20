@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { ENEMY_VISUALS } from '../../data/enemiesData.js';
-import { buildEnemyMesh, buildSusanaModel } from './ModelFactory.js';
+import { buildAk47Model, buildEnemyMesh, buildSusanaModel } from './ModelFactory.js';
 import { createGlowTexture } from './TextureFactory.js';
 import {
   createStorybookSkyDome,
@@ -36,6 +36,7 @@ export class BattleScene3D {
     this.shakeIntensity = 0;
 
     this.susana = null;
+    this.susanaAk47 = null;
     this.susanaShieldMesh = null;
     this.susanaAtkAura = null;
     this.enemyMesh = null;
@@ -289,6 +290,13 @@ export class BattleScene3D {
     this.susanaAtkAura.position.y = 0.08;
     this.susanaAtkAura.visible = false;
     this.susana.group.add(this.susanaAtkAura);
+
+    // AK-47 oculta de Susana (aparece durante la animación épica de disparo)
+    this.susanaAk47 = buildAk47Model();
+    this.susanaAk47.scale.setScalar(0.95);
+    this.susanaAk47.position.set(0.24, 0.08, -0.34);
+    this.susanaAk47.visible = false;
+    this.susana.bodyGroup.add(this.susanaAk47);
   }
 
   startBattle(enemy, theme = null) {
@@ -304,6 +312,12 @@ export class BattleScene3D {
     this.susana.group.scale.setScalar(1.38);
     this.susanaShieldMesh.visible = false;
     this.susanaAtkAura.visible = false;
+    if (this.susanaAk47) {
+      this.susanaAk47.visible = false;
+      if (this.susanaAk47.userData?.muzzleFlash) {
+        this.susanaAk47.userData.muzzleFlash.visible = false;
+      }
+    }
 
     // Reset cámara
     this.camPos.copy(CAM_IDLE_POS);
@@ -522,6 +536,48 @@ export class BattleScene3D {
         new THREE.Vector3(-2.4, 2.45, 5.4),
         new THREE.Vector3(ENEMY_BASE.x, 1.5, ENEMY_BASE.z),
         0.8
+      );
+      return;
+    }
+
+    if (action === 'ak47') {
+      this.susanaAnim = { type: 'ak47', age: 0, duration: 1.05 };
+      if (this.susanaAk47) {
+        this.susanaAk47.visible = true;
+      }
+      const start = new THREE.Vector3(SUSANA_BASE.x + 0.45, 0.92, SUSANA_BASE.z - 0.55);
+      const end = new THREE.Vector3(ENEMY_BASE.x, 1.45, ENEMY_BASE.z);
+
+      // Ráfaga de 8 proyectiles trazadores dorados + chispas + sacudida de cámara
+      for (let i = 0; i < 8; i++) {
+        const jitter = new THREE.Vector3(
+          (Math.random() - 0.5) * 0.45,
+          (Math.random() - 0.5) * 0.4,
+          (Math.random() - 0.5) * 0.35
+        );
+        this.spawnProjectile({
+          start: start.clone(),
+          end: end.clone().add(jitter),
+          delay: 0.08 + i * 0.075,
+          duration: 0.16,
+          color: i % 2 === 0 ? 0xffd166 : 0xff7b24,
+          arcHeight: 0.08,
+          size: 0.12,
+          onArrive: () => {
+            this.triggerEnemyHit(0xffae42, 0.22);
+            this.spawnBurst(ENEMY_BASE.x + jitter.x, 1.4 + jitter.y, ENEMY_BASE.z, 0xffd166, 8);
+            if (i === 7) {
+              this.spawnRing(ENEMY_BASE.x, 0.25, ENEMY_BASE.z, 0xff8c24, 4.4, 0.72);
+              this.spawnBurst(ENEMY_BASE.x, 1.5, ENEMY_BASE.z, 0xff6b24, 30);
+            }
+          },
+        });
+      }
+
+      this.focusCamera(
+        new THREE.Vector3(-4.1, 1.95, 4.65),
+        new THREE.Vector3(ENEMY_BASE.x - 0.3, 1.35, ENEMY_BASE.z + 0.4),
+        1.15
       );
       return;
     }
@@ -973,6 +1029,29 @@ export class BattleScene3D {
             this.triggerEnemyHit(a.color, a.isCrit ? 0.28 : 0.16);
           }
         }
+      } else if (a.type === 'ak47') {
+        // Susana se yergue un poco, apunta con la AK-47 y vibra con el retroceso de la ráfaga
+        const firing = u > 0.06 && u < 0.84;
+        const recoil = firing ? Math.abs(Math.sin(u * Math.PI * 16)) : 0;
+        posX = SUSANA_BASE.x - recoil * 0.16;
+        posZ = SUSANA_BASE.z + recoil * 0.16;
+        posY = 0.16 + recoil * 0.08;
+        rotX = 0.22 + recoil * 0.1;
+
+        if (this.susanaAk47) {
+          this.susanaAk47.visible = true;
+          this.susanaAk47.position.set(0.24, 0.12 + recoil * 0.03, -0.34 + recoil * 0.12);
+          this.susanaAk47.rotation.x = recoil * 0.14;
+          const flash = this.susanaAk47.userData?.muzzleFlash;
+          if (flash) {
+            flash.visible = firing && Math.sin(u * Math.PI * 32) > -0.15;
+            flash.rotation.z = u * 45;
+            flash.scale.setScalar(0.85 + Math.random() * 0.55);
+          }
+        }
+        if (firing) {
+          this.shakeIntensity = Math.max(this.shakeIntensity, 0.11);
+        }
       } else if (a.type === 'cast') {
         posY = 0.12 + Math.sin(u * Math.PI) * 0.35;
         rotX = -Math.sin(u * Math.PI) * 0.22;
@@ -989,7 +1068,15 @@ export class BattleScene3D {
         posY = 0.12 + hop * 0.42;
       }
 
-      if (u >= 1) this.susanaAnim = null;
+      if (u >= 1) {
+        if (this.susanaAk47) {
+          this.susanaAk47.visible = false;
+          if (this.susanaAk47.userData?.muzzleFlash) {
+            this.susanaAk47.userData.muzzleFlash.visible = false;
+          }
+        }
+        this.susanaAnim = null;
+      }
     }
 
     s.group.position.set(posX, posY, posZ);
@@ -997,19 +1084,20 @@ export class BattleScene3D {
 
     // Articulación viva de Susana (cuerpo, patitas, orejas, moño y cola)
     const cycle = now * 0.018;
-    s.bodyGroup.position.y = 0.58 + breath * 0.018;
-    s.headGroup.rotation.y = Math.sin(now * 0.002) * 0.09;
-    s.headGroup.rotation.x = breath * 0.03;
+    const holdingAk = this.susanaAnim?.type === 'ak47';
+    s.bodyGroup.position.y = (holdingAk ? 0.66 : 0.58) + breath * 0.018;
+    s.headGroup.rotation.y = holdingAk ? 0.08 : Math.sin(now * 0.002) * 0.09;
+    s.headGroup.rotation.x = holdingAk ? -0.14 : breath * 0.03;
     s.ears[0].rotation.z = 0.24 + Math.sin(now * 0.005) * 0.05;
     s.ears[1].rotation.z = -0.24 - Math.sin(now * 0.005) * 0.05;
     s.ribbons[0].rotation.x = 0.4 + Math.sin(now * 0.006) * 0.12 + runBlend * 0.35;
     s.ribbons[1].rotation.x = 0.4 + Math.cos(now * 0.006) * 0.12 + runBlend * 0.35;
 
     const legSwing = runBlend * 0.65;
-    s.legs.fl.hip.rotation.x = Math.sin(cycle) * legSwing;
-    s.legs.fr.hip.rotation.x = Math.sin(cycle + Math.PI) * legSwing;
-    s.legs.bl.hip.rotation.x = Math.sin(cycle + Math.PI) * legSwing;
-    s.legs.br.hip.rotation.x = Math.sin(cycle) * legSwing;
+    s.legs.fl.hip.rotation.x = holdingAk ? -0.95 : Math.sin(cycle) * legSwing;
+    s.legs.fr.hip.rotation.x = holdingAk ? -1.05 : Math.sin(cycle + Math.PI) * legSwing;
+    s.legs.bl.hip.rotation.x = holdingAk ? 0.25 : Math.sin(cycle + Math.PI) * legSwing;
+    s.legs.br.hip.rotation.x = holdingAk ? 0.25 : Math.sin(cycle) * legSwing;
 
     s.tail.rotation.z = Math.sin(now * 0.007) * 0.28;
     s.tailMid.rotation.z = Math.sin(now * 0.007 - 0.7) * 0.24;

@@ -443,6 +443,23 @@ export class ExplorationController {
         desc: 'Una mochila acolchada y ligera perfecta para llevar tus platillos favoritos a través de los 10 reinos.',
         effect: '🎒 Capacidad de comida aumentada de 2 a 10 porciones',
       });
+    } else if (obj.type === 'ak47') {
+      this.world.markObjectRemoved(obj.id);
+      this.player.grantAk47();
+      this.onAutoSave?.();
+      this.hud.setLog(
+        '🔫 ¡Susana encontró una <strong>AK-47 Legendaria</strong>! Solo tiene <strong>3 usos</strong> en combate… ¡guárdalos para un enemigo difícil!'
+      );
+      this.nearbyInteractable = null;
+      this.hud.setInteractPrompt(null, this.player.hasKey);
+      this.onItemGet?.({
+        badge: '✦ ¡HALLAZGO ULTRA RARO! ✦',
+        icon: '🔫',
+        title: 'AK-47 de Susana',
+        desc: 'Nadie sabe cómo apareció esto en medio de los reinos encantados… pero Susana la empuña con absoluta seriedad felina.',
+        effect: '🔫 Solo 3 disparos en combate · Ráfaga de 310% ATQ que ignora defensa',
+        buttonLabel: '🔫 ¡A la mochila!',
+      });
     } else if (obj.type === 'chest') {
       this.world.markObjectRemoved(obj.id);
       this.player.grantRelic(obj.reward);

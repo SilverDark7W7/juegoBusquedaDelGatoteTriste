@@ -14,6 +14,7 @@ export class WorldModel {
     this.runSeed = 0;
     this.backpackLevelIndex = 0;
     this.backpackCollected = false;
+    this.ak47Collected = false;
     this.levels = [];
     this.levelIndex = 0;
     this.levelData = null;
@@ -54,6 +55,7 @@ export class WorldModel {
     this.runSeed = campaign.runSeed;
     this.backpackLevelIndex = campaign.backpackLevelIndex;
     this.backpackCollected = false;
+    this.ak47Collected = false;
     this.levels = campaign.levels;
     this.loadLevel(0);
   }
@@ -84,6 +86,7 @@ export class WorldModel {
       ...(data.backpack && !this.backpackCollected
         ? [{ ...data.backpack, collected: false }]
         : []),
+      ...(data.ak47 && !this.ak47Collected ? [{ ...data.ak47, collected: false }] : []),
       ...(data.spices || []).map((sp) => ({ ...sp, collected: false })),
       ...(data.magicProps || []).map((p) => ({ ...p })),
       { ...data.fountain },
@@ -293,6 +296,10 @@ export class WorldModel {
       obj.collected = true;
       this.backpackCollected = true;
     }
+    if (obj.type === 'ak47') {
+      obj.collected = true;
+      this.ak47Collected = true;
+    }
     if (obj.type === 'enemy') obj.defeated = true;
     this.bus?.emit('world:objectRemoved', { id, object: obj });
   }
@@ -380,6 +387,7 @@ export class WorldModel {
           obj.type === 'secret_chest' ||
           obj.type === 'rune_switch' ||
           obj.type === 'spice' ||
+          obj.type === 'ak47' ||
           obj.type === 'backpack') &&
         dist < 22
       ) {
@@ -624,6 +632,7 @@ export class WorldModel {
         obj.type === 'chest' ||
         obj.type === 'secret_chest' ||
         obj.type === 'backpack' ||
+        obj.type === 'ak47' ||
         obj.type === 'letter' ||
         obj.type === 'spice' ||
         obj.type === 'fountain' ||
@@ -674,6 +683,7 @@ export class WorldModel {
       runSeed: this.runSeed,
       levelIndex: this.levelIndex,
       backpackCollected: this.backpackCollected,
+      ak47Collected: this.ak47Collected,
       doorOpen: !this.isDoorClosed(),
       visited: this.visited.map((row) => row.map((v) => (v ? 1 : 0))),
       openedChests: this.objects
@@ -703,6 +713,7 @@ export class WorldModel {
     this.runSeed = campaign.runSeed;
     this.backpackLevelIndex = campaign.backpackLevelIndex;
     this.backpackCollected = Boolean(data?.backpackCollected);
+    this.ak47Collected = Boolean(data?.ak47Collected);
     this.levels = campaign.levels;
 
     const levelIdx = typeof data?.levelIndex === 'number' ? data.levelIndex : 0;
@@ -739,6 +750,7 @@ export class WorldModel {
       if (obj.type === 'letter' && collectedSet.has(obj.id)) obj.collected = true;
       if (obj.type === 'spice' && spiceSet.has(obj.id)) obj.collected = true;
       if (obj.type === 'backpack' && this.backpackCollected) obj.collected = true;
+      if (obj.type === 'ak47' && this.ak47Collected) obj.collected = true;
       if (obj.type === 'enemy' && defeatedSet.has(obj.id)) obj.defeated = true;
       if (obj.type === 'crystal' && activatedSet.has(obj.id)) obj.activated = true;
       if (obj.type === 'brazier' && activatedSet.has(obj.id)) obj.lit = true;

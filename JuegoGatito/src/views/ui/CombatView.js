@@ -41,6 +41,7 @@ export class CombatView {
     this.cmdPurr = document.getElementById('cmd-purr');
     this.cmdTrust = document.getElementById('cmd-trust');
     this.cmdUltimate = document.getElementById('cmd-ultimate');
+    this.cmdAk47 = document.getElementById('cmd-ak47');
     this.cmdStruggle = document.getElementById('cmd-struggle');
     this.cmdFlee = document.getElementById('cmd-flee');
     this.btnToggleFood = document.getElementById('btn-toggle-food');
@@ -110,6 +111,7 @@ export class CombatView {
         this.cmdPurr,
         this.cmdTrust,
         this.cmdUltimate,
+        this.cmdAk47,
         this.cmdStruggle,
         this.cmdFlee,
         this.btnToggleFood,
@@ -233,6 +235,15 @@ export class CombatView {
       const ultReady = bond >= 100;
       this.cmdUltimate.classList.toggle('hidden', !ultReady);
       this.cmdUltimate.disabled = this.locked || !ultReady;
+    }
+
+    if (this.cmdAk47) {
+      const ammo = player.ak47Ammo || 0;
+      this.cmdAk47.classList.toggle('hidden', ammo <= 0);
+      this.cmdAk47.disabled = this.locked || ammo <= 0;
+      if (ammo > 0) {
+        this.cmdAk47.textContent = `🔫 Ráfaga AK-47 (${ammo}/3 usos · 310% ATQ · Ignora defensa)`;
+      }
     }
 
     const anyUsable = ['hug', 'words', 'purr', 'trust'].some(

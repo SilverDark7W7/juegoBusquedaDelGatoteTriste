@@ -10,6 +10,7 @@ import {
   createGlowTexture,
 } from './TextureFactory.js';
 import {
+  buildAk47PickupMesh,
   buildBackpackMesh,
   buildBiomeDecorMesh,
   buildChestMesh,
@@ -831,6 +832,12 @@ export class Scene3DView {
         mesh.userData.interactType = 'spice';
         this.worldGroup.add(mesh);
         this.objectMeshes.set(obj.id, mesh);
+      } else if (obj.type === 'ak47') {
+        const mesh = buildAk47PickupMesh(obj.gx, obj.gz);
+        mesh.userData.interactId = obj.id;
+        mesh.userData.interactType = 'ak47';
+        this.worldGroup.add(mesh);
+        this.objectMeshes.set(obj.id, mesh);
       } else if (obj.type === 'chest') {
         const mesh = buildChestMesh(obj.gx, obj.gz);
         mesh.userData.interactId = obj.id;
@@ -1313,6 +1320,11 @@ export class Scene3DView {
           mesh.userData.holder.rotation.y += dt * 2.1;
           mesh.userData.holder.position.y = 0.92 + Math.sin(now * 0.004 + i) * 0.16;
           mesh.userData.ring.rotation.z += dt * 2.5;
+        }
+      } else if (obj.type === 'ak47' && !obj.collected) {
+        if (mesh.userData?.holder) {
+          mesh.userData.holder.rotation.y += dt * 1.9;
+          mesh.userData.holder.position.y = 1.05 + Math.sin(now * 0.0045 + i) * 0.16;
         }
       } else if (obj.type === 'backpack' && !obj.collected) {
         if (mesh.userData?.holder) {

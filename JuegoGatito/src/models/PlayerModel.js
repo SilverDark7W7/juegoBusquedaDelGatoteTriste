@@ -149,6 +149,7 @@ export class PlayerModel {
 
     this.bondGauge = 0;
     this.spices = 0;
+    this.ak47Ammo = 0;
     this.perks = [];
     this.pendingPerkPoints = 0;
 
@@ -481,6 +482,19 @@ export class PlayerModel {
     return this.spices;
   }
 
+  grantAk47() {
+    this.ak47Ammo = 3;
+    this.emitChange();
+    return this.ak47Ammo;
+  }
+
+  spendAk47Ammo() {
+    if ((this.ak47Ammo || 0) <= 0) return false;
+    this.ak47Ammo -= 1;
+    this.emitChange();
+    return true;
+  }
+
   getEffectiveAtk() {
     return this.atk + (this.brazierWarmthBonus || 0);
   }
@@ -635,6 +649,7 @@ export class PlayerModel {
       cooked: { ...this.cooked },
       bondGauge: this.bondGauge,
       spices: this.spices,
+      ak47Ammo: this.ak47Ammo,
       perks: [...this.perks],
       pendingPerkPoints: this.pendingPerkPoints,
       hasKey: this.hasKey,
@@ -697,6 +712,7 @@ export class PlayerModel {
 
     this.bondGauge = Math.max(0, Math.min(100, data.bondGauge ?? 0));
     this.spices = data.spices ?? 0;
+    this.ak47Ammo = Math.max(0, Math.min(3, data.ak47Ammo ?? 0));
     this.perks = Array.isArray(data.perks) ? [...data.perks] : [];
     this.pendingPerkPoints = data.pendingPerkPoints ?? 0;
     this.speed = this.perks.includes('agile_paws') ? 7.13 : 6.2;

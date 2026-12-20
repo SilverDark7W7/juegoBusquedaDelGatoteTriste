@@ -238,6 +238,14 @@ export class AudioView {
           this.tone(n, n * 1.015, 0.42, 'sine', 0.065, 0.22 + i * 0.075)
         );
         break;
+      case 'ak47':
+        // Ráfaga rápida estilo rat-a-tat-tat de 7 disparos con golpe seco y chasquido metálico
+        for (let i = 0; i < 7; i++) {
+          const d = 0.05 + i * 0.078;
+          this.tone(190, 52, 0.055, 'sawtooth', 0.12, d);
+          this.tone(860, 220, 0.04, 'square', 0.065, d + 0.01);
+        }
+        break;
       case 'fanfare':
         [523, 659, 784, 987, 1046, 1318, 1568].forEach((n, i) =>
           this.tone(n, n * 1.01, 0.44, 'triangle', 0.1, i * 0.14)

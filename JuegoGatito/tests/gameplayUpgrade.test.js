@@ -3,6 +3,7 @@ import { EventBus } from '../src/core/EventBus.js';
 import { PlayerModel } from '../src/models/PlayerModel.js';
 import { CombatModel, computeTimingDurationMs } from '../src/models/CombatModel.js';
 import { WorldModel } from '../src/models/WorldModel.js';
+import { createCampaignLevels } from '../src/data/levelsData.js';
 
 describe('Upgraded Active Combat (Combos, Timing, Parry, Ultimate, Boss Phase 2)', () => {
   it('executes emotional combo chain (hug -> Calidez -> words -> Vulnerable -> trust -> Destello)', () => {
@@ -183,5 +184,46 @@ describe('Perks, Golden Spices, Enemy Vision AI, Dash & Ambush', () => {
     expect(sonar.distractedCount).toBeGreaterThanOrEqual(1);
     expect(enemy.aiState).toBe('distracted');
     expect(sonar.guideTarget).toBeTruthy();
+  });
+
+  it('spawns rare AK-47 only in first 5 levels and limits combat usage to exactly 3 shots', () => {
+    const campaign = createCampaignLevels(123456, { forceAk47LevelIndex: 2 });
+    expect(campaign.ak47LevelIndex).toBe(2);
+    expect(campaign.levels[2].ak47).toBeTruthy();
+    for (let i = 5; i < campaign.levels.length; i++) {
+      expect(campaign.levels[i].ak47).toBeNull();
+    }
+
+    const bus = new EventBus();
+    const player = new PlayerModel(bus);
+    const combat = new CombatModel(bus);
+
+    expect(combat.performPlayerMove('ak47', player, { rng: () => 0.5 }).outcome).toBe('invalid');
+    player.grantAk47();
+    expect(player.ak47Ammo).toBe(3);
+
+    combat.start({
+      id: 'tank',
+      key: 'robinson',
+      name: 'Perro Callejero Robinson',
+      hp: 600,
+      maxHp: 600,
+      atk: 15,
+      def: 8,
+      xp: 120,
+      isBoss: true,
+      isRoamingBoss: true,
+      quotes: ['¡Guau!'],
+    });
+
+    for (let shot = 2; shot >= 0; shot--) {
+      const res = combat.performPlayerMove('ak47', player, { timingBonus: 'perfect', rng: () => 0.5 });
+      expect(res.action).toBe('ak47');
+      expect(res.playerDmg).toBeGreaterThan(30);
+      expect(player.ak47Ammo).toBe(shot);
+    }
+
+    // Al 4to intento ya no quedan balas
+    expect(combat.performPlayerMove('ak47', player, { rng: () => 0.5 }).outcome).toBe('invalid');
   });
 });

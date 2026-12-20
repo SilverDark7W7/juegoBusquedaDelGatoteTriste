@@ -225,6 +225,7 @@ export class HudView {
         ? '🔒 Cofre Secreto Rúnico · Activa las Piedras Rúnicas 🪨 para romper el sello'
         : '💖 [E] Abrir el Cofre Secreto Rúnico (+1 ❤️ Vida y bendición)',
       backpack: '🎒 [E] Equipar Mochila Aventurera (guarda hasta 10 platillos)',
+      ak47: '🔫 [E] Recoger hallazgo ultra raro: AK-47 de Susana (3 usos)',
       crystal: '🔮 [E] Tocar Cristal de Eco Lunar (+8 MP, +1 PP y despeja el mapa)',
       brazier: '🕯️ [E] Encender Brasero Lunar (ilumina el sendero, +10 HP y +6 XP)',
       rune_switch: '🪨 [E] Presionar Piedra Rúnica (despierta secretos del mapa)',

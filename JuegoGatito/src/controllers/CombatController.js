@@ -57,6 +57,7 @@ export class CombatController {
     this.view.cmdPurr.addEventListener('click', () => this.handleAction('purr'));
     this.view.cmdTrust.addEventListener('click', () => this.handleAction('trust'));
     this.view.cmdUltimate?.addEventListener('click', () => this.handleAction('ultimate'));
+    this.view.cmdAk47?.addEventListener('click', () => this.handleAction('ak47'));
     this.view.cmdStruggle?.addEventListener('click', () => this.handleAction('struggle'));
     this.view.cmdFlee.addEventListener('click', () => this.handleAction('flee'));
     this.view.btnToggleFood.addEventListener('click', () => {
@@ -128,9 +129,11 @@ export class CombatController {
 
     // Validar rápido antes de mostrar barra de ritmo
     if (action === 'ultimate' && (this.player.bondGauge || 0) < 100) return;
+    if (action === 'ak47' && (this.player.ak47Ammo || 0) <= 0) return;
     if (
       action !== 'struggle' &&
       action !== 'ultimate' &&
+      action !== 'ak47' &&
       (this.model.isMoveSilenced(action) || !this.player.canUseMove(action))
     ) {
       return;
@@ -142,7 +145,13 @@ export class CombatController {
 
     // Barra interactiva de ritmo (más suave al inicio, más rápida contra enemigos difíciles/jefes)
     let timingBonus = 'none';
-    if (action === 'hug' || action === 'words' || action === 'trust' || action === 'struggle') {
+    if (
+      action === 'hug' ||
+      action === 'words' ||
+      action === 'trust' ||
+      action === 'struggle' ||
+      action === 'ak47'
+    ) {
       const wideWindow = Boolean(this.player.hasPerk?.('sharp_timing'));
       const durationMs = computeTimingDurationMs(this.model.enemy, {
         mode: 'attack',
@@ -190,9 +199,11 @@ export class CombatController {
     const impactDelay =
       pRes.action === 'purr' || pRes.action === 'food'
         ? 180
-        : pRes.action === 'ultimate'
-          ? 440
-          : 310;
+        : pRes.action === 'ak47'
+          ? 760
+          : pRes.action === 'ultimate'
+            ? 440
+            : 310;
 
     this.schedule(() => {
       if (!this.model.isActive) return;

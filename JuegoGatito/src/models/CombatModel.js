@@ -313,6 +313,60 @@ export class CombatModel {
           ? ' ✨ ¡Bien!'
           : '';
 
+    // --- AK-47 Legendaria (Easter Egg ultra raro, solo 3 usos en toda la partida) ---
+    if (action === 'ak47') {
+      if (!player.spendAk47Ammo?.()) return { outcome: 'invalid' };
+      if (this.enemyCharging) this.enemyCharging = false;
+      let shieldNote = '';
+      if (this.bossShieldCharges > 0) {
+        const sb = this.breakBossShield(2);
+        shieldNote = sb.shattered ? ' 💥 ¡Escudo pulverizado!' : ' 🔰 -2 Escudos!';
+      }
+
+      const dmg = this.computeAttackDamage(310, player, {
+        superEff: false,
+        isCrit: timingBonus === 'perfect',
+        timingMult,
+        ignoreDef: true,
+        rng,
+      });
+      this.enemy.hp = Math.max(0, this.enemy.hp - dmg);
+      player.addBond?.(20 + bondBiomeBonus);
+      const bossPhase2Triggered = this.checkBossPhase2();
+
+      if (this.enemy.hp <= 0) {
+        return this.buildVictory(
+          '🔫 ¡Ráfaga AK-47!',
+          dmg,
+          true,
+          'ak47',
+          '#ffbe55',
+          '#ff922b',
+          'ak47',
+          true
+        );
+      }
+
+      const p2Note = bossPhase2Triggered
+        ? ` ⚡ ¡<strong>${this.enemy.name}</strong> entra en FASE 2!`
+        : '';
+      const prefix = `🔫🔥 ¡Susana saca su <strong>AK-47</strong>${timingTag} y dispara una ráfaga devastadora! Causa <strong>${dmg}</strong> (quedan ${player.ak47Ammo}/3 usos).${shieldNote}${p2Note}`;
+      return {
+        outcome: 'player_done',
+        action: 'ak47',
+        playerDmg: dmg,
+        isCrit: timingBonus === 'perfect',
+        superEff: true,
+        bossPhase2Triggered,
+        sfx: 'ak47',
+        flashColor: '#ff922b',
+        dmgColor: '#ffd166',
+        dmgLabel: `🔫 -${dmg} ¡RÁFAGA!`,
+        shakeEnemy: true,
+        playerLogHtml: prefix,
+      };
+    }
+
     // --- Definitiva: Serenata de Luna Llena (100% Vínculo) ---
     if (action === 'ultimate') {
       if (!player.spendBond?.()) return { outcome: 'invalid' };

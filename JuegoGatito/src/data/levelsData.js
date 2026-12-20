@@ -698,7 +698,10 @@ const LEVEL_SPECS = [
   },
 ];
 
-function buildLevelData(spec, { runSeed = 0, includeBackpack = false, roamingBossKey = null } = {}) {
+function buildLevelData(
+  spec,
+  { runSeed = 0, includeBackpack = false, includeAk47 = false, roamingBossKey = null } = {}
+) {
   const derivedSeed = ((spec.seed ^ Math.imul(runSeed + 1, 2654435761)) >>> 0) || spec.seed;
   const rng = mulberry32(derivedSeed + 991);
   const spawn = { gx: 1, gz: 1, yaw: -Math.PI / 2 };
@@ -951,6 +954,21 @@ function buildLevelData(spec, { runSeed = 0, includeBackpack = false, roamingBos
     });
   }
 
+  // Easter Egg ultra raro: AK-47 aleatoria en uno de los primeros 5 niveles (solo 3 usos)
+  let ak47 = null;
+  if (includeAk47) {
+    const akPos = pickFarthestCell(safeCells, [spawn, doorCoords, keyPos, ...propAvoid], used, rng);
+    if (akPos) {
+      ak47 = {
+        id: `ak47-l${spec.number}`,
+        type: 'ak47',
+        gx: akPos.gx,
+        gz: akPos.gz,
+        collected: false,
+      };
+    }
+  }
+
   const secretPos = pickFarthestCell(
     safeCells,
     [spawn, doorCoords, keyPos, ...propAvoid.slice(-2)],
@@ -1034,6 +1052,7 @@ function buildLevelData(spec, { runSeed = 0, includeBackpack = false, roamingBos
     chests,
     secretChest,
     backpack,
+    ak47,
     spices,
     magicProps,
     decorations,
@@ -1045,11 +1064,19 @@ function buildLevelData(spec, { runSeed = 0, includeBackpack = false, roamingBos
   };
 }
 
-export function createCampaignLevels(runSeed = generateRunSeed()) {
+export function createCampaignLevels(runSeed = generateRunSeed(), { forceAk47LevelIndex = undefined } = {}) {
   const seed = (Number(runSeed) >>> 0) || 1337;
   const campaignRng = mulberry32(seed ^ 0x9e3779b9);
   // La ÚNICA mochila del juego aparece aleatoriamente en el Mapa 1 (index 0) o Mapa 2 (index 1)
   const backpackLevelIndex = campaignRng() < 0.5 ? 0 : 1;
+
+  // AK-47 ultra rara (~35% de probabilidad por partida) en uno al azar de los primeros 5 niveles (0..4)
+  let ak47LevelIndex = null;
+  if (typeof forceAk47LevelIndex === 'number' && forceAk47LevelIndex >= 0 && forceAk47LevelIndex <= 4) {
+    ak47LevelIndex = forceAk47LevelIndex;
+  } else if (campaignRng() < 0.35) {
+    ak47LevelIndex = Math.floor(campaignRng() * 5);
+  }
 
   // Jefes aleatorios errantes en los últimos 4 niveles (Mapas 7, 8, 9 y 10):
   // Perro Callejero Robinson y Gata Mafiosa Luz (garantizando ambos en orden aleatorio)
@@ -1073,10 +1100,11 @@ export function createCampaignLevels(runSeed = generateRunSeed()) {
     buildLevelData(spec, {
       runSeed: seed,
       includeBackpack: spec.index === backpackLevelIndex,
+      includeAk47: spec.index === ak47LevelIndex,
       roamingBossKey: roamingBossByLevel[spec.index] || null,
     })
   );
-  return { runSeed: seed, backpackLevelIndex, levels };
+  return { runSeed: seed, backpackLevelIndex, ak47LevelIndex, levels };
 }
 
 export const LEVELS_DATA = createCampaignLevels(424242).levels;
