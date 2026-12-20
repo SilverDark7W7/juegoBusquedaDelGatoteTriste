@@ -1487,9 +1487,12 @@ export function createCampaignLevels(
   return { runSeed: seed, backpackLevelIndex, ak47LevelIndex, levels };
 }
 
-export const LEVELS_DATA = createCampaignLevels(424242).levels;
+let _defaultLevelsCache = null;
 
-export function getLevelData(levelIndex = 0, levels = LEVELS_DATA) {
-  const clamped = Math.max(0, Math.min(levels.length - 1, levelIndex));
-  return levels[clamped];
+export function getLevelData(levelIndex = 0, levels = null) {
+  const list = Array.isArray(levels) && levels.length > 0
+    ? levels
+    : (_defaultLevelsCache || (_defaultLevelsCache = createCampaignLevels(424242).levels));
+  const clamped = Math.max(0, Math.min(list.length - 1, levelIndex));
+  return list[clamped];
 }

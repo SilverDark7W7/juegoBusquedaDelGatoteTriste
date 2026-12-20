@@ -54,13 +54,6 @@ export class SaveModel {
     return this.load(slot) !== null;
   }
 
-  hasAnySave() {
-    for (let s = 1; s <= SAVE_SLOT_COUNT; s++) {
-      if (this.load(s) !== null) return true;
-    }
-    return false;
-  }
-
   getSummary(slot = this.activeSlot) {
     const data = this.load(slot);
     if (!data) return null;

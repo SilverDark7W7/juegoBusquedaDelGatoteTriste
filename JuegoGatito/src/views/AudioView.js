@@ -21,10 +21,6 @@ export class AudioView {
     this.shouldPlayMusic = predicate;
   }
 
-  getCurrentTrackTitle() {
-    return MUSIC_TRACKS[this.currentTrackKey]?.title || '';
-  }
-
   setMusicTrack(trackKey) {
     if (!MUSIC_TRACKS[trackKey] || this.currentTrackKey === trackKey) return;
     this.currentTrackKey = trackKey;

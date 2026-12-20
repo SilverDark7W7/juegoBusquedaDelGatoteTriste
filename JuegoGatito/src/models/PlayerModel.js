@@ -209,13 +209,6 @@ export class PlayerModel {
     return this.lives;
   }
 
-  gainLife() {
-    const before = this.lives;
-    this.lives = Math.min(this.maxLives, this.lives + 1);
-    this.emitChange();
-    return this.lives > before;
-  }
-
   grantSecretReward() {
     const gainedLife = this.lives < this.maxLives;
     if (gainedLife) this.lives += 1;
@@ -307,10 +300,6 @@ export class PlayerModel {
     const move = MOVES_DATA[moveKey];
     if (!move) return false;
     return (this.pp[moveKey] || 0) > 0 && this.mp >= move.mpCost;
-  }
-
-  hasAnyMovePp() {
-    return MOVE_KEYS.some((k) => (this.pp[k] || 0) > 0);
   }
 
   spendMoveCost(moveKey) {

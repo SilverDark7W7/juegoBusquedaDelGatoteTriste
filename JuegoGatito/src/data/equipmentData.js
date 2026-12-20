@@ -1,9 +1,3 @@
-export const EQUIPMENT_SLOTS = Object.freeze({
-  weapon: { key: 'weapon', label: 'Arma', icon: 'swords' },
-  armor: { key: 'armor', label: 'Armadura', icon: 'shield' },
-  accessory: { key: 'accessory', label: 'Accesorio', icon: 'crown' },
-});
-
 export const RARITY_KEYS = Object.freeze(['common', 'rare', 'epic', 'legendary']);
 
 export const RARITY_META = Object.freeze({

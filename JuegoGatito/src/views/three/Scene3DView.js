@@ -51,7 +51,6 @@ import {
   StorybookGradeShader,
   stylizeGroupToon,
 } from './ToonMaterials.js';
-import { ModelLoader } from './ModelLoader.js';
 import { BattleScene3D } from './BattleScene3D.js';
 import { CookingScene3D } from './CookingScene3D.js';
 import { GAME_PHASES } from '../../models/GameStateModel.js';
@@ -82,7 +81,6 @@ export class Scene3DView {
     this.weatherMat = null;
     this.weatherMode = 'garden';
     this.decorGroup = null;
-    this.modelLoader = new ModelLoader();
     this.worldGroup = null;
     this.fxGroup = null;
     this.activeBursts = [];
@@ -232,7 +230,6 @@ export class Scene3DView {
     this.susanaGroup = this.susana.group;
     this.susanaTail = this.susana.tail;
     this.scene.add(this.susanaGroup);
-    this.modelLoader.tryAttachCustomModel('susana', this.susanaGroup, { targetHeight: 1.35 });
 
     this.worldGroup = new THREE.Group();
     this.scene.add(this.worldGroup);
@@ -822,7 +819,6 @@ export class Scene3DView {
 
   rebuildWorld(worldModel) {
     this._disposeWorldGroup();
-    this.modelLoader.clearMixers();
     this.setHoveredObject(null);
     this.lanternLights = [];
     this.lanternEntries = [];
@@ -1363,7 +1359,6 @@ export class Scene3DView {
         this.sadCat.group.userData.interactType = 'sadcat';
         this.worldGroup.add(this.sadCat.light);
         this.worldGroup.add(this.sadCat.group);
-        this.modelLoader.tryAttachCustomModel('sadcat', this.sadCat.group, { targetHeight: 2.3 });
       }
     });
 
@@ -2080,8 +2075,6 @@ export class Scene3DView {
         r.mat.opacity = (1 - ratio) * 0.85;
       }
     }
-
-    this.modelLoader.update(dt);
 
     if (this.composer && this.renderPass && this.bloomEnabled) {
       this.renderPass.scene = this.scene;

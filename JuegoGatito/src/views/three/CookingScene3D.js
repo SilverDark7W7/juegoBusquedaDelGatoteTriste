@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { buildSusanaModel } from './ModelFactory.js';
 import {
-  createGlowTexture,
   createKitchenFloorTexture,
   createKitchenWallTexture,
 } from './TextureFactory.js';

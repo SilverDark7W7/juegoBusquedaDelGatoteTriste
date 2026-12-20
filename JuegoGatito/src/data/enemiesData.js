@@ -555,21 +555,6 @@ export function createEnemyInstance({
   };
 }
 
-export const ENEMIES_DATA = [
-  createEnemyInstance({ id: 'enemy-celos', key: 'celos', gx: 3, gz: 3, levelIndex: 0 }),
-  createEnemyInstance({ id: 'enemy-vacio', key: 'vacio', gx: 7, gz: 5, levelIndex: 0 }),
-  createEnemyInstance({ id: 'enemy-duda', key: 'duda', gx: 11, gz: 7, levelIndex: 0 }),
-  createEnemyInstance({ id: 'enemy-silencio', key: 'silencio', gx: 5, gz: 11, levelIndex: 0 }),
-  createEnemyInstance({
-    id: 'enemy-soledad',
-    key: 'soledad',
-    gx: 9,
-    gz: 11,
-    levelIndex: 4,
-    isBoss: true,
-  }),
-];
-
 export const ENEMY_VISUALS = {
   celos: { main: 0x114d38, glow: 'rgba(70,235,165,0.85)', eye: 0x7dffb3 },
   vacio: { main: 0x161224, glow: 'rgba(155,140,195,0.85)', eye: 0xd9cef5 },

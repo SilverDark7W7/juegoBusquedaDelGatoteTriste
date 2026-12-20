@@ -899,16 +899,11 @@ body.hud-minimal #hud-quick-controls {
 
   #cook-stage {
     padding: 0.36rem 0.48rem !important;
-    background: rgba(16, 9, 30, 0.65) !important;
   }
 
   #cook-stage #cook-live-hint {
     font-size: 9.5px !important;
     padding: 0.2rem 0.45rem !important;
-  }
-
-  #cook-stage .cook-prop {
-    height: 4.1rem !important;
   }
 
   #cook-stage #egg-skillet {
@@ -999,16 +994,8 @@ body.hud-minimal #hud-quick-controls {
     padding: 0.25rem 0.45rem !important;
   }
 
-  .cooking-stage-dock {
-    padding: 0.26rem 0.38rem !important;
-  }
-
   #cook-stage {
     padding: 0.28rem 0.4rem !important;
-  }
-
-  #cook-stage .cook-prop {
-    height: 3.5rem !important;
   }
 
   #cook-stage #egg-skillet {

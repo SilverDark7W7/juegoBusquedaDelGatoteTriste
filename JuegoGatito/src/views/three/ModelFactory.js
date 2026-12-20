@@ -2882,6 +2882,13 @@ export function buildEnemyMesh(gx, gz, key, isBoss) {
       halo.position.set(0, 0.1, -0.14);
       headGroup.add(halo);
       animParts.orbitGroup = halo;
+    } else if (style === 'tears') {
+      [-1, 1].forEach((side) => {
+        const tear = new THREE.Mesh(new THREE.OctahedronGeometry(0.065, 0), eyeMat);
+        tear.scale.set(0.75, 1.75, 0.75);
+        tear.position.set(side * 0.14, -0.14, 0.29);
+        headGroup.add(tear);
+      });
     }
 
     figure.add(headGroup);

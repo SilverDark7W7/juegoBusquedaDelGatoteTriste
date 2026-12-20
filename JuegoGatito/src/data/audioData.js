@@ -322,6 +322,3 @@ export const MUSIC_TRACKS = {
     ],
   },
 };
-
-export const MUSIC_BOX_MELODY = MUSIC_TRACKS.explore_1.lead;
-export const MUSIC_TEMPO_MS = MUSIC_TRACKS.explore_1.tempoMs;

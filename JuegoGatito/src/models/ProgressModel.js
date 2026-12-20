@@ -162,8 +162,4 @@ export class ProgressModel {
   getEncounteredCount() {
     return Object.keys(this.bestiary).length;
   }
-
-  getTotalDefeatedInBestiary() {
-    return Object.values(this.bestiary).reduce((sum, e) => sum + (e.defeated || 0), 0);
-  }
 }
