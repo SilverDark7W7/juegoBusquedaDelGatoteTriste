@@ -324,7 +324,7 @@ export class ExplorationController {
       const count = this.player.addSpice(1);
       this.onAutoSave?.();
       this.hud.setLog(
-        `✨ Recogiste <strong>${obj.name}</strong>. Al cocinar con especias crearás platillos <strong>Dorados ✨</strong> (+35% curación, purifica silencio y +30% Vínculo).`
+        `✨ Recogiste <strong>${obj.name}</strong>. Al cocinar con especias crearás platillos <strong>Dorados ✨</strong> (+35% curación, purifica silencio y +14% Vínculo).`
       );
       this.nearbyInteractable = null;
       this.hud.setInteractPrompt(null, this.player.hasKey);
@@ -333,7 +333,7 @@ export class ExplorationController {
         icon: '✨',
         title: obj.name || 'Especia Lunar',
         desc: 'Un condimento encantado que brilla bajo la luna. Se usará automáticamente la próxima vez que cocines.',
-        effect: `✨ Tienes ${count} · Crea platillos Dorados (+35% curación y +30% Vínculo)`,
+        effect: `✨ Tienes ${count} · Crea platillos Dorados (+35% curación y +14% Vínculo)`,
       });
       return;
     }

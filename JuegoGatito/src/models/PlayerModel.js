@@ -41,7 +41,7 @@ export const PERKS_DATA = Object.freeze({
     key: 'master_chef',
     emoji: '✨',
     name: 'Sazón Estelar',
-    desc: 'Recibes 2 Especias Mágicas al instante y cada comida llena +25% de tu barra de Vínculo.',
+    desc: 'Recibes 2 Especias Mágicas al instante y cada comida llena +12% de tu barra de Vínculo.',
   },
 });
 
@@ -567,7 +567,7 @@ export class PlayerModel {
     if (recipe.ppRestore) {
       this.restorePp(recipe.ppRestore + (wasGolden ? 1 : 0), recipe.ppMoves || null, false);
     }
-    const bondGain = (wasGolden ? 30 : 0) + (this.hasPerk('master_chef') ? 25 : 0);
+    const bondGain = (wasGolden ? 14 : 0) + (this.hasPerk('master_chef') ? 12 : 0);
     if (bondGain > 0) {
       this.bondGauge = Math.min(100, this.bondGauge + bondGain);
     }

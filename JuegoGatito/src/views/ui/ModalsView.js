@@ -330,7 +330,7 @@ export class ModalsView {
         have: (player.spices || 0) > 0,
         icon: '✨',
         name: `Especias Mágicas (×${player.spices || 0})`,
-        desc: 'Al cocinar, convierten tus platillos en Dorados (+35% curación, purifican silencio y llenan +30% Vínculo).',
+        desc: 'Al cocinar, convierten tus platillos en Dorados (+35% curación, purifican silencio y llenan +14% Vínculo).',
       },
       {
         have: (player.ak47Ammo || 0) > 0,

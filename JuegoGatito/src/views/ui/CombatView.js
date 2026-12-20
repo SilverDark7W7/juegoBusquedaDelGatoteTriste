@@ -86,7 +86,7 @@ export class CombatView {
     this.enemyName.textContent = enemy.name;
     this.setQuote(enemy.quotes[0] || '');
     this.combatLog.innerHTML = ambush
-      ? `🐾💥 <strong>¡EMBOSCADA FELINA!</strong> Sorprendiste a <strong>${enemy.name}</strong> (-${ambushDmg} HP, 💫 Aturdido, 🧡 Calidez y +20% Vínculo). ¡Aprovecha para lanzar <strong>Palabras Bonitas</strong>!`
+      ? `🐾💥 <strong>¡EMBOSCADA FELINA!</strong> Sorprendiste a <strong>${enemy.name}</strong> (-${ambushDmg} HP, 💫 Aturdido, 🧡 Calidez y +10% Vínculo). ¡Aprovecha para lanzar <strong>Palabras Bonitas</strong>!`
       : `¡Un <strong>${enemy.name}</strong> (Nv. ${enemy.level ?? 1}) apareció! Elige tu ataque y acierta el ritmo.`;
     this.cmdFlee.style.display = enemy.isBoss ? 'none' : 'inline-block';
 

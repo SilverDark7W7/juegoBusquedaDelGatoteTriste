@@ -27,7 +27,7 @@ describe('Upgraded Active Combat (Combos, Timing, Parry, Ultimate, Boss Phase 2)
     const p1 = combat.performPlayerMove('hug', player, { timingBonus: 'perfect', rng: () => 0.5 });
     expect(p1.outcome).toBe('player_done');
     expect(combat.enemyWarmTurns).toBe(2);
-    expect(player.bondGauge).toBeGreaterThanOrEqual(18);
+    expect(player.bondGauge).toBe(8);
 
     expect(combat.isComboReady('words')).toBe(true);
     const p2 = combat.performPlayerMove('words', player, { timingBonus: 'good', rng: () => 0.5 });
@@ -70,7 +70,7 @@ describe('Upgraded Active Combat (Combos, Timing, Parry, Ultimate, Boss Phase 2)
     expect(withParry.enemyDmg).toBeLessThan(noParry.enemyDmg);
     expect(withParry.counterDmg).toBeGreaterThan(0);
     expect(combat.enemy.hp).toBe(enemyHpBefore - withParry.counterDmg);
-    expect(player.bondGauge).toBeGreaterThanOrEqual(22);
+    expect(player.bondGauge).toBe(10);
 
     // Llenar Vínculo al 100% y lanzar Serenata de Luna Llena
     player.takeDamage(25);
@@ -159,7 +159,7 @@ describe('Perks, Golden Spices, Enemy Vision AI, Dash & Ambush', () => {
 
     const eaten = player.consumeFood('chocolate');
     expect(eaten.wasGolden).toBe(true);
-    expect(player.bondGauge).toBe(30);
+    expect(player.bondGauge).toBe(14);
   });
 
   it('supports Dash invulnerability, Backstab Ambush detection, and Meow Sonar distraction', () => {

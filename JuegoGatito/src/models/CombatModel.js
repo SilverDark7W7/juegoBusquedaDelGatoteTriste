@@ -122,7 +122,7 @@ export class CombatModel {
     if (ambush && this.enemy && !this.enemy.isBoss) {
       ambushDmg = Math.max(8, Math.round(this.enemy.maxHp * 0.18));
       this.enemy.hp = Math.max(1, this.enemy.hp - ambushDmg);
-      player?.addBond?.(20);
+      player?.addBond?.(10);
     }
 
     this.bus?.emit('combat:started', { enemy, ambush: this.ambushTriggered, ambushDmg });
@@ -303,9 +303,9 @@ export class CombatModel {
       return { outcome: 'fled', enemy: this.enemy };
     }
 
-    const bondBiomeBonus = biomeKey === 'eclipse' ? 6 : 0;
+    const bondBiomeBonus = biomeKey === 'eclipse' ? 2 : 0;
     const timingMult = timingBonus === 'perfect' ? 1.3 : timingBonus === 'good' ? 1.12 : 1.0;
-    const timingBond = timingBonus === 'perfect' ? 18 : timingBonus === 'good' ? 10 : 6;
+    const timingBond = timingBonus === 'perfect' ? 8 : timingBonus === 'good' ? 5 : 3;
     const timingTag =
       timingBonus === 'perfect'
         ? ' 🌟 ¡PERFECTO!'
@@ -331,7 +331,7 @@ export class CombatModel {
         rng,
       });
       this.enemy.hp = Math.max(0, this.enemy.hp - dmg);
-      player.addBond?.(20 + bondBiomeBonus);
+      player.addBond?.(8 + bondBiomeBonus);
       const bossPhase2Triggered = this.checkBossPhase2();
 
       if (this.enemy.hp <= 0) {
@@ -442,7 +442,7 @@ export class CombatModel {
       const dmg = this.computeAttackDamage(75, player, { timingMult, rng });
       this.enemy.hp = Math.max(0, this.enemy.hp - dmg);
       player.takeDamage(3);
-      player.addBond?.(8 + bondBiomeBonus);
+      player.addBond?.(3 + bondBiomeBonus);
       if (this.enemy.hp <= 0) {
         return this.buildVictory('¡Forcejeo!', dmg, false, 'hit', '#e2e8f0', null, action);
       }
@@ -491,7 +491,7 @@ export class CombatModel {
       const healPct = player.hasPerk?.('warm_heart') ? basePct + 15 : basePct;
       const healAmount = Math.max(24, Math.round(player.maxHp * (healPct / 100)));
       player.heal(healAmount);
-      player.addBond?.(12 + bondBiomeBonus);
+      player.addBond?.(5 + bondBiomeBonus);
       const shieldTurns = moveInfo.shieldTurns || 1;
       this.susanaDefBuffTurns = Math.max(this.susanaDefBuffTurns, shieldTurns);
       const prefix = `💗 ¡Susana usó <strong>${moveInfo.name}</strong>! Recupera <strong>+${healAmount} HP</strong> (${healPct}%) y activa Escudo (${shieldTurns}t).`;
@@ -589,7 +589,7 @@ export class CombatModel {
         rng,
       });
       this.enemy.hp = Math.max(0, this.enemy.hp - dmg);
-      player.addBond?.(timingBond + (comboTriggered ? 14 : 0) + bondBiomeBonus);
+      player.addBond?.(timingBond + (comboTriggered ? 6 : 0) + bondBiomeBonus);
 
       if ((comboTriggered || superEff || timingBonus === 'perfect') && this.bossShieldCharges > 0) {
         const sb = this.breakBossShield(comboTriggered ? 2 : 1);
@@ -661,7 +661,7 @@ export class CombatModel {
       });
       this.enemy.hp = Math.max(0, this.enemy.hp - dmg);
       this.enemyAtkDebuff = Math.min(10, this.enemyAtkDebuff + (moveInfo.evolved ? 4 : 3));
-      player.addBond?.(timingBond + (comboTriggered ? 18 : 4) + bondBiomeBonus);
+      player.addBond?.(timingBond + (comboTriggered ? 8 : 2) + bondBiomeBonus);
 
       let breakText = '';
       if ((moveInfo.breaksCharge || comboTriggered) && this.enemyCharging) {
@@ -753,7 +753,7 @@ export class CombatModel {
     const parryMult = parryBonus === 'perfect' ? 0.35 : parryBonus === 'good' ? 0.65 : 1.0;
     const applyParryCounter = () => {
       if (parryBonus === 'perfect') {
-        player.addBond?.(22);
+        player.addBond?.(10);
         const atkStat = player.getEffectiveAtk ? player.getEffectiveAtk() : player.atk;
         const pct = player.hasPerk?.('iron_purr') ? 0.72 : 0.45;
         const cDmg = Math.max(4, Math.round(atkStat * pct));
@@ -761,7 +761,7 @@ export class CombatModel {
         return cDmg;
       }
       if (parryBonus === 'good') {
-        player.addBond?.(10);
+        player.addBond?.(4);
       }
       return 0;
     };
@@ -968,7 +968,7 @@ export class CombatModel {
       this.susanaSilencedTurns = 0;
     }
 
-    const goldTag = recipe.wasGolden ? ' ✨Dorado (+30% Vínculo y purifica)' : '';
+    const goldTag = recipe.wasGolden ? ' ✨Dorado (+14% Vínculo y purifica)' : '';
     const prefix = `Susana come <strong>${recipe.emoji} ${recipe.name}</strong>${goldTag} (${recipe.shortEffect})!`;
     return {
       outcome: 'player_done',
