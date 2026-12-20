@@ -325,19 +325,28 @@ export class CombatController {
     const enemy = result.enemy;
     this.world.markObjectRemoved(enemy.id);
     this.player.recordEnemyDefeat(Boolean(enemy.isFinalBoss));
+    if (enemy.isRoamingBoss) {
+      this.player.addSpice(1);
+    }
     const leveledUp = this.player.gainXp(enemy.xp);
     this.onAutoSave?.();
 
     this.hud.showToast(
-      leveledUp ? `🌟 ¡Subiste a Nivel ${this.player.level}! Elige una mejora` : `✨ ¡Disipaste a ${enemy.name}!`
+      leveledUp
+        ? `🌟 ¡Subiste a Nivel ${this.player.level}! Elige una mejora`
+        : enemy.isRoamingBoss
+          ? `🏆 ¡Derrotaste al jefe errante ${enemy.name}! (+1 ✨ Especia Mágica)`
+          : `✨ ¡Disipaste a ${enemy.name}!`
     );
     const extraMsg = enemy.isFinalBoss
       ? ' ¡El camino hacia tu Gatote Negro está libre!'
-      : enemy.isGuardian
-        ? ' ¡El Portal al siguiente nivel está despejado!'
-        : '';
+      : enemy.isRoamingBoss
+        ? ' ¡Dejó caer una ✨ Especia Mágica para tus recetas!'
+        : enemy.isGuardian
+          ? ' ¡El Portal al siguiente nivel está despejado!'
+          : '';
     this.hud.setLog(
-      `${result.moveName} Disipaste a <strong>${enemy.name}</strong> (+${enemy.xp} XP).${extraMsg}`
+      `${result.moveName} Venciste a <strong>${enemy.name}</strong> (+${enemy.xp} XP).${extraMsg}`
     );
 
     this.close(GAME_PHASES.EXPLORING);

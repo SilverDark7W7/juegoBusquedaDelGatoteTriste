@@ -1498,7 +1498,7 @@ export function buildEnemyMesh(gx, gz, key, isBoss) {
       if (side < 0) animParts.leftArm = armPivot;
       else animParts.rightArm = armPivot;
     });
-  } else {
+  } else if (key !== 'robinson' && key !== 'luz_mafiosa') {
     // JEFE FINAL: La Soledad — Soberana espectral coronada con lágrimas luminosas y manto real
     const royalMantle = new THREE.Mesh(new THREE.ConeGeometry(0.84, 1.75, 10), darkMat);
     royalMantle.position.y = 1.02;
@@ -1628,10 +1628,243 @@ export function buildEnemyMesh(gx, gz, key, isBoss) {
     }
     figure.add(orbitGroup);
     animParts.orbitGroup = orbitGroup;
+  } else if (key === 'robinson') {
+    // Perro Callejero Robinson: perro rudo con pañuelo rojo, collar de púas, orejas caídas y colmillo
+    const furBrown = new THREE.MeshStandardMaterial({ color: 0x9c5e2f, roughness: 0.72 });
+    const furTan = new THREE.MeshStandardMaterial({ color: 0xd9a26a, roughness: 0.72 });
+    const furDark = new THREE.MeshStandardMaterial({ color: 0x522e14, roughness: 0.78 });
+    const bandanaMat = new THREE.MeshStandardMaterial({
+      color: 0xd92638,
+      emissive: 0x5c0a12,
+      emissiveIntensity: 0.35,
+      roughness: 0.45,
+    });
+    const collarMat = new THREE.MeshStandardMaterial({ color: 0x22202b, roughness: 0.5 });
+    const spikeMat = new THREE.MeshStandardMaterial({ color: 0xe6ecf5, metalness: 0.7, roughness: 0.25 });
+    const noseMat = new THREE.MeshStandardMaterial({ color: 0x1a1210, roughness: 0.3 });
+
+    // Torso ancho y musculoso + pechera canela
+    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.38, 0.92, 12), furBrown);
+    torso.position.set(0, 1.1, 0);
+    figure.add(torso);
+
+    const belly = new THREE.Mesh(new THREE.SphereGeometry(0.35, 12, 10), furTan);
+    belly.scale.set(0.9, 1.15, 0.65);
+    belly.position.set(0, 1.05, 0.22);
+    figure.add(belly);
+
+    // Pañuelo callejero rojo + collar con púas
+    const bandana = new THREE.Mesh(new THREE.ConeGeometry(0.36, 0.48, 4), bandanaMat);
+    bandana.rotation.x = Math.PI;
+    bandana.position.set(0, 1.38, 0.34);
+    figure.add(bandana);
+
+    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.065, 8, 20), collarMat);
+    collar.rotation.x = Math.PI / 2;
+    collar.position.set(0, 1.54, 0.04);
+    figure.add(collar);
+
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      const spike = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.14, 4), spikeMat);
+      spike.position.set(Math.cos(a) * 0.41, 1.54, Math.sin(a) * 0.41 + 0.04);
+      spike.rotation.z = -Math.cos(a) * 1.4;
+      spike.rotation.x = Math.sin(a) * 1.4;
+      figure.add(spike);
+    }
+
+    // Cabeza de perro callejero con hocico fuerte, colmillo y ceño rudo
+    const headGroup = new THREE.Group();
+    headGroup.position.set(0, 1.92, 0.12);
+    figure.add(headGroup);
+    animParts.head = headGroup;
+
+    const cranium = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.54, 0.58), furBrown);
+    headGroup.add(cranium);
+
+    const patch = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), furDark);
+    patch.scale.set(1.1, 0.9, 0.45);
+    patch.position.set(-0.16, 0.06, 0.26);
+    headGroup.add(patch);
+
+    const snout = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.26, 0.38), furTan);
+    snout.position.set(0, -0.1, 0.36);
+    headGroup.add(snout);
+
+    const dogNose = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), noseMat);
+    dogNose.scale.set(1.2, 0.85, 0.9);
+    dogNose.position.set(0, -0.02, 0.56);
+    headGroup.add(dogNose);
+
+    // Colmillo callejero sobresaliendo
+    const fang = new THREE.Mesh(new THREE.ConeGeometry(0.042, 0.14, 4), spikeMat);
+    fang.position.set(0.1, -0.16, 0.5);
+    headGroup.add(fang);
+
+    // Orejas caídas asimétricas
+    [-1, 1].forEach((side) => {
+      const ear = new THREE.Mesh(new THREE.BoxGeometry(0.18, side < 0 ? 0.36 : 0.28, 0.12), furDark);
+      ear.position.set(side * 0.35, 0.08, 0.02);
+      ear.rotation.z = side * 0.32;
+      headGroup.add(ear);
+
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.068, 10, 8), eyeMat);
+      eye.position.set(side * 0.16, 0.07, 0.29);
+      headGroup.add(eye);
+
+      const brow = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.05, 0.08), furDark);
+      brow.position.set(side * 0.16, 0.15, 0.31);
+      brow.rotation.z = side * -0.25;
+      headGroup.add(brow);
+    });
+
+    // Brazos fuertes callejeros
+    [-1, 1].forEach((side) => {
+      const armPivot = new THREE.Group();
+      armPivot.position.set(side * 0.52, 1.38, 0.06);
+      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.1, 0.62, 8), furBrown);
+      arm.position.y = -0.28;
+      armPivot.add(arm);
+      const fist = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), furTan);
+      fist.position.set(0, -0.58, 0.06);
+      armPivot.add(fist);
+      figure.add(armPivot);
+      if (side < 0) animParts.leftArm = armPivot;
+      else animParts.rightArm = armPivot;
+    });
+
+    // Cola gruesa levantada atrás
+    const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.09, 0.55, 7), furDark);
+    tail.rotation.x = -0.8;
+    tail.position.set(0, 0.96, -0.46);
+    figure.add(tail);
+  } else if (key === 'luz_mafiosa') {
+    // Gata Mafiosa Luz: gata elegante con sombrero fedora, abrigo oscuro con solapas carmesí y cadena dorada
+    const coatMat = new THREE.MeshStandardMaterial({ color: 0x1d132e, roughness: 0.55 });
+    const lapelMat = new THREE.MeshStandardMaterial({
+      color: 0xb81d4e,
+      emissive: 0x4a081e,
+      emissiveIntensity: 0.35,
+      roughness: 0.42,
+    });
+    const furMat = new THREE.MeshStandardMaterial({ color: 0xf7e6ff, roughness: 0.65 });
+    const goldMat = new THREE.MeshStandardMaterial({
+      color: 0xffd766,
+      emissive: 0x6b4708,
+      emissiveIntensity: 0.35,
+      metalness: 0.72,
+      roughness: 0.25,
+    });
+    const shadesMat = new THREE.MeshBasicMaterial({ color: 0x0b0714 });
+
+    // Gabardina mafiosa elegante con hombreras y solapas rojas
+    const coat = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.6, 1.15, 10), coatMat);
+    coat.position.set(0, 1.02, 0);
+    figure.add(coat);
+
+    [-1, 1].forEach((side) => {
+      const lapel = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.52, 0.08), lapelMat);
+      lapel.position.set(side * 0.14, 1.28, 0.33);
+      lapel.rotation.z = side * -0.26;
+      figure.add(lapel);
+    });
+
+    // Cadena de oro en el pecho
+    const chain = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.036, 8, 22, Math.PI), goldMat);
+    chain.rotation.z = Math.PI;
+    chain.position.set(0, 1.48, 0.31);
+    figure.add(chain);
+
+    const medallion = new THREE.Mesh(new THREE.OctahedronGeometry(0.085, 0), goldMat);
+    medallion.position.set(0, 1.22, 0.35);
+    figure.add(medallion);
+
+    // Cabeza felina elegante con sombrero fedora y gafas oscuras
+    const headGroup = new THREE.Group();
+    headGroup.position.set(0, 1.88, 0.06);
+    figure.add(headGroup);
+    animParts.head = headGroup;
+
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.36, 16, 14), furMat);
+    head.scale.set(1.05, 0.94, 0.96);
+    headGroup.add(head);
+
+    // Orejitas felinas asomando por los lados del sombrero
+    [-1, 1].forEach((side) => {
+      const ear = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.28, 5), furMat);
+      ear.position.set(side * 0.25, 0.3, 0);
+      ear.rotation.z = side * -0.35;
+      headGroup.add(ear);
+
+      // Gafas mafiosas con destello dorado
+      const lens = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.095, 0.06), shadesMat);
+      lens.position.set(side * 0.14, 0.04, 0.34);
+      headGroup.add(lens);
+
+      const glint = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.03, 0.07), eyeMat);
+      glint.position.set(side * 0.14, 0.04, 0.35);
+      headGroup.add(glint);
+    });
+
+    const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.03, 0.05), goldMat);
+    bridge.position.set(0, 0.05, 0.35);
+    headGroup.add(bridge);
+
+    // Sombrero Fedora mafioso inclinado con cinta dorada
+    const hatGroup = new THREE.Group();
+    hatGroup.position.set(0, 0.29, 0.02);
+    hatGroup.rotation.z = -0.14;
+    hatGroup.rotation.x = 0.1;
+
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.54, 0.56, 0.05, 20), coatMat);
+    hatGroup.add(brim);
+
+    const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, 0.32, 16), coatMat);
+    crown.position.y = 0.17;
+    hatGroup.add(crown);
+
+    const ribbon = new THREE.Mesh(new THREE.CylinderGeometry(0.335, 0.345, 0.07, 16), goldMat);
+    ribbon.position.y = 0.06;
+    hatGroup.add(ribbon);
+    headGroup.add(hatGroup);
+
+    // Brazos con guantes blancos/dorados
+    [-1, 1].forEach((side) => {
+      const armPivot = new THREE.Group();
+      armPivot.position.set(side * 0.42, 1.44, 0.04);
+      const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.085, 0.54, 8), coatMat);
+      sleeve.position.y = -0.25;
+      armPivot.add(sleeve);
+      const glove = new THREE.Mesh(new THREE.SphereGeometry(0.095, 10, 8), furMat);
+      glove.position.y = -0.54;
+      armPivot.add(glove);
+      figure.add(armPivot);
+      if (side < 0) animParts.leftArm = armPivot;
+      else animParts.rightArm = armPivot;
+    });
+
+    // Cola estilizada con anillo dorado
+    const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.65, 8), furMat);
+    tail.rotation.x = -0.7;
+    tail.position.set(0, 0.72, -0.45);
+    figure.add(tail);
+    const tailRing = new THREE.Mesh(new THREE.TorusGeometry(0.065, 0.018, 6, 14), goldMat);
+    tailRing.position.set(0, 0.9, -0.66);
+    figure.add(tailRing);
   }
 
   // Piernas articuladas (para criaturas/caballeros) o estelas espectrales (para fantasmas)
-  const bipedalKeys = new Set(['celos', 'silencio', 'rabia', 'orgullo', 'rencor', 'rutina', 'miedo']);
+  const bipedalKeys = new Set([
+    'celos',
+    'silencio',
+    'rabia',
+    'orgullo',
+    'rencor',
+    'rutina',
+    'miedo',
+    'robinson',
+    'luz_mafiosa',
+  ]);
   if (bipedalKeys.has(key)) {
     [-1, 1].forEach((side) => {
       const legPivot = new THREE.Group();
@@ -1699,7 +1932,7 @@ export function buildEnemyMesh(gx, gz, key, isBoss) {
   animParts.threatRing = threatRing;
 
   // Cono de visión en el suelo (hacia +Z local, la dirección en la que mira el enemigo)
-  if (!isBoss) {
+  if (!isBoss || key === 'robinson' || key === 'luz_mafiosa') {
     const coneMat = new THREE.MeshBasicMaterial({
       color: 0xffd166,
       side: THREE.DoubleSide,

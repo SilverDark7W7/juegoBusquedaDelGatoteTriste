@@ -698,7 +698,7 @@ const LEVEL_SPECS = [
   },
 ];
 
-function buildLevelData(spec, { runSeed = 0, includeBackpack = false } = {}) {
+function buildLevelData(spec, { runSeed = 0, includeBackpack = false, roamingBossKey = null } = {}) {
   const derivedSeed = ((spec.seed ^ Math.imul(runSeed + 1, 2654435761)) >>> 0) || spec.seed;
   const rng = mulberry32(derivedSeed + 991);
   const spawn = { gx: 1, gz: 1, yaw: -Math.PI / 2 };
@@ -847,6 +847,26 @@ function buildLevelData(spec, { runSeed = 0, includeBackpack = false } = {}) {
       })
     );
   });
+
+  // Jefe errante aleatorio en los últimos niveles (Perro Callejero Robinson o Gata Mafiosa Luz)
+  if (roamingBossKey) {
+    const rbPos = pickFarthestCell(safeCells, [spawn, ...enemyAvoid.slice(0, 4)], used, rng);
+    if (rbPos) {
+      enemyAvoid.push(rbPos);
+      enemies.push(
+        createEnemyInstance({
+          id: `roaming-boss-l${spec.number}-${roamingBossKey}`,
+          key: roamingBossKey,
+          gx: rbPos.gx,
+          gz: rbPos.gz,
+          levelIndex: spec.index,
+          isBoss: false,
+          isGuardian: false,
+          isRoamingBoss: true,
+        })
+      );
+    }
+  }
 
   // Guardián de etapa o Jefe Final
   enemies.push(
@@ -1030,10 +1050,30 @@ export function createCampaignLevels(runSeed = generateRunSeed()) {
   const campaignRng = mulberry32(seed ^ 0x9e3779b9);
   // La ÚNICA mochila del juego aparece aleatoriamente en el Mapa 1 (index 0) o Mapa 2 (index 1)
   const backpackLevelIndex = campaignRng() < 0.5 ? 0 : 1;
+
+  // Jefes aleatorios errantes en los últimos 4 niveles (Mapas 7, 8, 9 y 10):
+  // Perro Callejero Robinson y Gata Mafiosa Luz (garantizando ambos en orden aleatorio)
+  const lateBossPool = shuffleWithRng(
+    [
+      'robinson',
+      'luz_mafiosa',
+      campaignRng() < 0.5 ? 'robinson' : 'luz_mafiosa',
+      campaignRng() < 0.5 ? 'luz_mafiosa' : 'robinson',
+    ],
+    campaignRng
+  );
+  const roamingBossByLevel = {
+    6: lateBossPool[0],
+    7: lateBossPool[1],
+    8: lateBossPool[2],
+    9: lateBossPool[3],
+  };
+
   const levels = LEVEL_SPECS.map((spec) =>
     buildLevelData(spec, {
       runSeed: seed,
       includeBackpack: spec.index === backpackLevelIndex,
+      roamingBossKey: roamingBossByLevel[spec.index] || null,
     })
   );
   return { runSeed: seed, backpackLevelIndex, levels };

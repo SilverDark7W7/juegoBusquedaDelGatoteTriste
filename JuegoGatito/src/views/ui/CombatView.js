@@ -64,9 +64,13 @@ export class CombatView {
     this.locked = false;
     this.enemyTag.textContent = enemy.isFinalBoss
       ? '👑 Jefe Final · Miedo al Abandono'
-      : enemy.isGuardian
-        ? '⚔️ Guardián del Nivel'
-        : 'Sombra Salvaje del Corazón';
+      : enemy.isRoamingBoss
+        ? enemy.key === 'luz_mafiosa'
+          ? '🎩 Jefa Mafiosa · Errante'
+          : '🐕 Jefe Callejero · Errante'
+        : enemy.isGuardian
+          ? '⚔️ Guardián del Nivel'
+          : 'Sombra Salvaje del Corazón';
     if (this.enemyLevel) {
       this.enemyLevel.textContent = `Nv. ${enemy.level ?? 1}`;
     }

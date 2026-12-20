@@ -143,6 +143,32 @@ export const ENEMY_ARCHETYPES = {
     baseXp: 240,
     quotes: ['“Nadie se queda para siempre...”', '“¡Déjalo solo en su tristeza!”'],
   },
+  robinson: {
+    key: 'robinson',
+    name: 'Perro Callejero Robinson',
+    baseHp: 138,
+    baseAtk: 17,
+    baseDef: 7,
+    baseXp: 135,
+    quotes: [
+      '“¡Guau! ¡Esta calle es mía, gatita, paga el peaje o corre!”',
+      '“¡Soy Robinson, el rey del callejón! Nadie pasa sin ladrar primero.”',
+      '“¿Llevas atún en esa mochila? ¡Suelta ese botín ahora mismo!”',
+    ],
+  },
+  luz_mafiosa: {
+    key: 'luz_mafiosa',
+    name: 'Gata Mafiosa Luz',
+    baseHp: 130,
+    baseAtk: 18,
+    baseDef: 6,
+    baseXp: 140,
+    quotes: [
+      '“Cariño, aquí nada se mueve sin el permiso de la Familia Luz.”',
+      '“Bonito moño rosa… sería una lástima que se despeinara.”',
+      '“Negocios son negocios, gatita. ¡Veamos si tienes garra!”',
+    ],
+  },
 };
 
 export function createEnemyInstance({
@@ -153,6 +179,7 @@ export function createEnemyInstance({
   levelIndex = 0,
   isBoss = false,
   isGuardian = false,
+  isRoamingBoss = false,
   customName = null,
 }) {
   const arch = ENEMY_ARCHETYPES[key] || ENEMY_ARCHETYPES.celos;
@@ -160,15 +187,17 @@ export function createEnemyInstance({
   const hpLevelScale = 1 + levelIndex * 0.34 + levelIndex * levelIndex * 0.042;
   const atkLevelScale = 1 + levelIndex * 0.24 + levelIndex * levelIndex * 0.024;
   const defLevelScale = 1 + levelIndex * 0.3 + levelIndex * levelIndex * 0.022;
-  const roleHpMult = isBoss ? 1.38 : isGuardian ? 1.55 : 1;
-  const roleAtkMult = isBoss ? 1.22 : isGuardian ? 1.2 : 1;
-  const roleDefMult = isBoss ? 1.3 : isGuardian ? 1.2 : 1;
+  const roleHpMult = isBoss ? 1.38 : isGuardian ? 1.55 : isRoamingBoss ? 1.28 : 1;
+  const roleAtkMult = isBoss ? 1.22 : isGuardian ? 1.2 : isRoamingBoss ? 1.16 : 1;
+  const roleDefMult = isBoss ? 1.3 : isGuardian ? 1.2 : isRoamingBoss ? 1.15 : 1;
 
   const hp = Math.round(arch.baseHp * hpLevelScale * roleHpMult);
   const atk = Math.round(arch.baseAtk * atkLevelScale * roleAtkMult);
   const def = Math.round((arch.baseDef ?? 4) * defLevelScale * roleDefMult);
-  const xp = Math.round(arch.baseXp * (1 + levelIndex * 0.22) * (isGuardian ? 1.6 : isBoss ? 2 : 1));
-  const enemyLevel = Math.max(1, levelIndex * 2 + (isBoss ? 5 : isGuardian ? 3 : 1));
+  const xp = Math.round(
+    arch.baseXp * (1 + levelIndex * 0.22) * (isGuardian ? 1.6 : isBoss ? 2 : isRoamingBoss ? 1.5 : 1)
+  );
+  const enemyLevel = Math.max(1, levelIndex * 2 + (isBoss ? 5 : isGuardian || isRoamingBoss ? 3 : 1));
 
   return {
     id,
@@ -184,9 +213,10 @@ export function createEnemyInstance({
     atk,
     def,
     xp,
-    isBoss: Boolean(isBoss || isGuardian),
+    isBoss: Boolean(isBoss || isGuardian || isRoamingBoss),
     isFinalBoss: Boolean(isBoss),
     isGuardian: Boolean(isGuardian),
+    isRoamingBoss: Boolean(isRoamingBoss),
     quotes: [...arch.quotes],
   };
 }
@@ -223,6 +253,8 @@ export const ENEMY_VISUALS = {
   rencor: { main: 0x451226, glow: 'rgba(235,85,120,0.88)', eye: 0xff809f },
   rutina: { main: 0x2e333d, glow: 'rgba(175,185,205,0.8)', eye: 0xd8e0f0 },
   soledad: { main: 0x180a29, glow: 'rgba(205,120,255,0.9)', eye: 0xff73a8 },
+  robinson: { main: 0x8a5228, glow: 'rgba(255,165,75,0.92)', eye: 0xffd166 },
+  luz_mafiosa: { main: 0x241736, glow: 'rgba(255,195,115,0.92)', eye: 0xffe066 },
 };
 
 export const ENEMY_SVGS = {

@@ -87,9 +87,14 @@ describe('WorldModel & 5-Level Random Procedural Campaign', () => {
         lvl.enemies.forEach((e) => {
           allEnemyTypes.add(e.key);
           expect(afterDoor.has(`${e.gx},${e.gz}`)).toBe(true);
+          if (i < 6) {
+            expect(['robinson', 'luz_mafiosa']).not.toContain(e.key);
+          }
         });
       }
-      expect(allEnemyTypes.size).toBe(16);
+      expect(allEnemyTypes.size).toBe(18);
+      expect(allEnemyTypes.has('robinson')).toBe(true);
+      expect(allEnemyTypes.has('luz_mafiosa')).toBe(true);
       expect(allBiomes.size).toBe(8);
       expect(allLayouts.size).toBe(5);
     }

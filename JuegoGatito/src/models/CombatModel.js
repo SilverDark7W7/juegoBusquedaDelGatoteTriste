@@ -1,12 +1,12 @@
 import { MOVES_DATA } from './PlayerModel.js';
 
 const SUPER_EFFECTIVE_MAP = {
-  words: new Set(['duda', 'silencio', 'soledad', 'nostalgia', 'inseguridad', 'distancia', 'rutina']),
-  trust: new Set(['miedo', 'vacio', 'culpa', 'rabia', 'orgullo', 'desvelo', 'celos', 'desconfianza', 'rencor']),
+  words: new Set(['duda', 'silencio', 'soledad', 'nostalgia', 'inseguridad', 'distancia', 'rutina', 'luz_mafiosa']),
+  trust: new Set(['miedo', 'vacio', 'culpa', 'rabia', 'orgullo', 'desvelo', 'celos', 'desconfianza', 'rencor', 'robinson']),
 };
 
-const CHARGER_ENEMIES = new Set(['rabia', 'orgullo', 'rencor', 'soledad']);
-const SILENCER_ENEMIES = new Set(['silencio', 'vacio', 'distancia']);
+const CHARGER_ENEMIES = new Set(['rabia', 'orgullo', 'rencor', 'soledad', 'robinson']);
+const SILENCER_ENEMIES = new Set(['silencio', 'vacio', 'distancia', 'luz_mafiosa']);
 const DRAINER_ENEMIES = new Set(['desvelo', 'rutina', 'culpa']);
 
 export class CombatModel {

@@ -588,8 +588,14 @@ export class GameController {
             title: nextData.name,
             subtitle: nextData.subtitle,
           });
+          const roamingBoss = this.world.objects.find((o) => o.type === 'enemy' && o.isRoamingBoss && !o.defeated);
+          const bossHint = roamingBoss
+            ? roamingBoss.key === 'luz_mafiosa'
+              ? ' 🎩 ¡Cuidado! <strong>Gata Mafiosa Luz</strong> vigila los pasillos de este reino.'
+              : ' 🐕 ¡Cuidado! <strong>Perro Callejero Robinson</strong> merodea por las esquinas.'
+            : '';
           this.hud.setLog(
-            `<strong>Reino ${nextData.number}/${this.world.totalLevels} · ${nextData.name}:</strong> ${nextData.subtitle}.`
+            `<strong>Reino ${nextData.number}/${this.world.totalLevels} · ${nextData.name}:</strong> ${nextData.subtitle}.${bossHint}`
           );
         });
       },
