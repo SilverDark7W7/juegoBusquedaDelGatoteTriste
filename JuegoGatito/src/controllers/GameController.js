@@ -209,10 +209,7 @@ export class GameController {
   }
 
   bindUiButtons() {
-    const startFresh = () => {
-      this.audio.init();
-      this.modals.hideStartScreen();
-      this.saveModel.clear();
+    const playIntroThen = (onReady) => {
       if (this.introCutscene) {
         this.hud.setVisible(false);
         this.gameState.setPhase(GAME_PHASES.REUNION);
@@ -220,13 +217,20 @@ export class GameController {
           audioView: this.audio,
           onComplete: () => {
             this.hud.setVisible(true);
-            this.resetGame();
+            onReady();
           },
         });
       } else {
         this.hud.setVisible(true);
-        this.resetGame();
+        onReady();
       }
+    };
+
+    const startFresh = () => {
+      this.audio.init();
+      this.modals.hideStartScreen();
+      this.saveModel.clear();
+      playIntroThen(() => this.resetGame());
     };
 
     document.getElementById('btn-start').addEventListener('click', startFresh);
@@ -235,8 +239,7 @@ export class GameController {
     document.getElementById('btn-continue')?.addEventListener('click', () => {
       this.audio.init();
       this.modals.hideStartScreen();
-      this.hud.setVisible(true);
-      this.loadSavedGame();
+      playIntroThen(() => this.loadSavedGame());
     });
 
     document.getElementById('btn-save')?.addEventListener('click', () => {
@@ -349,13 +352,13 @@ export class GameController {
     document.getElementById('btn-replay').addEventListener('click', () => {
       this.modals.closeReunion();
       this.saveModel.clear();
-      this.resetGame();
+      playIntroThen(() => this.resetGame());
     });
 
     document.getElementById('btn-retry').addEventListener('click', () => {
       this.modals.closeDefeat();
       this.saveModel.clear();
-      this.resetGame();
+      playIntroThen(() => this.resetGame());
     });
 
     document.getElementById('btn-revive-life')?.addEventListener('click', () => {
