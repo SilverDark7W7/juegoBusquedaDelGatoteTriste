@@ -1,4 +1,6 @@
 import { GAME_PHASES } from '../models/GameStateModel.js';
+import { SettingsModel } from '../models/SettingsModel.js';
+import { ProgressModel } from '../models/ProgressModel.js';
 import { InputController } from './InputController.js';
 import { ExplorationController } from './ExplorationController.js';
 import { CombatController } from './CombatController.js';
@@ -14,6 +16,8 @@ export class GameController {
     combatModel,
     cookingModel,
     saveModel,
+    settingsModel,
+    progressModel,
     scene3DView,
     hudView,
     minimapView,
@@ -29,6 +33,8 @@ export class GameController {
     this.player = playerModel;
     this.world = worldModel;
     this.saveModel = saveModel;
+    this.settings = settingsModel || new SettingsModel();
+    this.progress = progressModel || new ProgressModel();
     this.scene3D = scene3DView;
     this.hud = hudView;
     this.minimap = minimapView;
@@ -37,12 +43,14 @@ export class GameController {
     this.audio = audioView;
 
     this.lastTime = 0;
+    this._fpsUiTimer = 0;
+    this._pendingImportSlot = null;
 
     this.audio.setMusicCondition(() => this.gameState.isStarted);
 
     this.input = new InputController({
       canvas,
-      canControl: () => this.gameState.canExplore,
+      canControl: () => this.gameState.canExplore && !this.modals.hasClosableOverlayOpen(),
       callbacks: {
         onRotate: (dx, dy, sens) => this.player.rotate(dx, dy, sens),
         onInteract: () => this.exploration.interact(),
@@ -52,16 +60,24 @@ export class GameController {
         onToggleMap: () => this.toggleBigMap(),
         onToggleStats: () => this.toggleStats(),
         onToggleBackpack: () => this.toggleBackpack(),
-        onToggleJournal: () => this.modals.toggleJournal(this.player.letters),
-        onToggleCookbook: () => this.modals.toggleCookbook(this.player),
+        onToggleJournal: () => {
+          this.input.exitPointerLock();
+          this.modals.toggleJournal(this.player.letters);
+        },
+        onToggleCookbook: () => {
+          this.input.exitPointerLock();
+          this.modals.toggleCookbook(this.player);
+        },
         onToggleControls: () => {
           this.input.exitPointerLock();
-          this.modals.toggleControls();
+          this.modals.toggleControls({ inGame: this.gameState.isStarted });
           return true;
         },
         onEscape: () => {
           if (this.modals.hasClosableOverlayOpen()) {
             this.modals.closeOverlays();
+          } else if (this.gameState.phase === GAME_PHASES.EXPLORING) {
+            this.togglePause();
           }
         },
         onMeow: () => this.exploration.meow(),
@@ -90,6 +106,10 @@ export class GameController {
           buttonLabel: '🍳 ¡Anotar en el recetario!',
         });
       },
+      onRecipeCooked: (result) => {
+        if (result?.madeGolden) this.unlockAchievement('golden_chef');
+        if (this.player.getCookedCount() >= 4) this.unlockAchievement('master_cookbook');
+      },
       onAutoSave: () => this.saveGame({ silent: true }),
     });
 
@@ -106,6 +126,7 @@ export class GameController {
       onExitPointerLock: () => this.input.exitPointerLock(),
       onLevelUp: () => this.openPendingPerkChoice(),
       onAutoSave: () => this.saveGame({ silent: true }),
+      onCombatProgress: (evt) => this.handleCombatProgress(evt),
       hasSave: () => this.saveModel.hasSave(),
     });
 
@@ -189,7 +210,14 @@ export class GameController {
       this.hud.updateStats(this.player, mission, this.getStageLabel());
     };
 
-    this.bus.on('player:changed', syncHud);
+    this.bus.on('player:changed', () => {
+      syncHud();
+      if (this.gameState.isStarted) {
+        if (this.player.hasBackpack) this.unlockAchievement('backpack_hero');
+        if (this.player.letters.length >= 10) this.unlockAchievement('letter_collector');
+        if (this.player.getCookedCount() >= 4) this.unlockAchievement('master_cookbook');
+      }
+    });
     this.bus.on('game:phaseChanged', () => {
       syncHud();
       this.syncMusicTrack();
@@ -232,21 +260,28 @@ export class GameController {
       }
     };
 
-    const startFresh = () => {
+    const startFresh = (slot = this.saveModel.getActiveSlot()) => {
+      this.saveModel.setActiveSlot(slot);
       this.audio.init();
       this.modals.hideStartScreen();
-      this.saveModel.clear();
+      this.saveModel.clear(slot);
       playIntroThen(() => this.resetGame());
     };
+    this._startFresh = startFresh;
 
-    document.getElementById('btn-start').addEventListener('click', startFresh);
-    document.getElementById('btn-start-new')?.addEventListener('click', startFresh);
-
-    document.getElementById('btn-continue')?.addEventListener('click', () => {
+    const continueSlot = (slot = this.saveModel.getActiveSlot()) => {
+      this.saveModel.setActiveSlot(slot);
       this.audio.init();
       this.modals.hideStartScreen();
-      playIntroThen(() => this.loadSavedGame());
-    });
+      this.hud.setVisible(true);
+      this.loadSavedGame();
+    };
+    this._continueSlot = continueSlot;
+
+    document.getElementById('btn-start').addEventListener('click', () => startFresh());
+    document.getElementById('btn-start-new')?.addEventListener('click', () => startFresh());
+
+    document.getElementById('btn-continue')?.addEventListener('click', () => continueSlot());
 
     document.getElementById('btn-save')?.addEventListener('click', () => {
       this.saveGame({ silent: false });
@@ -254,11 +289,104 @@ export class GameController {
 
     const toggleControls = () => {
       this.input.exitPointerLock();
-      this.modals.toggleControls();
+      this.modals.toggleControls({ inGame: this.gameState.isStarted });
     };
     document.getElementById('btn-controls')?.addEventListener('click', toggleControls);
     document.getElementById('btn-close-controls')?.addEventListener('click', toggleControls);
     document.getElementById('btn-start-controls')?.addEventListener('click', toggleControls);
+    this.modals.setMenuNavigationHandler((tab) => this.openMenuTab(tab));
+    this.modals.setOverlayStateChangeHandler(({ hasAnyOpen }) => {
+      this.audio.setMenuMuffled(hasAnyOpen);
+      if (hasAnyOpen) this.input.clearInputs();
+    });
+
+    document.getElementById('btn-bestiary')?.addEventListener('click', () => this.toggleBestiary());
+    document.getElementById('btn-close-bestiary')?.addEventListener('click', () => this.toggleBestiary());
+
+    document.getElementById('btn-pause')?.addEventListener('click', () => this.togglePause());
+    document.getElementById('btn-close-pause')?.addEventListener('click', () => this.togglePause());
+    document.getElementById('btn-pause-resume')?.addEventListener('click', () => this.modals.closeOverlays());
+    document.getElementById('btn-pause-title')?.addEventListener('click', () => this.returnToTitleScreen());
+
+    // Controles de Ajustes Web dentro del menú de Pausa
+    document.getElementById('set-music-vol')?.addEventListener('input', (e) => {
+      const val = Number(e.target.value) / 100;
+      const el = document.getElementById('set-music-val');
+      if (el) el.textContent = `${Math.round(val * 100)}%`;
+      this.settings.update({ musicVolume: val });
+      this.audio.setMusicVolume(val);
+    });
+    document.getElementById('set-sfx-vol')?.addEventListener('input', (e) => {
+      const val = Number(e.target.value) / 100;
+      const el = document.getElementById('set-sfx-val');
+      if (el) el.textContent = `${Math.round(val * 100)}%`;
+      this.settings.update({ sfxVolume: val });
+      this.audio.setSfxVolume(val);
+    });
+    document.getElementById('set-mouse-sens')?.addEventListener('input', (e) => {
+      const val = Number(e.target.value) / 100;
+      const el = document.getElementById('set-sens-val');
+      if (el) el.textContent = `${val.toFixed(1)}×`;
+      this.settings.update({ mouseSensitivity: val });
+      this.input.setLookSettings({ mouseSensitivity: val });
+    });
+    document.getElementById('set-invert-y')?.addEventListener('change', (e) => {
+      this.settings.update({ invertY: e.target.checked });
+      this.input.setLookSettings({ invertY: e.target.checked });
+    });
+    document.getElementById('set-quality')?.addEventListener('change', (e) => {
+      const quality = e.target.value;
+      const bloom = quality === 'low' ? false : this.settings.get('bloom');
+      this.settings.update({ quality, bloom });
+      this.applySettings();
+    });
+    document.getElementById('set-touch-mode')?.addEventListener('change', (e) => {
+      this.settings.update({ showTouchControls: e.target.value });
+      this.applySettings();
+    });
+    document.getElementById('set-bloom')?.addEventListener('change', (e) => {
+      this.settings.update({ bloom: e.target.checked });
+      this.applySettings();
+    });
+    document.getElementById('set-auto-quality')?.addEventListener('change', (e) => {
+      this.settings.update({ autoQuality: e.target.checked });
+      this.applySettings();
+    });
+    document.getElementById('set-show-fps')?.addEventListener('change', (e) => {
+      this.settings.update({ showFps: e.target.checked });
+      this.applySettings();
+    });
+
+    // Importar guardado .json (desde Pantalla de Inicio o Pausa)
+    const importInput = document.getElementById('import-save-input');
+    const triggerImport = () => {
+      this._pendingImportSlot = this.saveModel.getActiveSlot();
+      if (importInput) {
+        importInput.value = '';
+        importInput.click();
+      }
+    };
+    document.getElementById('btn-start-import')?.addEventListener('click', triggerImport);
+    document.getElementById('btn-pause-import')?.addEventListener('click', triggerImport);
+    importInput?.addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const res = this.saveModel.importSaveJson(String(reader.result || ''), this._pendingImportSlot);
+        if (res.ok) {
+          this.audio.playSfx('chest');
+          this.hud.showToast(`📥 ¡Partida importada en Ranura ${res.slot}!`);
+          this.refreshStartSlotsUI();
+          if (this.modals.isPauseOpen) {
+            this.modals.renderPauseSlots(this.saveModel.getAllSlotSummaries(), this.getPauseSlotCallbacks());
+          }
+        } else {
+          this.hud.showToast(`⚠️ No se pudo importar: ${res.error}`);
+        }
+      };
+      reader.readAsText(file);
+    });
 
     document.getElementById('btn-cam-mode').addEventListener('click', () => {
       this.exploration.toggleCamera();
@@ -334,16 +462,18 @@ export class GameController {
       this.hud.updateAudioButtons({ sfxOn });
     });
 
-    document.getElementById('btn-bloom')?.addEventListener('click', (e) => {
+    document.getElementById('btn-bloom')?.addEventListener('click', () => {
       const enabled = this.scene3D.toggleBloom();
-      e.currentTarget.classList.toggle('opacity-45', !enabled);
+      this.settings.update({ bloom: enabled });
+      this.hud.updateGraphicsButtons({ bloom: enabled });
       this.hud.showToast(enabled ? '✨ Resplandor mágico activado' : '✨ Resplandor mágico desactivado');
     });
 
-    document.getElementById('btn-quality')?.addEventListener('click', (e) => {
+    document.getElementById('btn-quality')?.addEventListener('click', () => {
       const next = this.scene3D.cycleQuality();
+      this.settings.update({ quality: next, bloom: this.scene3D.bloomEnabled });
+      this.hud.updateGraphicsButtons({ quality: next, bloom: this.scene3D.bloomEnabled });
       const labels = { high: '⚡ Alto', medium: '⚡ Medio', low: '⚡ Ligero' };
-      e.currentTarget.textContent = labels[next] || '⚡ Alto';
       this.hud.showToast(`🎮 Gráficos en modo ${labels[next]}`);
     });
 
@@ -458,6 +588,183 @@ export class GameController {
     });
   }
 
+  openMenuTab(tab) {
+    if (!this.gameState.isStarted) return;
+    this.input.exitPointerLock();
+    switch (tab) {
+      case 'stats':
+        this.toggleStats();
+        break;
+      case 'backpack':
+        this.toggleBackpack();
+        break;
+      case 'cookbook':
+        this.modals.toggleCookbook(this.player);
+        break;
+      case 'journal':
+        this.modals.toggleJournal(this.player.letters);
+        break;
+      case 'bestiary':
+        this.toggleBestiary();
+        break;
+      case 'map':
+        this.toggleBigMap();
+        break;
+      case 'controls':
+        this.modals.toggleControls({ inGame: true });
+        break;
+      default:
+        break;
+    }
+  }
+
+  toggleBestiary() {
+    if (!this.gameState.isStarted) return;
+    this.input.exitPointerLock();
+    this.modals.toggleBestiary(this.progress);
+  }
+
+  getPauseSlotCallbacks() {
+    return {
+      onSaveSlot: (slot) => {
+        this.saveModel.setActiveSlot(slot);
+        this.saveGame({ silent: false });
+        this.modals.renderPauseSlots(this.saveModel.getAllSlotSummaries(), this.getPauseSlotCallbacks());
+      },
+      onLoadSlot: (slot) => {
+        this.saveModel.setActiveSlot(slot);
+        this.modals.closeOverlays();
+        this.loadSavedGame();
+      },
+      onExportSlot: (slot) => this.exportSaveSlot(slot),
+      onDeleteSlot: (slot) => {
+        if (!window.confirm(`¿Borrar la partida guardada en la Ranura ${slot}?`)) return;
+        this.saveModel.clear(slot);
+        this.hud.showToast(`🗑️ Ranura ${slot} borrada.`);
+        this.refreshStartSlotsUI();
+        this.modals.renderPauseSlots(this.saveModel.getAllSlotSummaries(), this.getPauseSlotCallbacks());
+      },
+    };
+  }
+
+  togglePause() {
+    if (!this.gameState.isStarted) return;
+    this.input.exitPointerLock();
+    this.input.clearInputs();
+    this.modals.togglePause({
+      settings: this.settings.getAll(),
+      slots: this.saveModel.getAllSlotSummaries(),
+      callbacks: this.getPauseSlotCallbacks(),
+    });
+  }
+
+  applySettings() {
+    const s = this.settings.getAll();
+    this.audio.setMusicVolume(s.musicVolume);
+    this.audio.setSfxVolume(s.sfxVolume);
+    this.input.setLookSettings({
+      mouseSensitivity: s.mouseSensitivity,
+      invertY: s.invertY,
+    });
+
+    document.body.classList.remove('touch-auto', 'touch-always', 'touch-hidden');
+    document.body.classList.add(`touch-${s.showTouchControls || 'auto'}`);
+
+    this.scene3D.bloomEnabled = s.quality === 'low' ? false : Boolean(s.bloom);
+    this.scene3D.setQuality(s.quality);
+    this.scene3D.bloomEnabled = s.quality === 'low' ? false : Boolean(s.bloom);
+    this.scene3D.setAutoQuality(s.autoQuality, (newQuality) => {
+      this.settings.update({ quality: newQuality, bloom: this.scene3D.bloomEnabled });
+      this.hud.updateGraphicsButtons({ quality: newQuality, bloom: this.scene3D.bloomEnabled });
+      this.hud.showToast(`⚡ Auto-ajuste WebGL: calidad en modo ${newQuality.toUpperCase()} para mantener fluidez`);
+    });
+
+    this.hud.updateGraphicsButtons({ quality: s.quality, bloom: this.scene3D.bloomEnabled });
+    this.hud.updateFpsBadge(this.scene3D.getFps(), s.showFps);
+    if (this.modals.isPauseOpen) {
+      this.modals.syncPauseControls(this.settings.getAll());
+    }
+  }
+
+  unlockAchievement(id) {
+    const ach = this.progress.unlockAchievement(id);
+    if (ach) {
+      this.audio.playSfx('letter');
+      this.hud.showAchievementToast(ach);
+    }
+    return ach;
+  }
+
+  handleCombatProgress(evt) {
+    if (!evt) return;
+    if (evt.type === 'encounter' && evt.enemy) {
+      this.progress.recordEnemyEncounter(evt.enemy.key);
+      if (evt.ambush) this.unlockAchievement('ambush_master');
+    } else if (evt.type === 'combo') {
+      this.unlockAchievement('heart_combo');
+    } else if (evt.type === 'perfect_parry') {
+      this.unlockAchievement('perfect_parry');
+    } else if (evt.type === 'victory' && evt.enemy) {
+      const unlocked = this.progress.recordEnemyDefeat(evt.enemy.key, {
+        isBoss: Boolean(evt.enemy.isBoss),
+      });
+      unlocked.forEach((ach) => this.hud.showAchievementToast(ach));
+    }
+  }
+
+  exportSaveSlot(slot) {
+    const json = this.saveModel.exportSaveJson(slot);
+    if (!json) {
+      this.hud.showToast(`⚠️ La Ranura ${slot} está vacía.`);
+      return;
+    }
+    const blob = new Blob([json], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `susana-gatote-ranura-${slot}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    this.audio.playSfx('letter');
+    this.hud.showToast(`📤 Copia de la Ranura ${slot} descargada (.json)`);
+  }
+
+  refreshStartSlotsUI() {
+    this.modals.renderSaveSummary(this.saveModel.getSummary());
+    this.modals.renderStartSlots(this.saveModel.getAllSlotSummaries(), {
+      onSelectSlot: (slot) => {
+        this.saveModel.setActiveSlot(slot);
+        this.refreshStartSlotsUI();
+      },
+      onContinueSlot: (slot) => this._continueSlot?.(slot),
+      onNewSlot: (slot) => this._startFresh?.(slot),
+      onExportSlot: (slot) => this.exportSaveSlot(slot),
+      onDeleteSlot: (slot) => {
+        if (!window.confirm(`¿Borrar la partida guardada en la Ranura ${slot}?`)) return;
+        this.saveModel.clear(slot);
+        this.hud.showToast(`🗑️ Ranura ${slot} borrada.`);
+        this.refreshStartSlotsUI();
+      },
+    });
+  }
+
+  returnToTitleScreen() {
+    this.saveGame({ silent: true });
+    this.input.exitPointerLock();
+    this.input.clearInputs();
+    this.cooking.close();
+    this.combat.close(GAME_PHASES.TITLE);
+    this.modals.closeOverlays();
+    this.modals.closeReunion();
+    this.modals.closeDefeat();
+    this.hud.setVisible(false);
+    this.gameState.setPhase(GAME_PHASES.TITLE);
+    this.refreshStartSlotsUI();
+    this.modals.showStartScreen();
+  }
+
   toggleBigMap() {
     if (!this.gameState.isStarted) return;
     this.input.exitPointerLock();
@@ -491,6 +798,7 @@ export class GameController {
   }
 
   init() {
+    this.applySettings();
     this.world.reset();
     this.player.reset();
     this.world.revealAt(this.player.x, this.player.z);
@@ -500,7 +808,7 @@ export class GameController {
       this.world.getMissionText(this.player, this.gameState.rescued),
       this.getStageLabel()
     );
-    this.modals.renderSaveSummary(this.saveModel.getSummary());
+    this.refreshStartSlotsUI();
     requestAnimationFrame((t) => this.loop(t));
   }
 
@@ -635,6 +943,7 @@ export class GameController {
           return;
         }
         this.audio.playSfx('discovery');
+        this.unlockAchievement('realm_traveler');
         this.modals.openStoryInterlude(nextData, () => {
           this.gameState.setPhase(GAME_PHASES.EXPLORING);
           this.audio.playSfx('discovery');
@@ -662,6 +971,7 @@ export class GameController {
     this.gameState.markRescued();
     this.scene3D.showReunionCelebration();
     this.audio.playSfx('fanfare');
+    this.unlockAchievement('reunited');
     this.saveGame({ silent: true });
     this.modals.openReunion(this.player);
   }
@@ -671,8 +981,12 @@ export class GameController {
     const dt = Math.min(0.05, (now - this.lastTime) / 1000);
     this.lastTime = now;
 
-    this.gameState.tick(dt);
-    const moving = this.exploration.update(dt);
+    const paused = this.modals.isPauseOpen;
+    let moving = false;
+    if (!paused) {
+      this.gameState.tick(dt);
+      moving = this.exploration.update(dt);
+    }
 
     if (this.gameState.isStarted) {
       this.minimap.render({
@@ -682,6 +996,13 @@ export class GameController {
       });
       if (this.modals.isBigMapOpen) {
         this.modals.syncBigMap(this.world, this.player, this.gameState, this.minimap);
+      }
+      if (this.settings.get('showFps')) {
+        this._fpsUiTimer += dt;
+        if (this._fpsUiTimer >= 0.4) {
+          this._fpsUiTimer = 0;
+          this.hud.updateFpsBadge(this.scene3D.getFps(), true);
+        }
       }
     }
 

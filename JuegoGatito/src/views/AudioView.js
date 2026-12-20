@@ -3,8 +3,14 @@ import { MUSIC_TRACKS } from '../data/audioData.js';
 export class AudioView {
   constructor() {
     this.ctx = null;
+    this.musicGain = null;
+    this.musicFilter = null;
+    this.sfxGain = null;
     this.sfxOn = true;
     this.musicOn = true;
+    this.musicVolume = 0.85;
+    this.sfxVolume = 0.9;
+    this.menuMuffled = false;
     this.musicTimer = null;
     this.stepIdx = 0;
     this.currentTrackKey = 'explore_1';
@@ -23,6 +29,14 @@ export class AudioView {
     if (!MUSIC_TRACKS[trackKey] || this.currentTrackKey === trackKey) return;
     this.currentTrackKey = trackKey;
     this.stepIdx = 0;
+    // Transición suave de volumen al cambiar de pista
+    if (this.ctx && this.musicGain) {
+      const now = this.ctx.currentTime;
+      const target = this._effectiveMusicGain();
+      this.musicGain.gain.cancelScheduledValues(now);
+      this.musicGain.gain.setValueAtTime(Math.max(0.001, this.musicGain.gain.value * 0.35), now);
+      this.musicGain.gain.linearRampToValueAtTime(target, now + 0.45);
+    }
     if (this.musicTimer) {
       clearInterval(this.musicTimer);
       this.musicTimer = null;
@@ -30,14 +44,70 @@ export class AudioView {
     }
   }
 
+  _effectiveMusicGain() {
+    if (!this.musicOn) return 0.0001;
+    const base = Math.max(0.0001, this.musicVolume);
+    return this.menuMuffled ? base * 0.55 : base;
+  }
+
+  _syncAudioNodes() {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    if (this.musicGain) {
+      this.musicGain.gain.cancelScheduledValues(now);
+      this.musicGain.gain.setTargetAtTime(this._effectiveMusicGain(), now, 0.08);
+    }
+    if (this.musicFilter) {
+      this.musicFilter.frequency.cancelScheduledValues(now);
+      this.musicFilter.frequency.setTargetAtTime(this.menuMuffled ? 640 : 18000, now, 0.09);
+    }
+    if (this.sfxGain) {
+      this.sfxGain.gain.cancelScheduledValues(now);
+      this.sfxGain.gain.setTargetAtTime(this.sfxOn ? Math.max(0.0001, this.sfxVolume) : 0.0001, now, 0.04);
+    }
+  }
+
+  setMusicVolume(vol) {
+    this.musicVolume = Math.max(0, Math.min(1, Number(vol) || 0));
+    this._syncAudioNodes();
+  }
+
+  setSfxVolume(vol) {
+    this.sfxVolume = Math.max(0, Math.min(1, Number(vol) || 0));
+    this._syncAudioNodes();
+  }
+
+  setMenuMuffled(muffled) {
+    const next = Boolean(muffled);
+    if (this.menuMuffled === next) return;
+    this.menuMuffled = next;
+    this._syncAudioNodes();
+  }
+
   init() {
     if (!this.ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;
-      if (AC) this.ctx = new AC();
+      if (AC) {
+        this.ctx = new AC();
+        this.musicFilter = this.ctx.createBiquadFilter();
+        this.musicFilter.type = 'lowpass';
+        this.musicFilter.frequency.value = this.menuMuffled ? 640 : 18000;
+        this.musicFilter.Q.value = 0.7;
+
+        this.musicGain = this.ctx.createGain();
+        this.musicGain.gain.value = this._effectiveMusicGain();
+        this.musicFilter.connect(this.musicGain);
+        this.musicGain.connect(this.ctx.destination);
+
+        this.sfxGain = this.ctx.createGain();
+        this.sfxGain.gain.value = this.sfxOn ? this.sfxVolume : 0.0001;
+        this.sfxGain.connect(this.ctx.destination);
+      }
     }
     if (this.ctx && this.ctx.state === 'suspended') {
       this.ctx.resume();
     }
+    this._syncAudioNodes();
     if (!this.musicTimer) {
       this.startMusicLoop();
     }
@@ -45,15 +115,17 @@ export class AudioView {
 
   toggleMusic() {
     this.musicOn = !this.musicOn;
+    this._syncAudioNodes();
     return this.musicOn;
   }
 
   toggleSfx() {
     this.sfxOn = !this.sfxOn;
+    this._syncAudioNodes();
     return this.sfxOn;
   }
 
-  tone(f1, f2, dur, type = 'sine', vol = 0.08, delay = 0) {
+  tone(f1, f2, dur, type = 'sine', vol = 0.08, delay = 0, channel = 'sfx') {
     if (!this.ctx) return;
     const now = this.ctx.currentTime + delay;
     const osc = this.ctx.createOscillator();
@@ -65,7 +137,11 @@ export class AudioView {
     gain.gain.linearRampToValueAtTime(vol, now + 0.018);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
     osc.connect(gain);
-    gain.connect(this.ctx.destination);
+    const bus =
+      channel === 'music'
+        ? this.musicFilter || this.musicGain || this.ctx.destination
+        : this.sfxGain || this.ctx.destination;
+    gain.connect(bus);
     osc.start(now);
     osc.stop(now + dur + 0.03);
   }
@@ -74,10 +150,10 @@ export class AudioView {
     if (!this.ctx) return;
     if (kind === 1) {
       // Latido / bombo grave de suspenso
-      this.tone(92, 38, 0.13, 'sine', 0.055, 0);
+      this.tone(92, 38, 0.13, 'sine', 0.055, 0, 'music');
     } else if (kind === 2) {
       // Pulso rítmico suave tipo hi-hat / tic de tensión
-      this.tone(1450, 620, 0.035, 'triangle', 0.016, 0);
+      this.tone(1450, 620, 0.035, 'triangle', 0.016, 0, 'music');
     }
   }
 
@@ -91,15 +167,23 @@ export class AudioView {
 
       const leadFreq = cur.lead[idx];
       if (leadFreq > 0) {
-        this.tone(leadFreq, leadFreq * 0.998, cur.leadDur, cur.leadWave, cur.leadVol, 0);
+        this.tone(leadFreq, leadFreq * 0.998, cur.leadDur, cur.leadWave, cur.leadVol, 0, 'music');
         if (cur.shimmer) {
-          this.tone(leadFreq * 2, leadFreq * 1.995, cur.leadDur * 0.45, 'triangle', cur.leadVol * 0.25, 0.01);
+          this.tone(
+            leadFreq * 2,
+            leadFreq * 1.995,
+            cur.leadDur * 0.45,
+            'triangle',
+            cur.leadVol * 0.25,
+            0.01,
+            'music'
+          );
         }
       }
 
       const bassFreq = cur.bass?.[idx] || 0;
       if (bassFreq > 0) {
-        this.tone(bassFreq, bassFreq * 0.996, cur.bassDur, cur.bassWave, cur.bassVol, 0);
+        this.tone(bassFreq, bassFreq * 0.996, cur.bassDur, cur.bassWave, cur.bassVol, 0, 'music');
       }
 
       const pulseKind = cur.pulse?.[idx] || 0;

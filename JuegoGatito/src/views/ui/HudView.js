@@ -44,8 +44,11 @@ export class HudView {
     this.btnPointerLock = document.getElementById('btn-pointer-lock');
     this.btnMusic = document.getElementById('btn-music');
     this.btnSfx = document.getElementById('btn-sfx');
+    this.btnBloom = document.getElementById('btn-bloom');
+    this.btnQuality = document.getElementById('btn-quality');
     this.btnDash = document.getElementById('btn-dash');
     this.btnStealth = document.getElementById('btn-stealth');
+    this.fpsBadge = document.getElementById('hud-fps-badge');
 
     this.stealthVignette = document.getElementById('stealth-vignette');
     this.poisonVignette = document.getElementById('poison-vignette');
@@ -211,12 +214,44 @@ export class HudView {
   }
 
   updateAudioButtons({ musicOn, sfxOn }) {
-    if (typeof musicOn === 'boolean') {
+    if (typeof musicOn === 'boolean' && this.btnMusic) {
       this.btnMusic.textContent = musicOn ? '🎵' : '🔇';
     }
-    if (typeof sfxOn === 'boolean') {
+    if (typeof sfxOn === 'boolean' && this.btnSfx) {
       this.btnSfx.textContent = sfxOn ? '🔊' : '🔈';
     }
+  }
+
+  updateGraphicsButtons({ quality, bloom }) {
+    if (this.btnQuality && quality) {
+      const labels = { high: '⚡ Alto', medium: '⚡ Medio', low: '⚡ Ligero' };
+      this.btnQuality.textContent = labels[quality] || '⚡ Alto';
+    }
+    if (this.btnBloom && typeof bloom === 'boolean') {
+      this.btnBloom.classList.toggle('opacity-45', !bloom);
+    }
+  }
+
+  updateFpsBadge(fps, visible) {
+    if (!this.fpsBadge) return;
+    this.fpsBadge.classList.toggle('hidden', !visible);
+    if (visible) {
+      this.fpsBadge.textContent = `${fps} FPS`;
+      this.fpsBadge.className = `fixed bottom-2 left-2 z-40 pointer-events-none px-2 py-0.5 rounded-lg bg-[#0d071c]/85 border text-[10px] font-mono font-bold tabular-nums shadow ${
+        fps >= 45
+          ? 'border-emerald-300/45 text-emerald-200'
+          : fps >= 28
+            ? 'border-amber-300/55 text-amber-200'
+            : 'border-rose-400/65 text-rose-200'
+      }`;
+    }
+  }
+
+  showAchievementToast(achievement) {
+    if (!achievement) return;
+    this.showToast(
+      `🏆 <span class="text-yellow-300">¡LOGRO DESBLOQUEADO!</span> ${achievement.emoji} <strong>${achievement.title}</strong>`
+    );
   }
 
   setInteractPrompt(interactable, hasKey) {

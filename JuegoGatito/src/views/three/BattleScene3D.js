@@ -1225,6 +1225,13 @@ export class BattleScene3D {
     if (u.threatRing) {
       u.threatRing.rotation.z = now * 0.0018;
     }
+    if (u.innerThreatRing) {
+      u.innerThreatRing.rotation.z = -now * 0.0024;
+    }
+    if (u.auraWisps) {
+      u.auraWisps.rotation.y = now * 0.0022;
+      u.auraWisps.position.y = (u.isBoss ? 1.55 : 1.18) + Math.sin(t * 1.4) * 0.12;
+    }
     if (this.enemyChargeAura?.visible) {
       this.enemyChargeAura.rotation.z += dt * 4.5;
       this.enemyChargeAura.scale.setScalar(1 + Math.sin(now * 0.012) * 0.12);

@@ -64,6 +64,12 @@ export class Scene3DView {
     this.cookingScene3D = null;
     this.bloomEnabled = true;
     this.qualityMode = 'high';
+    this.autoQualityEnabled = true;
+    this.onAutoQualityChange = null;
+    this._fpsFrames = 0;
+    this._fpsAccum = 0;
+    this._currentFps = 60;
+    this._lowFpsStreak = 0;
     this.weatherParticles = null;
     this.weatherMat = null;
     this.weatherMode = 'garden';
@@ -227,19 +233,38 @@ export class Scene3DView {
     return next;
   }
 
+  setAutoQuality(enabled, onChange = null) {
+    this.autoQualityEnabled = Boolean(enabled);
+    if (onChange) this.onAutoQualityChange = onChange;
+    this._lowFpsStreak = 0;
+  }
+
+  getFps() {
+    return this._currentFps;
+  }
+
   setQuality(mode = 'high') {
     this.qualityMode = mode;
+    this._lowFpsStreak = 0;
     if (mode === 'high') {
-      this.bloomEnabled = true;
       this.renderer.shadowMap.enabled = true;
-      if (this.moonDirLight) this.moonDirLight.castShadow = true;
+      if (this.moonDirLight) {
+        this.moonDirLight.castShadow = true;
+        this.moonDirLight.shadow.mapSize.set(2048, 2048);
+        this.moonDirLight.shadow.map?.dispose?.();
+        this.moonDirLight.shadow.map = null;
+      }
       this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
       if (this.weatherParticles) this.weatherParticles.visible = true;
       if (this.decorGroup) this.decorGroup.visible = true;
     } else if (mode === 'medium') {
-      this.bloomEnabled = true;
       this.renderer.shadowMap.enabled = true;
-      if (this.moonDirLight) this.moonDirLight.castShadow = true;
+      if (this.moonDirLight) {
+        this.moonDirLight.castShadow = true;
+        this.moonDirLight.shadow.mapSize.set(1024, 1024);
+        this.moonDirLight.shadow.map?.dispose?.();
+        this.moonDirLight.shadow.map = null;
+      }
       this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.25));
       if (this.weatherParticles) this.weatherParticles.visible = true;
       if (this.decorGroup) this.decorGroup.visible = true;
@@ -940,29 +965,42 @@ export class Scene3DView {
       this.mistSprites.push(sp);
     }
 
-    const pawMat = new THREE.MeshBasicMaterial({ color: 0xffb8dc, transparent: true, opacity: 0.52 });
-    (worldModel.pawHints || []).forEach(([px, pz]) => {
-      const paw = new THREE.Mesh(new THREE.CircleGeometry(0.28, 10), pawMat);
-      paw.rotation.x = -Math.PI / 2;
-      paw.position.set(px * TILE_SIZE, 0.03, pz * TILE_SIZE);
-      this.worldGroup.add(paw);
-    });
+    const pawHints = worldModel.pawHints || [];
+    if (pawHints.length > 0) {
+      const pawGeo = new THREE.CircleGeometry(0.28, 10);
+      pawGeo.rotateX(-Math.PI / 2);
+      const pawMat = new THREE.MeshBasicMaterial({ color: 0xffb8dc, transparent: true, opacity: 0.52 });
+      const pawInst = new THREE.InstancedMesh(pawGeo, pawMat, pawHints.length);
+      pawHints.forEach(([px, pz], idx) => {
+        dummy.position.set(px * TILE_SIZE, 0.03, pz * TILE_SIZE);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        pawInst.setMatrixAt(idx, dummy.matrix);
+      });
+      pawInst.instanceMatrix.needsUpdate = true;
+      this.worldGroup.add(pawInst);
+    }
 
     const haloTex = createGlowTexture('rgba(255,212,124,0.85)');
-    (worldModel.lanterns || []).forEach(([lx, lz]) => {
+    const haloMat = new THREE.SpriteMaterial({ map: haloTex, transparent: true });
+    (worldModel.lanterns || []).forEach(([lx, lz], idx) => {
       const wx = lx * TILE_SIZE - 1.3;
       const wz = lz * TILE_SIZE - 1.3;
       this.worldGroup.add(buildLanternPostMesh(wx, wz, 0xffd278));
 
-      const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, transparent: true }));
+      const halo = new THREE.Sprite(haloMat);
       halo.scale.set(2.1, 2.1, 1);
       halo.position.set(wx + 0.4, 2.04, wz);
       this.worldGroup.add(halo);
 
-      const light = new THREE.PointLight(0xffc26b, 1.0, 15);
-      light.position.set(wx + 0.4, 2.08, wz);
-      this.worldGroup.add(light);
-      this.lanternLights.push(light);
+      // Limitar luces puntuales simultáneas para mantener altos FPS en WebGL
+      if (idx < 8) {
+        const light = new THREE.PointLight(0xffc26b, 1.0, 15);
+        light.position.set(wx + 0.4, 2.08, wz);
+        this.worldGroup.add(light);
+        this.lanternLights.push(light);
+      }
     });
 
     worldModel.objects.forEach((obj) => {
@@ -1278,6 +1316,13 @@ export class Scene3DView {
       const pulse = 1 + Math.sin(t * 2) * 0.06;
       u.threatRing.scale.setScalar(pulse);
     }
+    if (u.innerThreatRing) {
+      u.innerThreatRing.rotation.z = -now * (moving ? 0.003 : 0.0016);
+    }
+    if (u.auraWisps) {
+      u.auraWisps.rotation.y = now * (moving ? 0.0032 : 0.0018);
+      u.auraWisps.position.y = (u.isBoss ? 1.55 : 1.18) + Math.sin(t * 1.6) * 0.12;
+    }
 
     // Cono de visión 3D y globo de alerta (! / ?) según el estado IA del enemigo
     if (u.visionCone && u.visionConeMat) {
@@ -1314,6 +1359,32 @@ export class Scene3DView {
   }
 
   render({ now, dt, player, world, gameState, moving }) {
+    // Monitorización ligera de FPS + Auto-calidad WebGL
+    if (dt > 0 && dt < 0.25) {
+      this._fpsFrames += 1;
+      this._fpsAccum += dt;
+      if (this._fpsAccum >= 0.5) {
+        this._currentFps = Math.round(this._fpsFrames / this._fpsAccum);
+        this._fpsFrames = 0;
+        this._fpsAccum = 0;
+        if (this.autoQualityEnabled && gameState?.isStarted) {
+          if (this._currentFps < 26) {
+            this._lowFpsStreak += 1;
+            if (this._lowFpsStreak >= 8) {
+              this._lowFpsStreak = 0;
+              const down = this.qualityMode === 'high' ? 'medium' : this.qualityMode === 'medium' ? 'low' : null;
+              if (down) {
+                this.setQuality(down);
+                this.onAutoQualityChange?.(down);
+              }
+            }
+          } else {
+            this._lowFpsStreak = 0;
+          }
+        }
+      }
+    }
+
     if (gameState?.phase === GAME_PHASES.COMBAT && this.battleScene3D) {
       this.battleScene3D.update(now, dt);
       if (this.composer && this.renderPass && this.bloomEnabled) {

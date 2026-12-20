@@ -525,4 +525,102 @@ export const ENEMY_SVGS = {
     <path d="M45 60 Q50 56 55 60 Q60 56 65 60" stroke="#fff0d9" stroke-width="2.2" fill="none" stroke-linecap="round"/>
     <path d="M24 50 L36 52 M23 56 L36 56 M86 50 L74 52 M87 56 L74 56" stroke="#ffe5c4" stroke-width="1.8" stroke-linecap="round"/>
   </svg>`,
+  robinson: `<svg viewBox="0 0 110 110" class="w-24 h-24 drop-shadow-[0_0_14px_rgba(255,165,75,0.6)]">
+    <path d="M26 98 L34 56 L76 56 L84 98 Z" fill="#6b3d1b" stroke="#ffa857" stroke-width="2"/>
+    <polygon points="36,56 74,56 55,78" fill="#d92638" stroke="#ff99a4" stroke-width="1.6"/>
+    <rect x="33" y="50" width="44" height="7" rx="3" fill="#211d29" stroke="#e2e8f0" stroke-width="1.4"/>
+    <path d="M22 44 L34 26 L36 52 Z M88 44 L76 26 L74 52 Z" fill="#4f2b12" stroke="#d9a26a" stroke-width="1.6"/>
+    <rect x="31" y="22" width="48" height="36" rx="10" fill="#9c5e2f" stroke="#ffc078" stroke-width="2"/>
+    <ellipse cx="43" cy="37" rx="8" ry="6" fill="#522e14"/>
+    <circle cx="43" cy="37" r="3.4" fill="#ffd166"/><circle cx="67" cy="37" r="3.4" fill="#ffd166"/>
+    <ellipse cx="55" cy="49" rx="15" ry="9" fill="#d9a26a"/>
+    <ellipse cx="55" cy="46" rx="6" ry="4" fill="#1a1210"/>
+    <polygon points="61,54 66,54 64,62" fill="#ffffff"/>
+  </svg>`,
+  luz_mafiosa: `<svg viewBox="0 0 110 110" class="w-24 h-24 drop-shadow-[0_0_14px_rgba(255,195,115,0.65)]">
+    <path d="M24 100 L34 56 L76 56 L86 100 Z" fill="#1d132e" stroke="#ffd766" stroke-width="2"/>
+    <polygon points="44,56 55,76 66,56" fill="#b81d4e"/>
+    <path d="M40 62 Q55 76 70 62" stroke="#ffd766" stroke-width="2.5" fill="none"/>
+    <ellipse cx="55" cy="42" rx="19" ry="17" fill="#f7e6ff" stroke="#ffd766" stroke-width="1.8"/>
+    <path d="M35 32 L30 16 L45 25 Z M75 32 L80 16 L65 25 Z" fill="#f7e6ff" stroke="#d4b3ff" stroke-width="1.4"/>
+    <rect x="38" y="37" width="15" height="8" rx="2" fill="#0b0714" stroke="#ffd766" stroke-width="1.2"/>
+    <rect x="57" y="37" width="15" height="8" rx="2" fill="#0b0714" stroke="#ffd766" stroke-width="1.2"/>
+    <ellipse cx="55" cy="24" rx="28" ry="5" fill="#1d132e" stroke="#ffd766" stroke-width="1.5"/>
+    <path d="M38 24 L42 10 L68 10 L72 24 Z" fill="#1d132e" stroke="#ffd766" stroke-width="1.5"/>
+    <line x1="40" y1="20" x2="70" y2="20" stroke="#ffd766" stroke-width="3"/>
+  </svg>`,
+  celos_retrospectivos: `<svg viewBox="0 0 110 110" class="w-24 h-24 drop-shadow-[0_0_14px_rgba(90,245,205,0.55)]">
+    <circle cx="55" cy="48" r="34" fill="none" stroke="#5af5cd" stroke-width="2" stroke-dasharray="5 4" opacity="0.75"/>
+    <path d="M28 98 L38 52 L72 52 L82 98 L66 90 L55 98 L44 90 Z" fill="#0c3d35" stroke="#5af5cd" stroke-width="2"/>
+    <polygon points="44,58 66,58 55,74 66,90 44,90 55,74" fill="#9efce2" opacity="0.8"/>
+    <polygon points="55,14 74,34 68,54 42,54 36,34" fill="#125e52" stroke="#9efce2" stroke-width="2"/>
+    <path d="M40 34 L51 39 L41 42 Z M70 34 L59 39 L69 42 Z" fill="#9efce2"/>
+  </svg>`,
+  apego_ansioso: `<svg viewBox="0 0 110 110" class="w-24 h-24 drop-shadow-[0_0_14px_rgba(255,125,195,0.6)]">
+    <ellipse cx="55" cy="64" rx="34" ry="12" fill="none" stroke="#ff7dc3" stroke-width="2.5" stroke-dasharray="7 4"/>
+    <path d="M30 98 L38 52 L72 52 L80 98 Z" fill="#4f143b" stroke="#ff85c8" stroke-width="2"/>
+    <path d="M55 62 C50 56 43 59 46 66 C48 70 55 75 55 75 C55 75 62 70 64 66 C67 59 60 56 55 62 Z" fill="#ffa8db"/>
+    <circle cx="55" cy="36" r="17" fill="#6e1f52" stroke="#ffa8db" stroke-width="2"/>
+    <circle cx="48" cy="36" r="4.5" fill="#ffa8db"/><circle cx="62" cy="36" r="4.5" fill="#ffa8db"/>
+  </svg>`,
+  sobrepensar: `<svg viewBox="0 0 110 110" class="w-24 h-24 drop-shadow-[0_0_14px_rgba(180,145,255,0.6)]">
+    <ellipse cx="55" cy="36" rx="36" ry="11" fill="none" stroke="#d8b4fe" stroke-width="2" transform="rotate(-14 55 36)"/>
+    <ellipse cx="55" cy="36" rx="36" ry="11" fill="none" stroke="#a855f7" stroke-width="2" transform="rotate(14 55 36)"/>
+    <path d="M30 98 L40 54 L70 54 L80 98 Z" fill="#26134a" stroke="#c084fc" stroke-width="2"/>
+    <circle cx="42" cy="38" r="14" fill="#3b1f73" stroke="#d8b4fe" stroke-width="1.8"/>
+    <circle cx="68" cy="38" r="14" fill="#3b1f73" stroke="#d8b4fe" stroke-width="1.8"/>
+    <circle cx="55" cy="32" r="17" fill="#4c2894" stroke="#d8b4fe" stroke-width="2"/>
+    <circle cx="48" cy="35" r="4.5" fill="none" stroke="#fde047" stroke-width="2"/>
+    <circle cx="62" cy="35" r="4.5" fill="none" stroke="#fde047" stroke-width="2"/>
+  </svg>`,
+  herida_pasado: `<svg viewBox="0 0 110 110" class="w-24 h-24 drop-shadow-[0_0_14px_rgba(255,105,120,0.6)]">
+    <path d="M28 98 L36 52 L74 52 L82 98 Z" fill="#401019" stroke="#ff6978" stroke-width="2"/>
+    <path d="M55 54 L49 68 L60 76 L51 92" stroke="#ff8fa3" stroke-width="3" fill="none" stroke-linecap="round"/>
+    <polygon points="38,20 72,20 68,50 42,50" fill="#5c1824" stroke="#ff8fa3" stroke-width="2"/>
+    <rect x="42" y="32" width="26" height="5" rx="2" fill="#ff8fa3"/>
+    <path d="M16 56 L30 50 L30 82 L16 74 Z" fill="#7d1f30" stroke="#ff8fa3" stroke-width="1.8"/>
+    <line x1="88" y1="22" x2="84" y2="88" stroke="#ffb3c1" stroke-width="3.2"/>
+  </svg>`,
+  miedo_fallar: `<svg viewBox="0 0 110 110" class="w-24 h-24 drop-shadow-[0_0_14px_rgba(130,195,255,0.6)]">
+    <path d="M24 98 L36 50 L74 50 L86 98 L70 88 L55 98 L40 88 Z" fill="#132347" stroke="#82c3ff" stroke-width="2"/>
+    <ellipse cx="55" cy="38" rx="18" ry="20" fill="#1b3263" stroke="#a5f3fc" stroke-width="2.2"/>
+    <circle cx="48" cy="34" r="4" fill="#a5f3fc"/><circle cx="62" cy="34" r="4" fill="#a5f3fc"/>
+    <path d="M46 48 Q55 41 64 48" stroke="#a5f3fc" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+    <polygon points="18,34 22,26 26,34" fill="#a5f3fc"/><polygon points="84,34 88,26 92,34" fill="#a5f3fc"/>
+  </svg>`,
+  autosabotaje: `<svg viewBox="0 0 110 110" class="w-24 h-24 drop-shadow-[0_0_14px_rgba(240,130,195,0.65)]">
+    <polygon points="55,48 78,74 55,100 32,74" fill="#21142e" stroke="#f472b6" stroke-width="2"/>
+    <polygon points="55,16 74,36 55,54 36,36" fill="#321e45" stroke="#f9a8d4" stroke-width="2.2"/>
+    <path d="M42 33 L52 38 L43 41 Z M68 33 L58 38 L67 41 Z" fill="#f472b6"/>
+    <polygon points="14,52 26,44 22,64" fill="#f9a8d4"/><polygon points="96,52 84,44 88,64" fill="#f9a8d4"/>
+    <ellipse cx="55" cy="18" rx="14" ry="4" fill="none" stroke="#f472b6" stroke-width="2.2" transform="rotate(14 55 18)"/>
+  </svg>`,
+};
+
+export const ENEMY_BESTIARY_META = {
+  celos: { weakTo: '✨ Luz de Confianza', trait: 'Rápido y rencoroso', role: 'Sombra' },
+  vacio: { weakTo: '✨ Luz de Confianza', trait: 'Puede sellar magia', role: 'Sombra' },
+  duda: { weakTo: '💌 Palabras Bonitas', trait: 'Ataca con confusión', role: 'Sombra' },
+  silencio: { weakTo: '💌 Palabras Bonitas', trait: 'Sella movimientos mágicos', role: 'Sombra' },
+  rabia: { weakTo: '✨ Luz de Confianza', trait: 'Carga golpes devastadores', role: 'Sombra' },
+  miedo: { weakTo: '✨ Luz de Confianza', trait: 'Acecha desde la oscuridad', role: 'Sombra' },
+  culpa: { weakTo: '✨ Luz de Confianza', trait: 'Alta defensa · Drena Calma', role: 'Sombra' },
+  nostalgia: { weakTo: '💌 Palabras Bonitas', trait: 'Equilibrada y persistente', role: 'Sombra' },
+  orgullo: { weakTo: '✨ Luz de Confianza', trait: 'Carga ataques + Alta defensa', role: 'Sombra' },
+  desvelo: { weakTo: '✨ Luz de Confianza', trait: 'Drena Calma (MP)', role: 'Sombra' },
+  desconfianza: { weakTo: '✨ Luz de Confianza', trait: 'Astuta y vigilante', role: 'Sombra' },
+  distancia: { weakTo: '💌 Palabras Bonitas', trait: 'Sella magia a distancia', role: 'Sombra' },
+  inseguridad: { weakTo: '💌 Palabras Bonitas', trait: 'Refleja tus dudas', role: 'Sombra' },
+  rencor: { weakTo: '✨ Luz de Confianza', trait: 'Carga espinas poderosas', role: 'Sombra' },
+  rutina: { weakTo: '💌 Palabras Bonitas', trait: 'Resistencia alta · Drena MP', role: 'Sombra' },
+  celos_retrospectivos: { weakTo: '💌 Palabras Bonitas', trait: 'Drena Calma recordando el ayer', role: 'Sombra' },
+  apego_ansioso: { weakTo: '✨ Luz de Confianza', trait: 'Sella magia con cadenas', role: 'Sombra' },
+  sobrepensar: { weakTo: '💌 Palabras Bonitas', trait: 'Agota tu Calma (MP)', role: 'Sombra' },
+  herida_pasado: { weakTo: '💌 Palabras Bonitas', trait: 'Carga embestidas pesadas', role: 'Sombra' },
+  miedo_fallar: { weakTo: '✨ Luz de Confianza', trait: 'Sella confianza y magia', role: 'Sombra' },
+  autosabotaje: { weakTo: '✨ Luz de Confianza', trait: 'Carga ataques críticos', role: 'Sombra' },
+  gata_salvaje: { weakTo: '💌 Palabras Bonitas', trait: 'Cazadora incansable · Carga zarpazos', role: 'Cazadora' },
+  robinson: { weakTo: '✨ Luz de Confianza', trait: 'Jefe Callejero · Carga embestidas', role: 'Jefe Errante' },
+  luz_mafiosa: { weakTo: '💌 Palabras Bonitas', trait: 'Jefa Mafiosa · Sella magia', role: 'Jefe Errante' },
+  soledad: { weakTo: '💌 Palabras Bonitas', trait: 'Jefe Final · Fase 2 con Escudo', role: 'Jefe Final' },
 };

@@ -6,6 +6,8 @@ import { WorldModel } from './models/WorldModel.js';
 import { CombatModel } from './models/CombatModel.js';
 import { CookingModel } from './models/CookingModel.js';
 import { SaveModel } from './models/SaveModel.js';
+import { SettingsModel } from './models/SettingsModel.js';
+import { ProgressModel } from './models/ProgressModel.js';
 import { Scene3DView } from './views/three/Scene3DView.js';
 import { HudView } from './views/ui/HudView.js';
 import { MinimapView } from './views/ui/MinimapView.js';
@@ -26,6 +28,8 @@ function bootstrap() {
   const combatModel = new CombatModel(bus);
   const cookingModel = new CookingModel(bus);
   const saveModel = new SaveModel();
+  const settingsModel = new SettingsModel();
+  const progressModel = new ProgressModel();
 
   // Views
   const gameCanvas = document.getElementById('game-canvas');
@@ -49,6 +53,8 @@ function bootstrap() {
     combatModel,
     cookingModel,
     saveModel,
+    settingsModel,
+    progressModel,
     scene3DView,
     hudView,
     minimapView,

@@ -15,6 +15,7 @@ export class CombatController {
     onExitPointerLock,
     onLevelUp,
     onAutoSave,
+    onCombatProgress,
     hasSave,
   }) {
     this.model = combatModel;
@@ -29,6 +30,7 @@ export class CombatController {
     this.onExitPointerLock = onExitPointerLock;
     this.onLevelUp = onLevelUp;
     this.onAutoSave = onAutoSave;
+    this.onCombatProgress = onCombatProgress;
     this.hasSave = hasSave;
 
     this.turnLocked = false;
@@ -74,6 +76,11 @@ export class CombatController {
     this.scene3D?.startBattle(enemy, this.world.theme);
     this.gameState.setPhase(GAME_PHASES.COMBAT);
     const startInfo = this.model.start(enemy, { ambush, player: this.player });
+    this.onCombatProgress?.({
+      type: 'encounter',
+      enemy,
+      ambush: Boolean(startInfo.ambush),
+    });
     this.scene3D?.syncBattleStatuses(this.model);
     this.view.open(enemy, this.player, this.model, (foodKey) => this.handleFood(foodKey), startInfo);
 
@@ -223,6 +230,9 @@ export class CombatController {
       if (pRes.flashColor) this.view.flash(pRes.flashColor);
       if (pRes.shakeEnemy) this.view.shakeEnemy();
 
+      if (pRes.comboTriggered) {
+        this.onCombatProgress?.({ type: 'combo' });
+      }
       if (pRes.dmgLabel) {
         const anchor = this.scene3D?.getBattleScreenAnchor('enemy') || { xPct: 68, yPct: 30 };
         this.view.spawnDamageNumber(pRes.dmgLabel, pRes.dmgColor, anchor);
@@ -302,6 +312,7 @@ export class CombatController {
             this.view.spawnDamageNumber('💨 ¡ESQUIVADO!', '#93c5fd', susanaAnchor);
           } else if (eRes.enemyDmg > 0) {
             if (eRes.parryBonus === 'perfect') {
+              this.onCombatProgress?.({ type: 'perfect_parry' });
               this.audio.playSfx('parry');
               this.scene3D?.playBattleParry(true);
               this.view.flash('#7effd4');
@@ -357,6 +368,7 @@ export class CombatController {
     const enemy = result.enemy;
     this.world.markObjectRemoved(enemy.id);
     this.player.recordEnemyDefeat(Boolean(enemy.isFinalBoss));
+    this.onCombatProgress?.({ type: 'victory', enemy });
     if (enemy.isRoamingBoss) {
       this.player.addSpice(1);
     }

@@ -13,11 +13,23 @@ export class InputController {
     this.lastY = 0;
     this.activeLookTouchId = null;
 
+    this.mouseSensitivity = 1.0;
+    this.invertY = false;
+
     this.joyBase = document.getElementById('joystick-base');
     this.joyKnob = document.getElementById('joystick-knob');
 
     this.bindEvents();
     this.bindJoystick();
+  }
+
+  setLookSettings({ mouseSensitivity, invertY } = {}) {
+    if (mouseSensitivity !== undefined) {
+      this.mouseSensitivity = Math.max(0.35, Math.min(2.5, Number(mouseSensitivity) || 1.0));
+    }
+    if (invertY !== undefined) {
+      this.invertY = Boolean(invertY);
+    }
   }
 
   bindEvents() {
@@ -44,10 +56,15 @@ export class InputController {
 
     window.addEventListener('mousemove', (e) => {
       if (!this.canControl()) return;
+      const ySign = this.invertY ? -1 : 1;
       if (document.pointerLockElement === this.canvas) {
-        this.callbacks.onRotate(e.movementX, e.movementY, 0.0028);
+        this.callbacks.onRotate(e.movementX, e.movementY * ySign, 0.0028 * this.mouseSensitivity);
       } else if (this.isDragging) {
-        this.callbacks.onRotate(e.clientX - this.lastX, e.clientY - this.lastY, 0.0048);
+        this.callbacks.onRotate(
+          e.clientX - this.lastX,
+          (e.clientY - this.lastY) * ySign,
+          0.0048 * this.mouseSensitivity
+        );
         this.lastX = e.clientX;
         this.lastY = e.clientY;
       }
@@ -75,9 +92,14 @@ export class InputController {
       'touchmove',
       (e) => {
         if (!this.canControl() || this.activeLookTouchId === null) return;
+        const ySign = this.invertY ? -1 : 1;
         for (const t of e.changedTouches) {
           if (t.identifier === this.activeLookTouchId) {
-            this.callbacks.onRotate(t.clientX - this.lastX, t.clientY - this.lastY, 0.0062);
+            this.callbacks.onRotate(
+              t.clientX - this.lastX,
+              (t.clientY - this.lastY) * ySign,
+              0.0062 * this.mouseSensitivity
+            );
             this.lastX = t.clientX;
             this.lastY = t.clientY;
           }

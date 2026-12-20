@@ -11,6 +11,7 @@ export class CookingController {
     hudView,
     onExitPointerLock,
     onRecipeDiscovered,
+    onRecipeCooked,
     onAutoSave,
   }) {
     this.model = cookingModel;
@@ -22,6 +23,7 @@ export class CookingController {
     this.hud = hudView;
     this.onExitPointerLock = onExitPointerLock;
     this.onRecipeDiscovered = onRecipeDiscovered;
+    this.onRecipeCooked = onRecipeCooked;
     this.onAutoSave = onAutoSave;
     this.timer = null;
 
@@ -71,6 +73,7 @@ export class CookingController {
     });
     if (!result) return;
 
+    this.onRecipeCooked?.(result);
     this.onAutoSave?.();
     this.view.syncHeader(snapshot);
     this.view.renderCompletion({
