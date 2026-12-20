@@ -102,7 +102,12 @@ export class WorldModel {
         pauseTimer: 0.3 + (idx % 4) * 0.35,
         walkPhase: idx * 0.9,
         isMoving: false,
-        roamSpeed: 1.65 + data.index * 0.14,
+        roamSpeed: (1.65 + data.index * 0.14) * (e.key === 'gata_salvaje' ? 1.18 : 1),
+        isRelentlessHunter: Boolean(e.isRelentlessHunter || e.key === 'gata_salvaje'),
+        lockedChase: false,
+        pathTimer: 0,
+        pathTargetX: null,
+        pathTargetZ: null,
         aiState: 'patrol',
         alertTimer: 0,
         distractTimer: 0,
@@ -308,6 +313,10 @@ export class WorldModel {
     const enemy = this.objects.find((o) => o.id === id);
     if (enemy) {
       enemy.fleeCooldown = seconds;
+      enemy.lockedChase = false;
+      enemy.aiState = 'patrol';
+      enemy.pathTargetX = null;
+      enemy.pathTargetZ = null;
     }
   }
 
@@ -368,6 +377,70 @@ export class WorldModel {
   }
 
   /**
+   * BFS ligero sobre las casillas transitables del laberinto para que las Gatas Salvajes
+   * puedan rodear esquinas y perseguir a Susana sin perderla de vista.
+   */
+  getNextStepToward(fromGx, fromGz, toGx, toGz) {
+    if (fromGx === toGx && fromGz === toGz) return null;
+    const size = this.size;
+    if (
+      fromGx < 0 ||
+      fromGx >= size ||
+      fromGz < 0 ||
+      fromGz >= size ||
+      toGx < 0 ||
+      toGx >= size ||
+      toGz < 0 ||
+      toGz >= size
+    ) {
+      return null;
+    }
+
+    const visited = new Uint8Array(size * size);
+    const queue = [];
+    let head = 0;
+    visited[fromGz * size + fromGx] = 1;
+
+    const dirs = [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ];
+
+    for (const [dx, dz] of dirs) {
+      const nx = fromGx + dx;
+      const nz = fromGz + dz;
+      if (nx < 0 || nx >= size || nz < 0 || nz >= size) continue;
+      if (this.isSolid(nx, nz)) continue;
+      if (this.isInsideExitChamber(nx * this.tileSize, nz * this.tileSize)) continue;
+      if (nx === toGx && nz === toGz) return { gx: nx, gz: nz };
+      visited[nz * size + nx] = 1;
+      queue.push([nx, nz, nx, nz]);
+    }
+
+    while (head < queue.length) {
+      const [cx, cz, firstX, firstZ] = queue[head++];
+      for (const [dx, dz] of dirs) {
+        const nx = cx + dx;
+        const nz = cz + dz;
+        if (nx < 0 || nx >= size || nz < 0 || nz >= size) continue;
+        const idx = nz * size + nx;
+        if (visited[idx]) continue;
+        if (this.isSolid(nx, nz)) continue;
+        if (this.isInsideExitChamber(nx * this.tileSize, nz * this.tileSize)) continue;
+        if (nx === toGx && nz === toGz) {
+          return { gx: firstX, gz: firstZ };
+        }
+        visited[idx] = 1;
+        queue.push([nx, nz, firstX, firstZ]);
+      }
+    }
+
+    return null;
+  }
+
+  /**
    * Eco del Maullido (F): revela objetos cercanos en el mapa, distrae enemigos cercanos
    * y resuena cristales a distancia si estás en Caverna de Amatista.
    */
@@ -397,6 +470,9 @@ export class WorldModel {
 
       if (obj.type === 'enemy' && !obj.isGuardian && !obj.isFinalBoss && dist < 13.5) {
         obj.aiState = 'distracted';
+        obj.lockedChase = false;
+        obj.pathTargetX = null;
+        obj.pathTargetZ = null;
         obj.distractTimer = 3.6;
         obj.distractX = px;
         obj.distractZ = pz;
@@ -474,8 +550,15 @@ export class WorldModel {
         const dzP = player.z - obj.wz;
         const distP = Math.hypot(dxP, dzP);
         const crouching = Boolean(player.isCrouching);
-        const visionRange = 7.4 * biomeVisionMult * (crouching ? 0.52 : 1.0);
-        const senseRange = crouching ? 1.35 : 2.35;
+        const baseRange = obj.isRelentlessHunter ? 8.8 : 7.4;
+        const visionRange = baseRange * biomeVisionMult * (crouching ? 0.54 : 1.0);
+        const senseRange = obj.isRelentlessHunter
+          ? crouching
+            ? 1.65
+            : 2.8
+          : crouching
+            ? 1.35
+            : 2.35;
 
         let seesPlayer = false;
         if (distP < visionRange && distP > 0.6) {
@@ -484,7 +567,8 @@ export class WorldModel {
           const faceX = Math.sin(obj.yaw || 0);
           const faceZ = Math.cos(obj.yaw || 0);
           const dot = toX * faceX + toZ * faceZ;
-          const inCone = dot > 0.32 || distP < senseRange;
+          const coneThreshold = obj.isRelentlessHunter ? 0.22 : 0.32;
+          const inCone = dot > coneThreshold || distP < senseRange;
           if (inCone && this.hasLineOfSight(obj.wx, obj.wz, player.x, player.z)) {
             seesPlayer = true;
           }
@@ -495,9 +579,13 @@ export class WorldModel {
           const nz = dzP / distP;
           obj.yaw = Math.atan2(nx, nz);
 
+          if (obj.isRelentlessHunter) {
+            obj.lockedChase = true;
+          }
+
           if (obj.aiState === 'patrol') {
             obj.aiState = 'alert';
-            obj.alertTimer = 0.42;
+            obj.alertTimer = obj.isRelentlessHunter ? 0.28 : 0.42;
             obj.isMoving = false;
             newlyAlerted.push(obj);
             continue;
@@ -520,11 +608,62 @@ export class WorldModel {
             obj.dirZ = nz;
             obj.pauseTimer = 0;
             obj.moveTimer = Math.max(obj.moveTimer, 0.45);
+            obj.pathTargetX = null;
+            obj.pathTargetZ = null;
             chased = true;
+          }
+        } else if (obj.isRelentlessHunter && obj.lockedChase) {
+          // Gata Salvaje: una vez que te vio, te persigue sin descanso por todo el laberinto hasta batallar
+          if (obj.aiState === 'alert') {
+            obj.alertTimer = Math.max(0, (obj.alertTimer || 0) - dt);
+            obj.isMoving = false;
+            if (obj.alertTimer <= 0) {
+              obj.aiState = 'chase';
+            } else {
+              continue;
+            }
+          } else {
+            obj.aiState = 'chase';
           }
         } else if (obj.aiState === 'alert' || obj.aiState === 'chase') {
           obj.aiState = 'patrol';
           obj.alertTimer = 0;
+        }
+
+        // Navegación inteligente por pasillos cuando una Gata Salvaje persigue alrededor de esquinas
+        if (!chased && obj.isRelentlessHunter && obj.lockedChase && obj.aiState === 'chase') {
+          obj.pathTimer = Math.max(0, (obj.pathTimer || 0) - dt);
+          const distToWaypoint =
+            obj.pathTargetX !== null && obj.pathTargetZ !== null
+              ? Math.hypot(obj.pathTargetX - obj.wx, obj.pathTargetZ - obj.wz)
+              : 0;
+
+          if (obj.pathTimer <= 0 || obj.pathTargetX === null || distToWaypoint < 0.65) {
+            const curGx = Math.max(1, Math.min(this.size - 2, Math.round(obj.wx / this.tileSize)));
+            const curGz = Math.max(1, Math.min(this.size - 2, Math.round(obj.wz / this.tileSize)));
+            const pGx = Math.max(1, Math.min(this.size - 2, Math.round(player.x / this.tileSize)));
+            const pGz = Math.max(1, Math.min(this.size - 2, Math.round(player.z / this.tileSize)));
+            const step = this.getNextStepToward(curGx, curGz, pGx, pGz);
+            if (step) {
+              obj.pathTargetX = step.gx * this.tileSize;
+              obj.pathTargetZ = step.gz * this.tileSize;
+            } else {
+              obj.pathTargetX = player.x;
+              obj.pathTargetZ = player.z;
+            }
+            obj.pathTimer = 0.22;
+          }
+
+          const tdx = obj.pathTargetX - obj.wx;
+          const tdz = obj.pathTargetZ - obj.wz;
+          const tdist = Math.hypot(tdx, tdz);
+          if (tdist > 0.05) {
+            obj.dirX = tdx / tdist;
+            obj.dirZ = tdz / tdist;
+            obj.pauseTimer = 0;
+            obj.moveTimer = Math.max(obj.moveTimer, 0.5);
+            chased = true;
+          }
         }
       }
 
@@ -552,7 +691,14 @@ export class WorldModel {
         obj.moveTimer = 1.6 + rng() * 2.6;
       }
 
-      const speedMult = chased ? 1.26 : distracted ? 0.78 : 1.0;
+      const speedMult =
+        obj.isRelentlessHunter && obj.lockedChase && chased
+          ? 1.46
+          : chased
+            ? 1.26
+            : distracted
+              ? 0.78
+              : 1.0;
       const speed = (obj.roamSpeed || 1.7) * speedMult;
       const stepX = obj.dirX * speed * dt;
       const stepZ = obj.dirZ * speed * dt;
@@ -575,17 +721,23 @@ export class WorldModel {
       const movedDist = Math.hypot(movedX, movedZ);
       if (movedDist > 0.002) {
         obj.isMoving = true;
-        obj.walkPhase = (obj.walkPhase || 0) + dt * (chased ? 9.6 : 6.8);
+        obj.walkPhase = (obj.walkPhase || 0) + dt * (obj.lockedChase ? 12.2 : chased ? 9.6 : 6.8);
         obj.yaw = Math.atan2(movedX, movedZ);
         obj.gx = Math.max(1, Math.min(this.size - 2, Math.round(obj.wx / this.tileSize)));
         obj.gz = Math.max(1, Math.min(this.size - 2, Math.round(obj.wz / this.tileSize)));
         obj.moveTimer = Math.max(0, obj.moveTimer - dt);
       } else {
         obj.isMoving = false;
-        const [dx, dz] = this.pickRandomOpenDirection(obj, rng);
-        obj.dirX = dx;
-        obj.dirZ = dz;
-        obj.pauseTimer = 0.3 + rng() * 0.5;
+        if (obj.isRelentlessHunter && obj.lockedChase) {
+          obj.pathTimer = 0;
+          obj.pathTargetX = null;
+          obj.pathTargetZ = null;
+        } else {
+          const [dx, dz] = this.pickRandomOpenDirection(obj, rng);
+          obj.dirX = dx;
+          obj.dirZ = dz;
+          obj.pauseTimer = 0.3 + rng() * 0.5;
+        }
       }
     }
 

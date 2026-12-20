@@ -242,6 +242,19 @@ export const ENEMY_ARCHETYPES = {
       '“Rompe el espejo antes de ver tus grietas.”',
     ],
   },
+  gata_salvaje: {
+    key: 'gata_salvaje',
+    name: 'Gata Salvaje',
+    baseHp: 70,
+    baseAtk: 15,
+    baseDef: 4,
+    baseXp: 52,
+    quotes: [
+      '“¡Mrrrraw! ¡Este territorio es mío, gatita de moño!”',
+      '“¡Te vi desde lejos y no te vas a escapar sin pelear!”',
+      '“¡Vamos a ver quién tiene las garras más rápidas!”',
+    ],
+  },
 };
 
 export function createEnemyInstance({
@@ -290,6 +303,7 @@ export function createEnemyInstance({
     isFinalBoss: Boolean(isBoss),
     isGuardian: Boolean(isGuardian),
     isRoamingBoss: Boolean(isRoamingBoss),
+    isRelentlessHunter: arch.key === 'gata_salvaje',
     quotes: [...arch.quotes],
   };
 }
@@ -334,6 +348,7 @@ export const ENEMY_VISUALS = {
   herida_pasado: { main: 0x5c1824, glow: 'rgba(255,105,120,0.88)', eye: 0xff8fa3 },
   miedo_fallar: { main: 0x1b3263, glow: 'rgba(130,195,255,0.88)', eye: 0xa5f3fc },
   autosabotaje: { main: 0x291a36, glow: 'rgba(240,130,195,0.9)', eye: 0xf472b6 },
+  gata_salvaje: { main: 0xc25e21, glow: 'rgba(255,145,60,0.92)', eye: 0xffe066 },
 };
 
 export const ENEMY_SVGS = {
@@ -497,5 +512,17 @@ export const ENEMY_SVGS = {
     <ellipse cx="63" cy="42" rx="4.2" ry="4.8" fill="#ff73a8"/>
     <path d="M47 48 Q45 58 47 64 M63 48 Q65 58 63 64" stroke="#b982ff" stroke-width="2.8" fill="none" stroke-linecap="round"/>
     <path d="M55 68 L61 75 L55 82 L49 75 Z" fill="#ff73a8"/>
+  </svg>`,
+  gata_salvaje: `<svg viewBox="0 0 110 110" class="w-24 h-24 drop-shadow-[0_0_14px_rgba(255,145,60,0.6)]">
+    <path d="M24 96 Q36 60 55 62 Q74 60 86 96 L72 90 L55 96 L38 90 Z" fill="#9c4516" stroke="#ff9c4a" stroke-width="2"/>
+    <path d="M84 82 Q102 68 96 48" stroke="#c25e21" stroke-width="5" stroke-linecap="round" fill="none"/>
+    <path d="M32 44 L20 12 L48 28 Z M78 44 L90 12 L62 28 Z" fill="#b8541c" stroke="#ffb066" stroke-width="2"/>
+    <path d="M26 24 L21 14 L34 23 Z M84 24 L89 14 L76 23 Z" fill="#ffd29d"/>
+    <ellipse cx="55" cy="48" rx="25" ry="20" fill="#c25e21" stroke="#ffb066" stroke-width="2.2"/>
+    <path d="M46 31 L50 38 M55 29 L55 37 M64 31 L60 38" stroke="#522007" stroke-width="2.8" stroke-linecap="round"/>
+    <path d="M37 43 L50 48 L39 51 Z M73 43 L60 48 L71 51 Z" fill="#ffe066"/>
+    <polygon points="55,52 59,56 51,56" fill="#ff8f8f"/>
+    <path d="M45 60 Q50 56 55 60 Q60 56 65 60" stroke="#fff0d9" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+    <path d="M24 50 L36 52 M23 56 L36 56 M86 50 L74 52 M87 56 L74 56" stroke="#ffe5c4" stroke-width="1.8" stroke-linecap="round"/>
   </svg>`,
 };

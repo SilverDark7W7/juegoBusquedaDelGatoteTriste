@@ -122,7 +122,17 @@ export class ExplorationController {
     const alerted = this.world.updateEnemies(dt, this.player);
     if (alerted && alerted.length > 0) {
       this.audio.playSfx('alert');
-      this.hud.showToast(`❗ ¡${alerted[0].name} te descubrió! Usa Dash [Shift] o escóndete.`);
+      const hunter = alerted.find((e) => e.isRelentlessHunter);
+      if (hunter) {
+        this.hud.showToast(
+          '😼⚡ ¡Una Gata Salvaje te vio y te persigue hasta batallar! (Maúlla [F] para distraerla)'
+        );
+        this.hud.setLog(
+          '😼⚡ ¡<strong>Gata Salvaje</strong> te vio! No dejará de perseguirte por los pasillos hasta batallar (puedes distraerla con <strong>Maullar [F]</strong>).'
+        );
+      } else {
+        this.hud.showToast(`❗ ¡${alerted[0].name} te descubrió! Usa Dash [Shift] o escóndete.`);
+      }
     }
 
     const { turn, forward, strafe, sprint } = this.input.getMovementAxes();

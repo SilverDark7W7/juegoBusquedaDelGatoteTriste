@@ -92,9 +92,10 @@ describe('WorldModel & 5-Level Random Procedural Campaign', () => {
           }
         });
       }
-      expect(allEnemyTypes.size).toBe(24);
+      expect(allEnemyTypes.size).toBe(25);
       expect(allEnemyTypes.has('robinson')).toBe(true);
       expect(allEnemyTypes.has('luz_mafiosa')).toBe(true);
+      expect(allEnemyTypes.has('gata_salvaje')).toBe(true);
       expect(allEnemyTypes.has('celos_retrospectivos')).toBe(true);
       expect(allEnemyTypes.has('apego_ansioso')).toBe(true);
       expect(allEnemyTypes.has('sobrepensar')).toBe(true);

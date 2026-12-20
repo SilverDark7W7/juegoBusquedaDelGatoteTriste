@@ -13,6 +13,7 @@ const SUPER_EFFECTIVE_MAP = {
     'celos_retrospectivos',
     'sobrepensar',
     'herida_pasado',
+    'gata_salvaje',
   ]),
   trust: new Set([
     'miedo',
@@ -39,6 +40,7 @@ const CHARGER_ENEMIES = new Set([
   'robinson',
   'herida_pasado',
   'autosabotaje',
+  'gata_salvaje',
 ]);
 const SILENCER_ENEMIES = new Set([
   'silencio',

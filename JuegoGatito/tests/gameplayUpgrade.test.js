@@ -246,4 +246,49 @@ describe('Perks, Golden Spices, Enemy Vision AI, Dash & Ambush', () => {
     expect(player.tickHunger(181).status).toBe('faint');
     expect(player.timeSinceLastMeal).toBe(0);
   });
+
+  it('locks onto Susana when a Gata Salvaje spots her and relentlessly chases her through the maze until battle or counterplay', () => {
+    const world = new WorldModel(new EventBus(), { runSeed: 42424 });
+    const wildCat = world.objects.find((o) => o.type === 'enemy' && o.key === 'gata_salvaje');
+    expect(wildCat).toBeTruthy();
+    expect(wildCat.isRelentlessHunter).toBe(true);
+    expect(wildCat.lockedChase).toBe(false);
+
+    // Colocar a Susana frente a la Gata Salvaje dentro de su rango de visión (en la misma casilla/pasillo)
+    wildCat.yaw = 0; // mirando hacia +Z
+    const closePlayer = { x: wildCat.wx, z: wildCat.wz + 2.0, isCrouching: false };
+
+    const alerted = world.updateEnemies(0.05, closePlayer, () => 0.5);
+    expect(alerted.some((e) => e.id === wildCat.id)).toBe(true);
+    expect(wildCat.lockedChase).toBe(true);
+
+    // Termina el breve estado de alerta y pasa a persecución
+    world.updateEnemies(0.35, closePlayer, () => 0.5);
+    expect(wildCat.aiState).toBe('chase');
+
+    // Incluso si Susana huye muy lejos (al spawn, fuera del cono de visión), la Gata Salvaje sigue persiguiéndola
+    const farPlayer = {
+      x: world.spawn.gx * world.tileSize,
+      z: world.spawn.gz * world.tileSize,
+      isCrouching: false,
+    };
+    const startDist = Math.hypot(wildCat.wx - farPlayer.x, wildCat.wz - farPlayer.z);
+    for (let i = 0; i < 15; i++) {
+      world.updateEnemies(0.1, farPlayer, () => 0.5);
+    }
+    expect(wildCat.lockedChase).toBe(true);
+    expect(wildCat.aiState).toBe('chase');
+    expect(wildCat.isMoving).toBe(true);
+    // Verifica que BFS calcula un paso válido hacia el jugador
+    const step = world.getNextStepToward(wildCat.gx, wildCat.gz, world.spawn.gx, world.spawn.gz);
+    if (wildCat.gx !== world.spawn.gx || wildCat.gz !== world.spawn.gz) {
+      expect(step).toBeTruthy();
+    }
+    expect(startDist).toBeGreaterThan(0);
+
+    // Huir de combate o distraer con Maullar (F) rompe la persecución fija
+    world.setEnemyFleeCooldown(wildCat.id, 1.8);
+    expect(wildCat.lockedChase).toBe(false);
+    expect(wildCat.aiState).toBe('patrol');
+  });
 });

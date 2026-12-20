@@ -1506,7 +1506,8 @@ export function buildEnemyMesh(gx, gz, key, isBoss) {
     key !== 'sobrepensar' &&
     key !== 'herida_pasado' &&
     key !== 'miedo_fallar' &&
-    key !== 'autosabotaje'
+    key !== 'autosabotaje' &&
+    key !== 'gata_salvaje'
   ) {
     // JEFE FINAL: La Soledad — Soberana espectral coronada con lágrimas luminosas y manto real
     const royalMantle = new THREE.Mesh(new THREE.ConeGeometry(0.84, 1.75, 10), darkMat);
@@ -2071,6 +2072,129 @@ export function buildEnemyMesh(gx, gz, key, isBoss) {
     }
     figure.add(orbitGroup);
     animParts.orbitGroup = orbitGroup;
+  } else if (key === 'gata_salvaje') {
+    // Gata Salvaje: felina atigrada ágil en postura de caza, rayas oscuras, garras blancas y cola erguida
+    const gingerFur = new THREE.MeshStandardMaterial({ color: 0xc96224, roughness: 0.65 });
+    const stripeMat = new THREE.MeshStandardMaterial({ color: 0x4a1d08, roughness: 0.72 });
+    const creamMat = new THREE.MeshStandardMaterial({ color: 0xffe4c4, roughness: 0.68 });
+    const clawMat = new THREE.MeshStandardMaterial({ color: 0xfff8f0, roughness: 0.3 });
+    const noseMat = new THREE.MeshStandardMaterial({ color: 0xff8a8a, roughness: 0.4 });
+
+    // Cuerpo felino alargado y musculoso en posición agazapada lista para correr
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.42, 14, 12), gingerFur);
+    body.scale.set(0.84, 0.76, 1.52);
+    body.position.set(0, 0.76, -0.05);
+    figure.add(body);
+
+    // Pecho esponjoso crema
+    const chest = new THREE.Mesh(new THREE.SphereGeometry(0.27, 12, 10), creamMat);
+    chest.scale.set(0.92, 0.96, 0.75);
+    chest.position.set(0, 0.74, 0.44);
+    figure.add(chest);
+
+    // Rayas atigradas a lo largo del lomo
+    [-0.36, -0.1, 0.16].forEach((rz) => {
+      const stripe = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.045, 6, 14, Math.PI), stripeMat);
+      stripe.position.set(0, 0.84, rz);
+      figure.add(stripe);
+    });
+
+    // Cabeza felina salvaje con orejas puntiagudas, marcas en la frente, ojos dorados y bigotes
+    const headGroup = new THREE.Group();
+    headGroup.position.set(0, 1.12, 0.62);
+    figure.add(headGroup);
+    animParts.head = headGroup;
+
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.34, 14, 12), gingerFur);
+    head.scale.set(1.06, 0.92, 0.96);
+    headGroup.add(head);
+
+    const muzzle = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), creamMat);
+    muzzle.scale.set(1.15, 0.75, 0.85);
+    muzzle.position.set(0, -0.08, 0.28);
+    headGroup.add(muzzle);
+
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.07, 3), noseMat);
+    nose.rotation.x = Math.PI / 2;
+    nose.position.set(0, -0.04, 0.41);
+    headGroup.add(nose);
+
+    // Rayas de tigre en la frente
+    [-0.08, 0, 0.08].forEach((fx) => {
+      const mark = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.14, 0.04), stripeMat);
+      mark.position.set(fx, 0.19, 0.25);
+      headGroup.add(mark);
+    });
+
+    // Orejas afiladas con mechones salvajes y ojos de cazadora
+    [-1, 1].forEach((side) => {
+      const ear = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.34, 4), gingerFur);
+      ear.position.set(side * 0.22, 0.34, -0.02);
+      ear.rotation.z = side * -0.22;
+      headGroup.add(ear);
+
+      const earTip = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.14, 4), stripeMat);
+      earTip.position.set(side * 0.26, 0.5, -0.02);
+      earTip.rotation.z = side * -0.22;
+      headGroup.add(earTip);
+
+      const eye = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.065, 0.05), eyeMat);
+      eye.position.set(side * 0.14, 0.04, 0.31);
+      eye.rotation.z = side * -0.26;
+      headGroup.add(eye);
+
+      // Bigotes feroces
+      [-0.03, 0.04].forEach((wy) => {
+        const whisker = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.3, 5), creamMat);
+        whisker.rotation.z = Math.PI / 2 + side * (wy > 0 ? -0.14 : 0.14);
+        whisker.position.set(side * 0.26, -0.08 + wy, 0.29);
+        headGroup.add(whisker);
+      });
+    });
+
+    // 4 patas ágiles articuladas (delanteras = leftArm/rightArm, traseras = leftLeg/rightLeg)
+    [-1, 1].forEach((side) => {
+      const frontLeg = new THREE.Group();
+      frontLeg.position.set(side * 0.24, 0.62, 0.38);
+      const fShin = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.065, 0.52, 8), gingerFur);
+      fShin.position.y = -0.26;
+      frontLeg.add(fShin);
+      const fPaw = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8), creamMat);
+      fPaw.scale.set(1.0, 0.68, 1.35);
+      fPaw.position.set(0, -0.52, 0.05);
+      frontLeg.add(fPaw);
+      const fClaw = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.11, 4), clawMat);
+      fClaw.rotation.x = Math.PI / 2;
+      fClaw.position.set(0, -0.54, 0.18);
+      frontLeg.add(fClaw);
+      figure.add(frontLeg);
+      if (side < 0) animParts.leftArm = frontLeg;
+      else animParts.rightArm = frontLeg;
+
+      const backLeg = new THREE.Group();
+      backLeg.position.set(side * 0.25, 0.64, -0.42);
+      const bShin = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.07, 0.54, 8), gingerFur);
+      bShin.position.y = -0.27;
+      backLeg.add(bShin);
+      const bPaw = new THREE.Mesh(new THREE.SphereGeometry(0.095, 8, 8), creamMat);
+      bPaw.scale.set(1.0, 0.68, 1.35);
+      bPaw.position.set(0, -0.54, 0.05);
+      backLeg.add(bPaw);
+      figure.add(backLeg);
+      if (side < 0) animParts.leftLeg = backLeg;
+      else animParts.rightLeg = backLeg;
+    });
+
+    // Cola larga atigrada erguida atrás
+    const tailBase = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.075, 0.58, 7), gingerFur);
+    tailBase.rotation.x = -0.75;
+    tailBase.position.set(0, 0.98, -0.78);
+    figure.add(tailBase);
+
+    const tailTip = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.34, 7), stripeMat);
+    tailTip.rotation.x = -0.22;
+    tailTip.position.set(0, 1.32, -0.96);
+    figure.add(tailTip);
   }
 
   // Piernas articuladas (para criaturas/caballeros) o estelas espectrales (para fantasmas)
@@ -2108,7 +2232,7 @@ export function buildEnemyMesh(gx, gz, key, isBoss) {
       if (side < 0) animParts.leftLeg = legPivot;
       else animParts.rightLeg = legPivot;
     });
-  } else {
+  } else if (key !== 'gata_salvaje') {
     // Estelas espectrales articuladas + borde luminoso en la base de la túnica
     const hemGlow = new THREE.Mesh(
       new THREE.TorusGeometry(0.52, 0.025, 6, 22),

@@ -56,7 +56,8 @@ export class MinimapView {
     world.objects.forEach((obj) => {
       if (obj.opened || obj.defeated || obj.collected || obj.activated || obj.lit || obj.pressed) return;
       const isGoalObj = obj.type === 'sadcat' || obj.type === 'portal';
-      if (!world.visited[obj.gz][obj.gx] && !(isGoalObj && gameState.meowPulse > 0)) {
+      const isActiveHunter = obj.type === 'enemy' && Boolean(obj.lockedChase);
+      if (!world.visited[obj.gz][obj.gx] && !(isGoalObj && gameState.meowPulse > 0) && !isActiveHunter) {
         return;
       }
 
@@ -64,9 +65,13 @@ export class MinimapView {
         obj.type === 'cook'
           ? '#ff9f43'
           : obj.type === 'enemy'
-            ? obj.isBoss
-              ? '#ff3366'
-              : '#ff7b7b'
+            ? obj.lockedChase
+              ? '#ff5500'
+              : obj.isBoss
+                ? '#ff3366'
+                : obj.key === 'gata_salvaje'
+                  ? '#ff9f43'
+                  : '#ff7b7b'
             : obj.type === 'chest'
               ? '#ffd95e'
               : obj.type === 'secret_chest'
@@ -95,11 +100,20 @@ export class MinimapView {
 
       ctx.fillStyle = color;
       ctx.beginPath();
-      const radius = obj.type === 'backpack' || obj.isBoss ? cell * 0.42 : cell * 0.34;
+      const radius =
+        obj.type === 'backpack' || obj.isBoss || obj.lockedChase ? cell * 0.44 : cell * 0.34;
       const drawGx = obj.type === 'enemy' ? obj.wx / TILE_SIZE : obj.gx;
       const drawGz = obj.type === 'enemy' ? obj.wz / TILE_SIZE : obj.gz;
       ctx.arc((drawGx + 0.5) * cell, (drawGz + 0.5) * cell, radius, 0, Math.PI * 2);
       ctx.fill();
+
+      if (isActiveHunter) {
+        ctx.strokeStyle = 'rgba(255, 190, 80, 0.9)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc((drawGx + 0.5) * cell, (drawGz + 0.5) * cell, radius + 2.2, 0, Math.PI * 2);
+        ctx.stroke();
+      }
     });
 
     const px = (player.x / TILE_SIZE + 0.5) * cell;
