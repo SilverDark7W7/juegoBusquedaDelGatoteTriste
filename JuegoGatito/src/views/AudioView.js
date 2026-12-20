@@ -255,6 +255,23 @@ export class AudioView {
           this.tone(n, n * 0.995, 0.55, 'triangle', 0.07, 0.22 + i * 0.065)
         );
         break;
+      case 'planeDescent':
+        // Zumbido de motor de avión y silbido de descenso nocturno
+        this.tone(145, 118, 1.8, 'sawtooth', 0.05, 0);
+        this.tone(290, 236, 1.8, 'triangle', 0.035, 0);
+        this.tone(620, 210, 2.4, 'sine', 0.055, 2.2);
+        break;
+      case 'thunder':
+        // Relámpago de sombras impactando el ala
+        this.tone(920, 120, 0.22, 'sawtooth', 0.12, 0);
+        this.tone(160, 48, 0.55, 'square', 0.09, 0.05);
+        break;
+      case 'planeImpact':
+        // Impacto dramático lejano en el Santuario + eco misterioso
+        this.tone(130, 36, 0.85, 'sawtooth', 0.14, 0);
+        this.tone(95, 28, 0.95, 'triangle', 0.12, 0.04);
+        this.tone(520, 180, 0.65, 'sine', 0.06, 0.18);
+        break;
       case 'fanfare':
         [523, 659, 784, 987, 1046, 1318, 1568].forEach((n, i) =>
           this.tone(n, n * 1.01, 0.44, 'triangle', 0.1, i * 0.14)

@@ -12,6 +12,7 @@ import { MinimapView } from './views/ui/MinimapView.js';
 import { CombatView } from './views/ui/CombatView.js';
 import { CookingView } from './views/ui/CookingView.js';
 import { ModalsView } from './views/ui/ModalsView.js';
+import { IntroCutsceneView } from './views/ui/IntroCutsceneView.js';
 import { AudioView } from './views/AudioView.js';
 import { GameController } from './controllers/GameController.js';
 
@@ -36,6 +37,7 @@ function bootstrap() {
   const combatView = new CombatView();
   const cookingView = new CookingView();
   const modalsView = new ModalsView();
+  const introCutsceneView = new IntroCutsceneView();
   const audioView = new AudioView();
 
   // Main Controller
@@ -53,6 +55,7 @@ function bootstrap() {
     combatView,
     cookingView,
     modalsView,
+    introCutsceneView,
     audioView,
     canvas: gameCanvas,
   });

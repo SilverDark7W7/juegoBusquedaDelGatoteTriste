@@ -503,6 +503,21 @@
         </div>
     </div>
 
+    <!-- Cinemática de Introducción: Avión cayendo bajo la luna con tu Gatote Negro -->
+    <div id="intro-cutscene-overlay" class="fixed inset-0 z-[68] hidden flex-col items-center justify-end bg-[#0a0516] overflow-hidden">
+        <canvas id="intro-cutscene-canvas" class="absolute inset-0 w-full h-full block"></canvas>
+        <div class="boss-cinema-bar-top"></div>
+        <div class="boss-cinema-bar-bot"></div>
+        <button id="btn-skip-intro" class="pad-btn fixed top-3 right-3 z-20 px-3.5 py-1.5 text-xs font-bold border-amber-300/80 text-amber-100">
+            ⏭️ Saltar intro [Espacio]
+        </button>
+        <div class="relative z-20 w-[92%] max-w-2xl mb-5 sm:mb-7 text-center pointer-events-none">
+            <p id="intro-cutscene-caption" class="glass-panel inline-block px-5 py-2.5 text-xs sm:text-base text-amber-100 leading-relaxed border-amber-300/65">
+                Una noche bajo la luna llena…
+            </p>
+        </div>
+    </div>
+
     <!-- Entrada Cinematográfica Épica de Jefes (Guardianes, Robinson, Luz y La Soledad) -->
     <div id="boss-intro-overlay" class="fixed inset-0 z-[64] hidden flex-col items-center justify-center overflow-hidden bg-[#0a0214]/72 backdrop-blur-[2px] cursor-pointer">
         <div class="boss-cinema-bar-top"></div>

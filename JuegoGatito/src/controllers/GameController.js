@@ -20,6 +20,7 @@ export class GameController {
     combatView,
     cookingView,
     modalsView,
+    introCutsceneView,
     audioView,
     canvas,
   }) {
@@ -32,6 +33,7 @@ export class GameController {
     this.hud = hudView;
     this.minimap = minimapView;
     this.modals = modalsView;
+    this.introCutscene = introCutsceneView;
     this.audio = audioView;
 
     this.lastTime = 0;
@@ -210,9 +212,21 @@ export class GameController {
     const startFresh = () => {
       this.audio.init();
       this.modals.hideStartScreen();
-      this.hud.setVisible(true);
       this.saveModel.clear();
-      this.resetGame();
+      if (this.introCutscene) {
+        this.hud.setVisible(false);
+        this.gameState.setPhase(GAME_PHASES.REUNION);
+        this.introCutscene.play({
+          audioView: this.audio,
+          onComplete: () => {
+            this.hud.setVisible(true);
+            this.resetGame();
+          },
+        });
+      } else {
+        this.hud.setVisible(true);
+        this.resetGame();
+      }
     };
 
     document.getElementById('btn-start').addEventListener('click', startFresh);
