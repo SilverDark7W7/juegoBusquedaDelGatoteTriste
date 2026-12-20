@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { TILE_SIZE, TILE_TYPES } from '../../data/mapData.js';
 import { BIOME_KEYS } from '../../data/levelsData.js';
@@ -32,10 +33,12 @@ import {
   getAlertTex,
 } from './ModelFactory.js';
 import {
+  attachCelRimLight,
   createStorybookSkyDome,
   createToonMaterial,
   getSoftParticleTexture,
   getToonGradientMap,
+  StorybookGradeShader,
   stylizeGroupToon,
 } from './ToonMaterials.js';
 import { ModelLoader } from './ModelLoader.js';
@@ -52,6 +55,9 @@ export class Scene3DView {
     this.composer = null;
     this.renderPass = null;
     this.bloomPass = null;
+    this.gradePass = null;
+    this.godRays = [];
+    this.mistSprites = [];
     this.battleScene3D = null;
     this.cookingScene3D = null;
     this.bloomEnabled = true;
@@ -97,6 +103,8 @@ export class Scene3DView {
     this.lanternLights = [];
     this.cookingFires = [];
     this.cookingSteams = [];
+    this.godRays = [];
+    this.mistSprites = [];
     this.fountainParticles = null;
     this.objectMeshes = new Map();
 
@@ -124,22 +132,24 @@ export class Scene3DView {
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.14;
+    this.renderer.toneMappingExposure = 1.2;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
-    // Post-procesado mágico (Bloom suave para cristales, llamas, portales y luna)
+    // Post-procesado mágico (Bloom de ensueño + Color Grading de cuento ilustrado)
     try {
       this.composer = new EffectComposer(this.renderer);
       this.renderPass = new RenderPass(this.scene, this.camera);
       this.composer.addPass(this.renderPass);
       this.bloomPass = new UnrealBloomPass(
         new THREE.Vector2(window.innerWidth, window.innerHeight),
-        0.32,
-        0.48,
-        0.78
+        0.4,
+        0.58,
+        0.72
       );
       this.composer.addPass(this.bloomPass);
+      this.gradePass = new ShaderPass(StorybookGradeShader);
+      this.composer.addPass(this.gradePass);
       this.composer.addPass(new OutputPass());
     } catch {
       this.composer = null;
@@ -150,24 +160,25 @@ export class Scene3DView {
     this.battleScene3D = new BattleScene3D();
     this.cookingScene3D = new CookingScene3D();
 
-    this.hemiLight = new THREE.HemisphereLight(0xdcc8ff, 0x38244f, 0.95);
+    this.hemiLight = new THREE.HemisphereLight(0xe6d6ff, 0x3f295c, 1.02);
     this.scene.add(this.hemiLight);
-    this.moonDirLight = new THREE.DirectionalLight(0xfff0d6, 1.05);
+    this.moonDirLight = new THREE.DirectionalLight(0xfff2dc, 1.15);
     this.moonDirLight.position.set(16, 26, 14);
     this.moonDirLight.castShadow = true;
-    this.moonDirLight.shadow.mapSize.set(1024, 1024);
+    this.moonDirLight.shadow.mapSize.set(2048, 2048);
     this.moonDirLight.shadow.camera.near = 2;
-    this.moonDirLight.shadow.camera.far = 70;
+    this.moonDirLight.shadow.camera.far = 72;
     const d = 22;
     this.moonDirLight.shadow.camera.left = -d;
     this.moonDirLight.shadow.camera.right = d;
     this.moonDirLight.shadow.camera.top = d;
     this.moonDirLight.shadow.camera.bottom = -d;
-    this.moonDirLight.shadow.bias = -0.0008;
+    this.moonDirLight.shadow.bias = -0.0006;
+    this.moonDirLight.shadow.normalBias = 0.025;
     this.scene.add(this.moonDirLight);
     this.scene.add(this.moonDirLight.target);
 
-    this.playerLight = new THREE.PointLight(0xffdca0, 1.45, 18);
+    this.playerLight = new THREE.PointLight(0xffe0a6, 1.55, 20);
     this.scene.add(this.playerLight);
 
     this.buildSkyAndAmbient();
@@ -573,6 +584,8 @@ export class Scene3DView {
     this.lanternLights = [];
     this.cookingFires = [];
     this.cookingSteams = [];
+    this.godRays = [];
+    this.mistSprites = [];
     this.fountainParticles = null;
     this.doorMesh = null;
     this.sadCat = null;
@@ -609,23 +622,29 @@ export class Scene3DView {
       for (const bKey of BIOME_KEYS) {
         const bt = createBiomeTextures(bKey);
         this.biomeTextures[bKey] = bt;
+        const stoneMat = new THREE.MeshToonMaterial({
+          map: bt.stoneMap,
+          bumpMap: bt.stoneBump,
+          bumpScale: bKey === 'forest' ? 0.16 : 0.12,
+          gradientMap,
+        });
+        attachCelRimLight(stoneMat, { rimColor: 0xffe4f5, rimStrength: 0.22, rimPower: 3.1 });
+
+        const hedgeMat = new THREE.MeshToonMaterial({
+          map: bt.hedgeMap,
+          bumpMap: bt.hedgeBump,
+          bumpScale: 0.15,
+          gradientMap,
+        });
+        attachCelRimLight(hedgeMat, { rimColor: 0xc2ffe8, rimStrength: 0.2, rimPower: 3.0 });
+
         this.biomeMats[bKey] = {
-          stone: new THREE.MeshToonMaterial({
-            map: bt.stoneMap,
-            bumpMap: bt.stoneBump,
-            bumpScale: bKey === 'forest' ? 0.16 : 0.11,
-            gradientMap,
-          }),
-          hedge: new THREE.MeshToonMaterial({
-            map: bt.hedgeMap,
-            bumpMap: bt.hedgeBump,
-            bumpScale: 0.14,
-            gradientMap,
-          }),
+          stone: stoneMat,
+          hedge: hedgeMat,
           floor: new THREE.MeshToonMaterial({
             map: bt.floorMap,
             bumpMap: bt.floorBump,
-            bumpScale: 0.07,
+            bumpScale: 0.08,
             gradientMap,
           }),
         };
@@ -785,6 +804,136 @@ export class Scene3DView {
       cInst.instanceMatrix.needsUpdate = true;
       this.worldGroup.add(pInst);
       this.worldGroup.add(cInst);
+    }
+
+    // Arcos arquitectónicos elevados sobre pasillos clave + matitas/cristales de borde (InstancedMesh)
+    const archCoords = [];
+    const tuftCoords = [];
+    for (let z = 2; z < worldModel.size - 2; z++) {
+      for (let x = 2; x < worldModel.size - 2; x++) {
+        if (worldModel.map[z][x] !== TILE_TYPES.FLOOR) continue;
+        const solidN = worldModel.map[z - 1][x] === TILE_TYPES.STONE_WALL || worldModel.map[z - 1][x] === TILE_TYPES.HEDGE_WALL;
+        const solidS = worldModel.map[z + 1][x] === TILE_TYPES.STONE_WALL || worldModel.map[z + 1][x] === TILE_TYPES.HEDGE_WALL;
+        const solidE = worldModel.map[z][x + 1] === TILE_TYPES.STONE_WALL || worldModel.map[z][x + 1] === TILE_TYPES.HEDGE_WALL;
+        const solidW = worldModel.map[z][x - 1] === TILE_TYPES.STONE_WALL || worldModel.map[z][x - 1] === TILE_TYPES.HEDGE_WALL;
+
+        // Colocar arcos elegantes en pasillos estrechos bien espaciados
+        if ((x + z) % 5 === 0) {
+          if (solidE && solidW && !solidN && !solidS) {
+            archCoords.push({ x, z, rotY: 0 });
+          } else if (solidN && solidS && !solidE && !solidW) {
+            archCoords.push({ x, z, rotY: Math.PI / 2 });
+          }
+        }
+
+        // Pequeños brotes/cristales junto a muros para dar vida orgánica al suelo
+        if ((x * 11 + z * 17) % 3 === 0) {
+          if (solidW) tuftCoords.push({ wx: x * TILE_SIZE - 1.65, wz: z * TILE_SIZE + (((x * 7) % 5) - 2) * 0.45 });
+          else if (solidE) tuftCoords.push({ wx: x * TILE_SIZE + 1.65, wz: z * TILE_SIZE + (((z * 7) % 5) - 2) * 0.45 });
+          else if (solidN) tuftCoords.push({ wx: x * TILE_SIZE + (((x * 9) % 5) - 2) * 0.45, wz: z * TILE_SIZE - 1.65 });
+          else if (solidS) tuftCoords.push({ wx: x * TILE_SIZE + (((z * 9) % 5) - 2) * 0.45, wz: z * TILE_SIZE + 1.65 });
+        }
+      }
+    }
+
+    if (archCoords.length > 0) {
+      const archStoneMat = createToonMaterial({ color: 0x624d8c, rimColor: 0xffe8c2, rimStrength: 0.3 });
+      const archGemMat = createToonMaterial({
+        color: 0xffdc7a,
+        emissive: 0xa86b14,
+        emissiveIntensity: 0.65,
+      });
+      const beamGeo = new THREE.BoxGeometry(TILE_SIZE + 0.35, 0.42, 0.56);
+      const gemGeo = new THREE.OctahedronGeometry(0.22, 0);
+      const beamInst = new THREE.InstancedMesh(beamGeo, archStoneMat, archCoords.length);
+      const gemInst = new THREE.InstancedMesh(gemGeo, archGemMat, archCoords.length);
+      beamInst.castShadow = true;
+      archCoords.forEach((a, idx) => {
+        dummy.position.set(a.x * TILE_SIZE, 3.22, a.z * TILE_SIZE);
+        dummy.rotation.set(0, a.rotY, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        beamInst.setMatrixAt(idx, dummy.matrix);
+
+        dummy.position.set(a.x * TILE_SIZE, 2.92, a.z * TILE_SIZE);
+        dummy.updateMatrix();
+        gemInst.setMatrixAt(idx, dummy.matrix);
+      });
+      dummy.rotation.set(0, 0, 0);
+      beamInst.instanceMatrix.needsUpdate = true;
+      gemInst.instanceMatrix.needsUpdate = true;
+      this.worldGroup.add(beamInst);
+      this.worldGroup.add(gemInst);
+    }
+
+    if (tuftCoords.length > 0) {
+      const tuftMat = createToonMaterial({
+        color: 0x52c492,
+        emissive: 0x164a35,
+        emissiveIntensity: 0.25,
+      });
+      const tuftGeo = new THREE.ConeGeometry(0.16, 0.44, 5);
+      const tuftInst = new THREE.InstancedMesh(tuftGeo, tuftMat, tuftCoords.length);
+      tuftCoords.forEach((t, idx) => {
+        const sc = 0.72 + ((idx * 13) % 6) * 0.1;
+        dummy.position.set(t.wx, 0.2 * sc, t.wz);
+        dummy.rotation.set(((idx % 3) - 1) * 0.14, idx * 0.9, ((idx % 5) - 2) * 0.08);
+        dummy.scale.set(sc, sc, sc);
+        dummy.updateMatrix();
+        tuftInst.setMatrixAt(idx, dummy.matrix);
+      });
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(1, 1, 1);
+      tuftInst.instanceMatrix.needsUpdate = true;
+      this.worldGroup.add(tuftInst);
+    }
+
+    // Haces suaves de luz de luna (God Rays estilizados) + jirones de neblina mágica rasante
+    const rayAnchors = [
+      [worldModel.spawn.gx, worldModel.spawn.gz, 0xffe8b8],
+      [worldModel.goalCoords.gx, worldModel.goalCoords.gz, 0xffb8e6],
+      ...(worldModel.lanterns || []).slice(0, 5).map(([lx, lz]) => [lx, lz, 0xc7e8ff]),
+    ];
+    const rayGeo = new THREE.ConeGeometry(2.1, 8.5, 14, 1, true);
+    rayAnchors.forEach(([gx, gz, hex], idx) => {
+      const rayMat = new THREE.MeshBasicMaterial({
+        color: hex,
+        transparent: true,
+        opacity: 0.085,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      });
+      const ray = new THREE.Mesh(rayGeo, rayMat);
+      ray.position.set(gx * TILE_SIZE, 4.1, gz * TILE_SIZE);
+      ray.rotation.z = 0.22;
+      ray.rotation.x = -0.14;
+      ray.userData.baseOpacity = 0.085;
+      ray.userData.phase = idx * 1.3;
+      ray.raycast = () => {};
+      this.worldGroup.add(ray);
+      this.godRays.push(ray);
+    });
+
+    const mistTex = getSoftParticleTexture('mist');
+    const mistStep = Math.max(1, Math.floor((worldModel.lanterns?.length || 1) / 6));
+    for (let i = 0; i < (worldModel.lanterns?.length || 0); i += mistStep) {
+      const [lx, lz] = worldModel.lanterns[i];
+      const sp = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: mistTex,
+          color: 0xdcc8ff,
+          transparent: true,
+          opacity: 0.34,
+          depthWrite: false,
+        })
+      );
+      sp.scale.set(6.5, 2.6, 1);
+      sp.position.set(lx * TILE_SIZE, 0.85, lz * TILE_SIZE);
+      sp.userData.originX = lx * TILE_SIZE;
+      sp.userData.phase = i * 1.7;
+      this.worldGroup.add(sp);
+      this.mistSprites.push(sp);
     }
 
     const pawMat = new THREE.MeshBasicMaterial({ color: 0xffb8dc, transparent: true, opacity: 0.52 });
@@ -1397,6 +1546,12 @@ export class Scene3DView {
     if (this.fountainParticles) this.fountainParticles.rotation.y += dt * 0.5;
     if (this.fireflies) this.fireflies.position.y = Math.sin(now * 0.0012) * 0.25;
     if (this.petals) this.petals.position.y = Math.cos(now * 0.001) * 0.32;
+    this.godRays.forEach((ray) => {
+      ray.material.opacity = ray.userData.baseOpacity + Math.sin(now * 0.0014 + ray.userData.phase) * 0.025;
+    });
+    this.mistSprites.forEach((sp) => {
+      sp.position.x = sp.userData.originX + Math.sin(now * 0.00055 + sp.userData.phase) * 1.4;
+    });
     if (this.hoverRing?.visible) {
       this.hoverRing.rotation.z += dt * 1.8;
       const pulse = 1 + Math.sin(now * 0.008) * 0.08;

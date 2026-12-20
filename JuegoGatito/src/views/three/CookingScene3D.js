@@ -1,6 +1,10 @@
 import * as THREE from 'three';
 import { buildSusanaModel } from './ModelFactory.js';
-import { createGlowTexture } from './TextureFactory.js';
+import {
+  createGlowTexture,
+  createKitchenFloorTexture,
+  createKitchenWallTexture,
+} from './TextureFactory.js';
 import { getSoftParticleTexture, stylizeGroupToon } from './ToonMaterials.js';
 
 export class CookingScene3D {
@@ -64,20 +68,44 @@ export class CookingScene3D {
     this.scene.add(this.burnerLight);
 
     const woodDark = new THREE.MeshStandardMaterial({ color: 0x5c361e, roughness: 0.78 });
-    const woodWarm = new THREE.MeshStandardMaterial({ color: 0x8c5630, roughness: 0.65 });
-    const tileMat = new THREE.MeshStandardMaterial({ color: 0x382442, roughness: 0.6, metalness: 0.08 });
-    const wallMat = new THREE.MeshStandardMaterial({ color: 0x4b2f4d, roughness: 0.85 });
-    const copperMat = new THREE.MeshStandardMaterial({ color: 0xd9824c, roughness: 0.3, metalness: 0.72 });
-    const ironMat = new THREE.MeshStandardMaterial({ color: 0x2a2933, roughness: 0.48, metalness: 0.62 });
+    const woodWarm = new THREE.MeshStandardMaterial({ color: 0x995d34, roughness: 0.65 });
+    const floorTex = createKitchenFloorTexture();
+    floorTex.repeat.set(4, 3);
+    const tileMat = new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.58 });
+    const wallTex = createKitchenWallTexture();
+    wallTex.repeat.set(3, 1);
+    const wallMat = new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.8 });
+    const copperMat = new THREE.MeshStandardMaterial({ color: 0xe68c52, roughness: 0.3, metalness: 0.72 });
+    const ironMat = new THREE.MeshStandardMaterial({ color: 0x2c2938, roughness: 0.48, metalness: 0.62 });
 
-    // Piso y paredes de la cocinita 3D
+    // Piso y paredes azulejadas ilustradas de la cocinita
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(18, 14), tileMat);
     floor.rotation.x = -Math.PI / 2;
+    floor.receiveShadow = true;
     this.scene.add(floor);
 
     const backWall = new THREE.Mesh(new THREE.BoxGeometry(16, 8, 0.3), wallMat);
     backWall.position.set(0, 4, -2.9);
+    backWall.receiveShadow = true;
     this.scene.add(backWall);
+
+    // Rayo cálido de luz de luna entrando por la ventana nocturna
+    const windowBeam = new THREE.Mesh(
+      new THREE.ConeGeometry(1.55, 5.2, 12, 1, true),
+      new THREE.MeshBasicMaterial({
+        color: 0xfff0c8,
+        transparent: true,
+        opacity: 0.08,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      })
+    );
+    windowBeam.position.set(1.5, 2.2, -1.1);
+    windowBeam.rotation.x = 0.75;
+    windowBeam.rotation.z = 0.38;
+    windowBeam.userData.skipToon = true;
+    this.scene.add(windowBeam);
 
     // Ventana nocturna encantada con luna y estrellas
     const windowFrame = new THREE.Mesh(new THREE.BoxGeometry(2.8, 2.1, 0.16), woodDark);

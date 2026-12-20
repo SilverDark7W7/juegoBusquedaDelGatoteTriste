@@ -380,6 +380,19 @@ export function createLunarStoneTexture(biome = 'garden') {
     ctx.fill();
   }
 
+  // Oclusión ambiental (AO) horneada en la base y cornisa superior para asentar los muros al suelo
+  const aoBottom = ctx.createLinearGradient(0, 412, 0, 512);
+  aoBottom.addColorStop(0, 'rgba(12, 6, 26, 0)');
+  aoBottom.addColorStop(1, 'rgba(12, 6, 26, 0.56)');
+  ctx.fillStyle = aoBottom;
+  ctx.fillRect(0, 412, 512, 100);
+
+  const aoTop = ctx.createLinearGradient(0, 0, 0, 42);
+  aoTop.addColorStop(0, 'rgba(12, 6, 26, 0.36)');
+  aoTop.addColorStop(1, 'rgba(12, 6, 26, 0)');
+  ctx.fillStyle = aoTop;
+  ctx.fillRect(0, 0, 512, 42);
+
   return toTex(c);
 }
 
@@ -507,6 +520,13 @@ export function createDarkHedgeTexture(biome = 'garden') {
     ctx.fill();
   }
 
+  // Oclusión ambiental (AO) horneada en la base del seto
+  const aoHedge = ctx.createLinearGradient(0, 400, 0, 512);
+  aoHedge.addColorStop(0, 'rgba(8, 4, 20, 0)');
+  aoHedge.addColorStop(1, 'rgba(8, 4, 20, 0.58)');
+  ctx.fillStyle = aoHedge;
+  ctx.fillRect(0, 400, 512, 112);
+
   return toTex(c);
 }
 
@@ -633,4 +653,140 @@ export function createGlowTexture(color = 'rgba(255,215,140,0.85)') {
   ctx.fillRect(0, 0, 128, 128);
 
   return new THREE.CanvasTexture(c);
+}
+
+/**
+ * Sello mágico ilustrado de alta resolución para el suelo de la Arena de Combate.
+ */
+export function createArenaFloorTexture() {
+  const { c, ctx } = makeCanvas(512);
+  const cx = 256;
+  const cy = 256;
+
+  // Base radial de losas nocturnas
+  const bg = ctx.createRadialGradient(cx, cy, 24, cx, cy, 256);
+  bg.addColorStop(0, '#3e296b');
+  bg.addColorStop(0.65, '#271947');
+  bg.addColorStop(1, '#180e2e');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, 512, 512);
+
+  // Anillos de adoquines concéntricos con líneas de tinta
+  ctx.strokeStyle = 'rgba(18, 9, 34, 0.72)';
+  ctx.lineWidth = 3;
+  [85, 145, 200, 244].forEach((r) => {
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.stroke();
+  });
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(a) * 85, cy + Math.sin(a) * 85);
+    ctx.lineTo(cx + Math.cos(a) * 244, cy + Math.sin(a) * 244);
+    ctx.stroke();
+  }
+
+  // Sello dorado rúnico central (estrella lunar de 8 puntas + círculos mágicos)
+  ctx.strokeStyle = 'rgba(255, 218, 128, 0.75)';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 192, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.strokeStyle = 'rgba(255, 166, 216, 0.58)';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 164, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.strokeStyle = 'rgba(255, 224, 140, 0.68)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  for (let i = 0; i < 16; i++) {
+    const r = i % 2 === 0 ? 156 : 64;
+    const a = (i / 16) * Math.PI * 2;
+    const x = cx + Math.cos(a) * r;
+    const y = cy + Math.sin(a) * r;
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+  ctx.stroke();
+
+  // Rombos luminosos alrededor del borde
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    const rx = cx + Math.cos(a) * 178;
+    const ry = cy + Math.sin(a) * 178;
+    ctx.fillStyle = i % 2 === 0 ? '#ffe68c' : '#ff9ed4';
+    ctx.beginPath();
+    ctx.arc(rx, ry, 5.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  return toTex(c);
+}
+
+/**
+ * Baldosas cálidas de cocina hogareña estilo cuento ilustrado.
+ */
+export function createKitchenFloorTexture() {
+  const { c, ctx } = makeCanvas(512);
+  const tile = 64;
+  for (let r = 0; r < 8; r++) {
+    for (let col = 0; col < 8; col++) {
+      const even = (r + col) % 2 === 0;
+      ctx.fillStyle = even ? '#5b3c6e' : '#3a244a';
+      ctx.fillRect(col * tile, r * tile, tile, tile);
+      ctx.fillStyle = even ? 'rgba(255, 232, 200, 0.12)' : 'rgba(255, 200, 230, 0.06)';
+      ctx.fillRect(col * tile + 4, r * tile + 4, tile - 8, 10);
+      ctx.strokeStyle = '#1f122b';
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(col * tile, r * tile, tile, tile);
+    }
+  }
+  return toTex(c, { repeat: true });
+}
+
+/**
+ * Pared azulejada cálida estilo cocina acogedora con cenefa dorada.
+ */
+export function createKitchenWallTexture() {
+  const { c, ctx } = makeCanvas(512);
+  ctx.fillStyle = '#5c3c5f';
+  ctx.fillRect(0, 0, 512, 512);
+
+  // Mitad superior con papel tapiz sutil de estrellitas cálidas
+  for (let y = 24; y < 260; y += 54) {
+    for (let x = 24; x < 500; x += 54) {
+      ctx.fillStyle = 'rgba(255, 224, 155, 0.24)';
+      ctx.beginPath();
+      ctx.arc(x + ((y / 54) % 2) * 24, y, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // Cenefa de madera dorada
+  ctx.fillStyle = '#8f5832';
+  ctx.fillRect(0, 268, 512, 22);
+  ctx.fillStyle = '#f2c572';
+  ctx.fillRect(0, 272, 512, 4);
+
+  // Azulejos cerámicos crema-lila en la mitad inferior
+  for (let row = 0; row < 4; row++) {
+    const off = (row % 2) * 32;
+    for (let col = -1; col < 9; col++) {
+      const x = col * 64 + off + 3;
+      const y = 294 + row * 54 + 3;
+      ctx.fillStyle = (row + col) % 2 === 0 ? '#78507d' : '#68436e';
+      drawRoundedRect(ctx, x, y, 58, 48, 6);
+      ctx.fill();
+      ctx.strokeStyle = '#2b1633';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+    }
+  }
+
+  return toTex(c, { repeat: true });
 }

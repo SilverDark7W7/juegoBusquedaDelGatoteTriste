@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { ENEMY_VISUALS } from '../../data/enemiesData.js';
 import { buildAk47Model, buildEnemyMesh, buildSusanaModel } from './ModelFactory.js';
-import { createGlowTexture } from './TextureFactory.js';
+import { createArenaFloorTexture, createGlowTexture } from './TextureFactory.js';
 import {
   createStorybookSkyDome,
   getSoftParticleTexture,
@@ -78,16 +78,17 @@ export class BattleScene3D {
     this.hemiLight = new THREE.HemisphereLight(0xe5d4ff, 0x3b2259, 1.08);
     this.scene.add(this.hemiLight);
 
-    const keyLight = new THREE.DirectionalLight(0xfff4e0, 1.18);
+    const keyLight = new THREE.DirectionalLight(0xfff4e0, 1.24);
     keyLight.position.set(6, 14, 9);
     keyLight.castShadow = true;
-    keyLight.shadow.mapSize.set(1024, 1024);
+    keyLight.shadow.mapSize.set(2048, 2048);
     keyLight.shadow.camera.near = 2;
     keyLight.shadow.camera.far = 40;
     keyLight.shadow.camera.left = -10;
     keyLight.shadow.camera.right = 10;
     keyLight.shadow.camera.top = 10;
     keyLight.shadow.camera.bottom = -10;
+    keyLight.shadow.bias = -0.0005;
     this.scene.add(keyLight);
 
     const rimLight = new THREE.DirectionalLight(0xffa6d8, 0.72);
@@ -112,30 +113,63 @@ export class BattleScene3D {
     this.enemySpotlight.position.set(ENEMY_BASE.x, 3.6, ENEMY_BASE.z + 0.8);
     this.scene.add(this.enemySpotlight);
 
-    // Suelo de arena circular mágica
+    // Suelo de arena circular mágica con sello rúnico ilustrado 512x512
+    const arenaTex = createArenaFloorTexture();
     const floorMat = new THREE.MeshStandardMaterial({
-      color: 0x201538,
+      map: arenaTex,
       roughness: 0.72,
-      metalness: 0.2,
+      metalness: 0.15,
     });
-    const floor = new THREE.Mesh(new THREE.CylinderGeometry(11, 11.5, 0.4, 40), floorMat);
-    floor.position.y = -0.2;
+    const floor = new THREE.Mesh(new THREE.CylinderGeometry(11, 11.6, 0.44, 48), floorMat);
+    floor.position.y = -0.22;
+    floor.receiveShadow = true;
     this.scene.add(floor);
 
-    // Anillo rúnico central de batalla
+    // Anillos rúnicos concéntricos de batalla + haces suaves de luz lunar
     const outerRing = new THREE.Mesh(
-      new THREE.RingGeometry(4.9, 5.18, 48),
+      new THREE.RingGeometry(4.9, 5.2, 48),
       new THREE.MeshBasicMaterial({
-        color: 0xf5ce7d,
+        color: 0xffd97d,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.52,
+      })
+    );
+    outerRing.rotation.x = -Math.PI / 2;
+    outerRing.position.y = 0.025;
+    this.scene.add(outerRing);
+    this.arenaRings.push(outerRing);
+
+    const innerRing = new THREE.Mesh(
+      new THREE.RingGeometry(3.45, 3.62, 40),
+      new THREE.MeshBasicMaterial({
+        color: 0xffa6d8,
         side: THREE.DoubleSide,
         transparent: true,
         opacity: 0.42,
       })
     );
-    outerRing.rotation.x = -Math.PI / 2;
-    outerRing.position.y = 0.02;
-    this.scene.add(outerRing);
-    this.arenaRings.push(outerRing);
+    innerRing.rotation.x = -Math.PI / 2;
+    innerRing.position.y = 0.028;
+    this.scene.add(innerRing);
+    this.arenaRings.push(innerRing);
+
+    // Haz suave de luz de luna iluminando el centro de la arena
+    const moonBeam = new THREE.Mesh(
+      new THREE.ConeGeometry(4.2, 13, 18, 1, true),
+      new THREE.MeshBasicMaterial({
+        color: 0xf4dcff,
+        transparent: true,
+        opacity: 0.075,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      })
+    );
+    moonBeam.position.set(1.2, 5.8, -1.2);
+    moonBeam.rotation.z = 0.24;
+    moonBeam.userData.skipToon = true;
+    this.scene.add(moonBeam);
 
     // Plataformas estilo Pokémon para Susana y el Rival
     const makePad = (pos, colorHex, glowRgba, radius) => {
