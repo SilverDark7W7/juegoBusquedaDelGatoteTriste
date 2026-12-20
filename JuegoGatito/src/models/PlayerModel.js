@@ -179,6 +179,7 @@ export class PlayerModel {
     this.hasBackpack = false;
     this.equipped = { weapon: null, armor: null, accessory: null };
     this.ownedEquipment = [];
+    this.unlockedRecipes = [];
     this.letters = [];
     this.defeated = 0;
     this.bossDefeated = false;
@@ -737,6 +738,36 @@ export class PlayerModel {
     return { ok: true, item, paidNames: paid.removedNames, equippedNow: res.equippedNow };
   }
 
+  hasUnlockedRecipe(recipeKey) {
+    return Array.isArray(this.unlockedRecipes) && this.unlockedRecipes.includes(recipeKey);
+  }
+
+  unlockRecipe(recipeKey) {
+    const recipe = RECIPES_DATA[recipeKey];
+    if (!recipe) return null;
+    if (!this.unlockedRecipes.includes(recipeKey)) {
+      this.unlockedRecipes.push(recipeKey);
+      this.emitChange();
+      return { recipe, alreadyOwned: false };
+    }
+    return { recipe, alreadyOwned: true };
+  }
+
+  buyRecipeWithFood(recipeKey) {
+    const recipe = RECIPES_DATA[recipeKey];
+    if (!recipe || !recipe.requiresRecipe) return { ok: false, reason: 'invalid' };
+    if (this.hasUnlockedRecipe(recipeKey)) {
+      return { ok: true, alreadyOwned: true, recipe };
+    }
+    const cost = recipe.costFood || 1;
+    if (this.getTotalFoodCount() < cost) {
+      return { ok: false, reason: 'no_food', need: cost, have: this.getTotalFoodCount() };
+    }
+    const paid = this.removeRandomFood(cost);
+    this.unlockRecipe(recipeKey);
+    return { ok: true, alreadyOwned: false, recipe, paidNames: paid.removedNames };
+  }
+
   completeRecipe(recipeKey, { bonusPortion = false, useSpice = false } = {}) {
     const recipe = RECIPES_DATA[recipeKey];
     if (!recipe) return null;
@@ -947,6 +978,7 @@ export class PlayerModel {
       hasBackpack: this.hasBackpack,
       equipped: { ...this.equipped },
       ownedEquipment: [...this.ownedEquipment],
+      unlockedRecipes: [...this.unlockedRecipes],
       letters: [...this.letters],
       defeated: this.defeated,
       bossDefeated: this.bossDefeated,
@@ -1020,6 +1052,9 @@ export class PlayerModel {
     this.ownedEquipment = Array.isArray(data.ownedEquipment)
       ? data.ownedEquipment.filter((id) => Boolean(EQUIPMENT_CATALOG[id]))
       : Object.values(this.equipped).filter(Boolean);
+    this.unlockedRecipes = Array.isArray(data.unlockedRecipes)
+      ? data.unlockedRecipes.filter((k) => Boolean(RECIPES_DATA[k]))
+      : [];
     this.letters = Array.isArray(data.letters) ? [...data.letters] : [];
     this.defeated = data.defeated ?? 0;
     this.bossDefeated = Boolean(data.bossDefeated);

@@ -4,6 +4,13 @@ import { PlayerModel } from '../src/models/PlayerModel.js';
 import { CombatModel } from '../src/models/CombatModel.js';
 import { CookingModel, LASANA_SEQUENCE } from '../src/models/CookingModel.js';
 import { createEnemyInstance } from '../src/data/enemiesData.js';
+import {
+  RECIPES_DATA,
+  RECIPE_KEYS,
+  SPECIAL_RECIPE_KEYS,
+  SPECIAL_RECIPES_BY_RARITY,
+} from '../src/data/recipesData.js';
+import { createCampaignLevels } from '../src/data/levelsData.js';
 
 describe('CombatModel', () => {
   it('prevents fleeing from boss but allows fleeing regular shadows', () => {
@@ -423,5 +430,63 @@ describe('CookingModel (3-phase immersive recipes)', () => {
       expect(cooking.applyLasanaLayerAction(step.key, 100).valid).toBe(true);
     });
     expect(cooking.phase).toBe(2);
+  });
+
+  it('adds 20 rarity-tiered special recipes bought with food at the merchant and unlocks Special Ovens after level 5', () => {
+    expect(SPECIAL_RECIPE_KEYS.length).toBe(20);
+    expect(RECIPE_KEYS.length).toBe(32);
+    expect(SPECIAL_RECIPES_BY_RARITY.common.length).toBe(5);
+    expect(SPECIAL_RECIPES_BY_RARITY.rare.length).toBe(5);
+    expect(SPECIAL_RECIPES_BY_RARITY.epic.length).toBe(5);
+    expect(SPECIAL_RECIPES_BY_RARITY.legendary.length).toBe(5);
+
+    // Costos por rareza iguales a accesorios: Común 1, Raro 2, Épico 3, Legendario 5
+    expect(RECIPES_DATA.pan_bono.costFood).toBe(1);
+    expect(RECIPES_DATA.ajiaco_santa.costFood).toBe(2);
+    expect(RECIPES_DATA.lechona_tolima.costFood).toBe(3);
+    expect(RECIPES_DATA.subanik_sagrado.costFood).toBe(5);
+
+    // Hornos Especiales NO aparecen en niveles 1-5 y SÍ aparecen desde nivel 6 (índice 5+)
+    const { levels } = createCampaignLevels(202607);
+    for (let i = 0; i < 5; i++) {
+      expect(levels[i].specialOven).toBeNull();
+    }
+    for (let i = 5; i < levels.length; i++) {
+      expect(levels[i].specialOven).toBeTruthy();
+      expect(levels[i].specialOven.type).toBe('special_oven');
+    }
+
+    // El Mercader Forastero en nivel 6 lleva inventario de recetas especiales
+    expect(levels[5].merchantCat).toBeTruthy();
+    expect(levels[5].merchantCat.recipeInventory.length).toBeGreaterThanOrEqual(3);
+
+    // Comprar receta con comida según rareza + persistencia JSON
+    const bus = new EventBus();
+    const player = new PlayerModel(bus);
+    player.grantBackpack();
+    player.foods.chocolate = 2;
+
+    // Legendaria cuesta 5 -> falla con 2 comidas
+    const failLeg = player.buyRecipeWithFood('subanik_sagrado');
+    expect(failLeg.ok).toBe(false);
+    expect(failLeg.need).toBe(5);
+
+    // Rara cuesta 2 -> compra exitosa y descuenta 2 comidas
+    const okRare = player.buyRecipeWithFood('ajiaco_santa');
+    expect(okRare.ok).toBe(true);
+    expect(player.hasUnlockedRecipe('ajiaco_santa')).toBe(true);
+    expect(player.getTotalFoodCount()).toBe(0);
+
+    // Persistencia de recetas compradas en guardado JSON
+    const saved = player.toJSON();
+    const restored = new PlayerModel(bus);
+    restored.fromJSON(saved);
+    expect(restored.hasUnlockedRecipe('ajiaco_santa')).toBe(true);
+
+    // Cocinar una receta especial legendaria funciona mediante su plantilla 3D
+    const cooking = new CookingModel(bus);
+    const snap = cooking.start('cafe_esmeralda');
+    expect(snap.recipeKey).toBe('cafe_esmeralda');
+    expect(snap.template).toBe('chocolate');
   });
 });

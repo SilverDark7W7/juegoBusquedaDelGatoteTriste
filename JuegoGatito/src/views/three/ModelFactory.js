@@ -787,6 +787,104 @@ export function buildCookingStationMesh(gx, gz) {
   return { group, fire, steam };
 }
 
+/**
+ * Horno Especial de Recetas (aparece a partir del Nivel 6).
+ * Horno abovedado de piedra púrpura y oro con chimenea y llama mágica dorada-fucsia.
+ */
+export function buildSpecialOvenMesh(gx, gz) {
+  const group = new THREE.Group();
+  const stoneMat = new THREE.MeshStandardMaterial({ color: 0x3a204d, roughness: 0.72, metalness: 0.2 });
+  const domeMat = new THREE.MeshStandardMaterial({ color: 0x562b6b, roughness: 0.62, metalness: 0.25 });
+  const goldMat = new THREE.MeshStandardMaterial({
+    color: 0xfacc15,
+    emissive: 0x7c4a00,
+    emissiveIntensity: 0.35,
+    metalness: 0.78,
+    roughness: 0.28,
+  });
+  const ironMat = new THREE.MeshStandardMaterial({ color: 0x221c2e, metalness: 0.7, roughness: 0.38 });
+
+  // Pedestal de piedra tallada
+  const base = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.86, 1.4), stoneMat);
+  base.position.y = 0.43;
+  group.add(base);
+
+  const counterTrim = new THREE.Mesh(new THREE.BoxGeometry(2.04, 0.12, 1.54), goldMat);
+  counterTrim.position.y = 0.88;
+  group.add(counterTrim);
+
+  // Cúpula abovedada del horno especial
+  const dome = new THREE.Mesh(
+    new THREE.SphereGeometry(0.82, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.56),
+    domeMat
+  );
+  dome.scale.set(1.08, 0.96, 0.88);
+  dome.position.set(0, 0.9, -0.05);
+  group.add(dome);
+
+  // Marco dorado del arco del horno + brasas mágicas
+  const archRing = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.06, 8, 18, Math.PI), goldMat);
+  archRing.position.set(0, 0.95, 0.62);
+  group.add(archRing);
+
+  const firebox = new THREE.Mesh(
+    new THREE.CircleGeometry(0.4, 14, 0, Math.PI),
+    new THREE.MeshBasicMaterial({ color: 0xff9a3c })
+  );
+  firebox.position.set(0, 0.95, 0.63);
+  group.add(firebox);
+
+  // Chimenea de cobre y oro
+  const chimney = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 0.95, 12), ironMat);
+  chimney.position.set(0, 1.98, -0.18);
+  group.add(chimney);
+
+  const chimneyCap = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.22, 12), goldMat);
+  chimneyCap.position.set(0, 2.54, -0.18);
+  group.add(chimneyCap);
+
+  // Emblema dorado flotante de recetas especiales
+  const crest = new THREE.Mesh(new THREE.OctahedronGeometry(0.2, 0), goldMat);
+  crest.position.set(0, 2.86, 0.05);
+  group.add(crest);
+
+  // Llama mágica dentro del arco
+  const fire = new THREE.Mesh(
+    new THREE.ConeGeometry(0.24, 0.36, 7),
+    new THREE.MeshBasicMaterial({ color: 0xffd166 })
+  );
+  fire.position.set(0, 1.12, 0.54);
+  group.add(fire);
+
+  const warmLight = new THREE.PointLight(0xffb85c, 1.75, 14);
+  warmLight.position.set(0, 1.85, 0.6);
+  group.add(warmLight);
+
+  const glow = new THREE.Sprite(
+    new THREE.SpriteMaterial({ map: createGlowTexture('rgba(255,150,235,0.88)'), transparent: true })
+  );
+  glow.scale.set(3.0, 3.0, 1);
+  glow.position.y = 1.65;
+  group.add(glow);
+
+  const sGeo = new THREE.BufferGeometry();
+  const sPos = new Float32Array(18 * 3);
+  for (let i = 0; i < 18; i++) {
+    sPos[i * 3] = (Math.random() - 0.5) * 0.42;
+    sPos[i * 3 + 1] = 2.4 + Math.random() * 1.1;
+    sPos[i * 3 + 2] = -0.18 + (Math.random() - 0.5) * 0.42;
+  }
+  sGeo.setAttribute('position', new THREE.BufferAttribute(sPos, 3));
+  const steam = new THREE.Points(
+    sGeo,
+    new THREE.PointsMaterial({ color: 0xffe8a3, size: 0.18, transparent: true, opacity: 0.78 })
+  );
+  group.add(steam);
+
+  group.position.set(gx * TILE_SIZE, 0, gz * TILE_SIZE);
+  return { group, fire, steam };
+}
+
 export function buildEnemyMesh(gx, gz, key, isBoss) {
   const group = new THREE.Group();
   const sc = isBoss ? 1.25 : 0.92;

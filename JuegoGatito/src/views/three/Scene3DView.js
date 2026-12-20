@@ -18,6 +18,7 @@ import {
   buildBiomeDecorMesh,
   buildChestMesh,
   buildCookingStationMesh,
+  buildSpecialOvenMesh,
   buildCrazyCatMesh,
   buildEnemyMesh,
   buildEquipmentPickupMesh,
@@ -1229,6 +1230,15 @@ export class Scene3DView {
         this.cookingFires.push(station.fire);
         this.cookingSteams.push(station.steam);
         this.objectMeshes.set(obj.id, station.group);
+      } else if (obj.type === 'special_oven') {
+        const oven = buildSpecialOvenMesh(obj.gx, obj.gz);
+        stylizeGroupToon(oven.group, { outlineColor: 0x2a1038, outlineThickness: 0.04, maxOutlineMeshes: 12 });
+        oven.group.userData.interactId = obj.id;
+        oven.group.userData.interactType = 'special_oven';
+        this.worldGroup.add(oven.group);
+        this.cookingFires.push(oven.fire);
+        this.cookingSteams.push(oven.steam);
+        this.objectMeshes.set(obj.id, oven.group);
       } else if (obj.type === 'letter') {
         const mesh = buildLetterMesh(obj.gx, obj.gz);
         stylizeGroupToon(mesh, { outlineColor: 0x260d24, outlineThickness: 0.045, maxOutlineMeshes: 6 });

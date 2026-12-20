@@ -1319,6 +1319,7 @@ export class ModalsView {
 
     const keys = RECIPE_KEYS.filter((k) => {
       const f = RECIPES_DATA[k];
+      if (this._cookFilter === 'special') return Boolean(f.requiresRecipe);
       if (this._cookFilter === 'colombia') return f.origin === 'colombia';
       if (this._cookFilter === 'guatemala') return f.origin === 'guatemala';
       if (this._cookFilter === 'overpowered') return f.tier === 'overpowered';
@@ -1330,10 +1331,20 @@ export class ModalsView {
       .map((key) => {
         const f = RECIPES_DATA[key];
         const done = player.cooked[key];
+        const unlocked = !f.requiresRecipe || player.hasUnlockedRecipe?.(key);
         const inBag = player.foods[key] || 0;
         const goldenCount = player.goldenFoods?.[key] || 0;
         const isOp = f.tier === 'overpowered';
-        return `<div class="recipe-card ${done ? '' : 'is-locked'} ${isOp ? 'border-orange-400/65' : ''}">
+        const rm = f.rarity ? RARITY_META[f.rarity] : null;
+        const statusBadge = done
+          ? '<span class="text-[9px] sm:text-[10px] font-extrabold px-2 py-0.5 rounded-full border bg-emerald-500/20 text-emerald-200 border-emerald-400/50">✅ Lista</span>'
+          : f.requiresRecipe
+            ? unlocked
+              ? '<span class="text-[9px] sm:text-[10px] font-extrabold px-2 py-0.5 rounded-full border bg-amber-500/20 text-amber-200 border-amber-400/55">📜 Horno Esp.</span>'
+              : `<span class="text-[9px] sm:text-[10px] font-extrabold px-2 py-0.5 rounded-full border bg-black/45 text-purple-300 border-purple-600/40">🔒 ${f.costFood}🍲</span>`
+            : '<span class="text-[9px] sm:text-[10px] font-extrabold px-2 py-0.5 rounded-full border bg-black/40 text-purple-300 border-purple-600/40">🔒 Fogón</span>';
+
+        return `<div class="recipe-card ${done || unlocked ? '' : 'is-locked'} ${isOp ? 'border-orange-400/65' : ''}">
           <div class="flex items-start justify-between gap-2">
             <div class="flex items-start gap-2.5 min-w-0 flex-1">
               <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl flex items-center justify-center text-xl sm:text-2xl shrink-0 border ${
@@ -1345,9 +1356,10 @@ export class ModalsView {
               }">${f.emoji}</div>
               <div class="min-w-0 flex-1">
                 <div class="flex items-center flex-wrap gap-1">
-                  <span class="font-title font-bold text-xs sm:text-sm ${done ? 'text-amber-100' : 'text-purple-200'}">${f.name}</span>
+                  <span class="font-title font-bold text-xs sm:text-sm ${done || unlocked ? 'text-amber-100' : 'text-purple-200'}">${f.name}</span>
+                  ${rm ? `<span class="rarity-pill ${rm.badgeClass}">${rm.label}</span>` : ''}
                   ${f.originLabel ? `<span class="food-badge-origin">${f.originLabel}</span>` : ''}
-                  ${isOp ? '<span class="food-badge-op">🔥 ROTA · Pro/Contra</span>' : '<span class="food-badge-bal">⚖️ Equilibrada</span>'}
+                  ${isOp ? '<span class="food-badge-op">🔥 ROTA</span>' : '<span class="food-badge-bal">⚖️ Equil.</span>'}
                 </div>
                 <div class="text-[10px] sm:text-[11px] text-emerald-200/95 mt-1 leading-snug">✅ <strong>Pro:</strong> ${f.proText || f.shortEffect}</div>
                 ${
@@ -1359,11 +1371,7 @@ export class ModalsView {
               </div>
             </div>
             <div class="shrink-0 flex flex-col items-end gap-1">
-              <span class="text-[9px] sm:text-[10px] font-extrabold px-2 py-0.5 rounded-full border ${
-                done
-                  ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/50'
-                  : 'bg-black/40 text-purple-300 border-purple-600/40'
-              }">${done ? '✅ Lista' : '🔒 Fogón'}</span>
+              ${statusBadge}
               ${
                 done
                   ? `<span class="text-[10px] text-amber-200 font-bold">🧺 ×${inBag}${goldenCount > 0 ? ` · ✨${goldenCount}` : ''}</span>`
@@ -1710,12 +1718,16 @@ export class ModalsView {
     title = 'Gato misterioso',
     desc = '',
     actions = [],
+    onBindDesc = null,
   } = {}) {
     if (!this.npcEventModal) return;
     if (this.npcEventBadge) this.npcEventBadge.textContent = badge;
     if (this.npcEventIcon) this.npcEventIcon.textContent = icon;
     if (this.npcEventTitle) this.npcEventTitle.textContent = title;
-    if (this.npcEventDesc) this.npcEventDesc.innerHTML = desc;
+    if (this.npcEventDesc) {
+      this.npcEventDesc.innerHTML = desc;
+      onBindDesc?.(this.npcEventDesc);
+    }
 
     if (this.npcEventActions) {
       this.npcEventActions.innerHTML = actions

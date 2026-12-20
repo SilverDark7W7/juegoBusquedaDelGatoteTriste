@@ -10,6 +10,7 @@ export class ExplorationController {
     audioView,
     onStartCombat,
     onStartCooking,
+    onSpecialOvenEvent,
     onAdvanceLevel,
     onTriggerReunion,
     onMeowFx,
@@ -33,6 +34,7 @@ export class ExplorationController {
     this.audio = audioView;
     this.onStartCombat = onStartCombat;
     this.onStartCooking = onStartCooking;
+    this.onSpecialOvenEvent = onSpecialOvenEvent;
     this.onAdvanceLevel = onAdvanceLevel;
     this.onTriggerReunion = onTriggerReunion;
     this.onMeowFx = onMeowFx;
@@ -513,6 +515,9 @@ export class ExplorationController {
 
     if (obj.type === 'cook') {
       this.onStartCooking(obj.recipe);
+    } else if (obj.type === 'special_oven') {
+      this.resetVelocity();
+      this.onSpecialOvenEvent?.(obj);
     } else if (obj.type === 'door') {
       if (this.player.hasKey) {
         this.world.openSanctuaryDoor();

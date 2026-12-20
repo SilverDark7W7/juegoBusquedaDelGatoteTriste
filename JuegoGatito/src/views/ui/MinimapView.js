@@ -64,7 +64,9 @@ export class MinimapView {
       const color =
         obj.type === 'cook'
           ? '#ff9f43'
-          : obj.type === 'enemy'
+          : obj.type === 'special_oven'
+            ? '#f472b6'
+            : obj.type === 'enemy'
             ? obj.lockedChase
               ? '#ff5500'
               : obj.isBoss

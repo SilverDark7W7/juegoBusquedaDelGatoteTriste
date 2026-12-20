@@ -2,7 +2,7 @@ import { TILE_TYPES } from './mapData.js';
 import { createEnemyInstance } from './enemiesData.js';
 import { getEquipmentForLevel, getMerchantInventory } from './equipmentData.js';
 import { LETTERS_DATA } from './lettersData.js';
-import { RECIPES_DATA } from './recipesData.js';
+import { RECIPES_DATA, getMerchantRecipeInventory } from './recipesData.js';
 
 export const TOTAL_LEVELS = 15;
 
@@ -967,6 +967,27 @@ function buildLevelData(
     });
   });
 
+  // 4b. Horno Especial de Recetas (aparece después de nivel 5: desde Mapa 6 hasta Mapa 15)
+  let specialOven = null;
+  if (spec.index >= 5) {
+    const ovenPos = pickFarthestCell(
+      safeCells,
+      [spawn, doorCoords, keyPos, ...cookingStations],
+      used,
+      rng
+    );
+    if (ovenPos) {
+      used.add(`${ovenPos.gx},${ovenPos.gz}`);
+      specialOven = {
+        id: `special-oven-l${spec.number}`,
+        type: 'special_oven',
+        gx: ovenPos.gx,
+        gz: ovenPos.gz,
+        title: 'Horno Especial de Recetas',
+      };
+    }
+  }
+
   // 5. Fuente curativa
   const midTarget = Math.floor(spec.size * (0.45 + rng() * 0.2));
   const midCandidates = [...safeCells].sort(
@@ -1261,6 +1282,7 @@ function buildLevelData(
         gx: merchPos.gx,
         gz: merchPos.gz,
         inventory: getMerchantInventory(spec.index, rng),
+        recipeInventory: getMerchantRecipeInventory(spec.index, rng),
       };
     }
   }
@@ -1365,6 +1387,7 @@ function buildLevelData(
     guardianCoords,
     isFinalLevel: spec.isFinalLevel,
     cookingStations,
+    specialOven,
     chests,
     secretChest,
     backpack,
@@ -1462,7 +1485,9 @@ export function createCampaignLevels(
       : campaignRng() < 0.55;
     const includeMerchantCat = Array.isArray(forceMerchantLevels)
       ? forceMerchantLevels.includes(spec.index)
-      : campaignRng() < 0.25;
+      : spec.index === 5
+        ? true
+        : campaignRng() < 0.38;
     const includeCrazyCat = Array.isArray(forceCrazyCatLevels)
       ? forceCrazyCatLevels.includes(spec.index)
       : campaignRng() < 0.26;

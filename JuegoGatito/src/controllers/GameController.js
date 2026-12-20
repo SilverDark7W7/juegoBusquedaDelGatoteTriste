@@ -2,6 +2,7 @@ import { GAME_PHASES } from '../models/GameStateModel.js';
 import { SettingsModel } from '../models/SettingsModel.js';
 import { ProgressModel } from '../models/ProgressModel.js';
 import { EQUIPMENT_CATALOG, RARITY_META, formatEquipmentStats } from '../data/equipmentData.js';
+import { RECIPES_DATA, SPECIAL_RECIPE_KEYS } from '../data/recipesData.js';
 import { refreshGameIcons } from '../views/ui/GameIcons.js';
 import { InputController } from './InputController.js';
 import { ExplorationController } from './ExplorationController.js';
@@ -144,6 +145,7 @@ export class GameController {
       audioView: this.audio,
       onStartCombat: (enemy, opts) => this.combat.start(enemy, opts),
       onStartCooking: (recipeKey) => this.cooking.start(recipeKey),
+      onSpecialOvenEvent: (ovenObj) => this.handleSpecialOvenEvent(ovenObj),
       onAdvanceLevel: () => this.advanceToNextLevel(),
       onTriggerReunion: () => this.triggerReunion(),
       onMeowFx: (sonar) => {
@@ -685,6 +687,90 @@ export class GameController {
     });
   }
 
+  handleSpecialOvenEvent(ovenObj) {
+    if (!ovenObj) return;
+    this.input.exitPointerLock();
+    this.input.clearInputs();
+    this.modals.closeOverlays();
+    this.gameState.setPhase(GAME_PHASES.REUNION);
+
+    const unlockedKeys = (this.player.unlockedRecipes || [])
+      .filter((k) => Boolean(RECIPES_DATA[k]))
+      .sort((a, b) => (RECIPES_DATA[b].tierRank || 1) - (RECIPES_DATA[a].tierRank || 1));
+
+    const freeSpace = this.player.getRemainingFoodSpace();
+    const cap = this.player.getMaxFoodCapacity();
+    const totalFood = this.player.getTotalFoodCount();
+
+    const cardsHtml =
+      unlockedKeys.length === 0
+        ? `<div class="text-center py-4 px-2 space-y-2">
+            <div class="text-3xl">📜🧙‍♂️</div>
+            <div class="font-title font-bold text-amber-200 text-sm">Aún no tienes recetas especiales</div>
+            <p class="text-[11px] text-purple-200/85 leading-relaxed">
+              Compra recetas al <strong>Gato Viejito Forastero 🧙‍♂️</strong> usando tus comidas según la rareza:
+              <strong>Común (1🍲)</strong> · <strong>Raro (2🍲)</strong> · <strong>Épico (3🍲)</strong> · <strong>Legendario (5🍲)</strong>.
+            </p>
+          </div>`
+        : `<div class="menu-scroll-inner space-y-2 max-h-[42dvh] overflow-y-auto pr-1">
+            ${unlockedKeys
+              .map((key) => {
+                const r = RECIPES_DATA[key];
+                const rm = RARITY_META[r.rarity] || RARITY_META.common;
+                const isOp = r.tier === 'overpowered';
+                return `<div class="equip-item-card flex items-center justify-between gap-2 ${isOp ? 'border-orange-400/70' : ''}">
+                  <div class="min-w-0 flex-1">
+                    <div class="flex items-center flex-wrap gap-1">
+                      <span class="text-base leading-none">${r.emoji}</span>
+                      <span class="font-bold text-xs text-amber-100 truncate">${r.name}</span>
+                      <span class="rarity-pill ${rm.badgeClass}">${rm.label}</span>
+                      ${isOp ? '<span class="food-badge-op">🔥 ROTA</span>' : ''}
+                    </div>
+                    <div class="text-[10px] text-emerald-200/95 mt-0.5 leading-snug">✅ ${r.proText || r.shortEffect}</div>
+                    ${r.conText ? `<div class="text-[10px] text-rose-300/95 leading-snug">⚠️ ${r.conText}</div>` : ''}
+                  </div>
+                  <button type="button" data-oven-cook="${key}" class="gold-btn px-3 py-1.5 text-[11px] shrink-0">🔥 Cocinar</button>
+                </div>`;
+              })
+              .join('')}
+          </div>`;
+
+    const descHtml = `
+      <div class="space-y-2">
+        <div class="flex items-center justify-between text-[11px] font-bold">
+          <span class="text-amber-200">📜 Recetas desbloqueadas: <strong>${unlockedKeys.length}/${SPECIAL_RECIPE_KEYS.length}</strong></span>
+          <span class="text-pink-200">🧺 ${totalFood}/${cap}${freeSpace === 0 ? ' (Llena)' : ''}</span>
+        </div>
+        ${cardsHtml}
+      </div>
+    `;
+
+    this.modals.openNpcEvent({
+      badge: '🔥 HORNO ESPECIAL DE RECETAS (NIVEL 6+) 🔥',
+      icon: '🔥📜',
+      title: 'Horno Especial Encantado',
+      desc: descHtml,
+      onBindDesc: (container) => {
+        container.querySelectorAll('[data-oven-cook]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const key = btn.dataset.ovenCook;
+            this.modals.closeNpcEvent();
+            this.cooking.start(key);
+          });
+        });
+      },
+      actions: [
+        {
+          label: 'Salir del horno',
+          style: 'rose-btn',
+          onClick: () => {
+            this.gameState.setPhase(GAME_PHASES.EXPLORING);
+          },
+        },
+      ],
+    });
+  }
+
   handleMerchantCatEvent(catObj) {
     if (!catObj) return;
     this.input.exitPointerLock();
@@ -692,92 +778,163 @@ export class GameController {
     this.modals.closeOverlays();
     this.gameState.setPhase(GAME_PHASES.REUNION);
 
+    let activeTab = 'equipment';
+
     const openShop = () => {
       const totalFood = this.player.getTotalFoodCount();
       const invIds = catObj.inventory || [];
       const items = invIds.map((id) => EQUIPMENT_CATALOG[id]).filter(Boolean);
+      const recipeKeys = catObj.recipeInventory || [];
+      const recipes = recipeKeys.map((k) => RECIPES_DATA[k]).filter(Boolean);
 
-      const eqSummary = ['weapon', 'armor', 'accessory']
-        .map((slot) => {
-          const it = this.player.equipped?.[slot] ? EQUIPMENT_CATALOG[this.player.equipped[slot]] : null;
-          if (!it) return `<span class="opacity-60">Vacío</span>`;
-          const rm = RARITY_META[it.rarity] || RARITY_META.common;
-          return `<span class="rarity-pill ${rm.badgeClass}">${rm.label}</span> <strong>${it.name}</strong>`;
+      const equipCardsHtml = items
+        .map((item) => {
+          const rm = RARITY_META[item.rarity] || RARITY_META.common;
+          const owned = this.player.ownedEquipment.includes(item.id);
+          const equipped = this.player.equipped?.[item.slot] === item.id;
+          const canAfford = totalFood >= item.costFood;
+          const stats = formatEquipmentStats(item);
+          const slotIcon = item.slot === 'weapon' ? '⚔️' : item.slot === 'armor' ? '🛡️' : '👑';
+          const btnHtml = equipped
+            ? '<span class="text-[10px] font-extrabold text-emerald-300 px-2 py-1 shrink-0">✓ Equipado</span>'
+            : owned
+              ? `<button type="button" data-buy-eq="${item.id}" class="pad-btn px-2.5 py-1.5 text-[10px] font-bold border-amber-300/75 text-amber-100 shrink-0">Equipar</button>`
+              : `<button type="button" data-buy-eq="${item.id}" ${!canAfford ? 'disabled' : ''} class="${
+                  canAfford ? 'gold-btn' : 'pad-btn opacity-45'
+                } px-2.5 py-1.5 text-[10px] shrink-0">${item.costFood}🍲 Comprar</button>`;
+
+          return `<div class="equip-item-card flex items-center justify-between gap-2">
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center flex-wrap gap-1">
+                <span>${slotIcon}</span>
+                <span class="font-bold text-xs text-amber-100 truncate">${item.name}</span>
+                <span class="rarity-pill ${rm.badgeClass}">${rm.label}</span>
+              </div>
+              <div class="text-[10px] text-emerald-200/95 mt-0.5">${stats}</div>
+            </div>
+            ${btnHtml}
+          </div>`;
         })
-        .join(' · ');
+        .join('');
+
+      const recipeCardsHtml = recipes
+        .map((r) => {
+          const rm = RARITY_META[r.rarity] || RARITY_META.common;
+          const owned = this.player.hasUnlockedRecipe(r.key);
+          const canAfford = totalFood >= (r.costFood || 1);
+          const isOp = r.tier === 'overpowered';
+          const btnHtml = owned
+            ? '<span class="text-[10px] font-extrabold text-emerald-300 px-2 py-1 shrink-0">✓ Comprada</span>'
+            : `<button type="button" data-buy-rec="${r.key}" ${!canAfford ? 'disabled' : ''} class="${
+                canAfford ? 'gold-btn' : 'pad-btn opacity-45'
+              } px-2.5 py-1.5 text-[10px] shrink-0">${r.costFood}🍲 Comprar</button>`;
+
+          return `<div class="equip-item-card flex items-center justify-between gap-2 ${isOp ? 'border-orange-400/70' : ''}">
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center flex-wrap gap-1">
+                <span>${r.emoji}</span>
+                <span class="font-bold text-xs text-amber-100 truncate">${r.name}</span>
+                <span class="rarity-pill ${rm.badgeClass}">${rm.label}</span>
+                ${isOp ? '<span class="food-badge-op">🔥 ROTA</span>' : ''}
+              </div>
+              <div class="text-[10px] text-emerald-200/95 mt-0.5 leading-snug">✅ ${r.proText || r.shortEffect}</div>
+              ${r.conText ? `<div class="text-[9px] text-rose-300/95 leading-snug">⚠️ ${r.conText}</div>` : ''}
+            </div>
+            ${btnHtml}
+          </div>`;
+        })
+        .join('');
 
       const descHtml = `
-        <div class="space-y-1.5">
-          <p>“Joven viajera… llevo en mi mochila forastera reliquias <strong>Comunes, Raras, Épicas y Legendarias</strong>. Solo acepto comida casera.”</p>
-          <div class="text-[11px] text-amber-200 font-bold">Comidas disponibles: <strong>${totalFood}</strong></div>
-          <div class="text-[10px] text-emerald-200/95">Equipado: ${eqSummary}</div>
+        <div class="space-y-2">
+          <div class="flex items-center justify-between gap-2 text-[11px] font-bold">
+            <span class="text-purple-100/90">“Trueque justo por comida casera.”</span>
+            <span class="text-amber-200 shrink-0">🍲 Tienes: <strong>${totalFood}</strong></span>
+          </div>
+
+          <div class="flex items-center gap-1.5">
+            <button type="button" data-shop-tab="equipment" class="ctrl-filter-btn flex-1 py-1.5 text-[11px] ${activeTab === 'equipment' ? 'is-active' : ''}">⚔️ Reliquias (${items.length})</button>
+            <button type="button" data-shop-tab="recipes" class="ctrl-filter-btn flex-1 py-1.5 text-[11px] ${activeTab === 'recipes' ? 'is-active' : ''}">📜 Recetas (${recipes.length})</button>
+          </div>
+
+          ${
+            activeTab === 'recipes'
+              ? '<div class="text-[10px] text-pink-200/90 bg-pink-500/10 border border-pink-400/25 rounded-lg px-2 py-1">🔥 Las recetas especiales se cocinan en los <strong>Hornos Especiales</strong> a partir del <strong>Nivel 6</strong>.</div>'
+              : ''
+          }
+
+          <div class="menu-scroll-inner space-y-2 max-h-[38dvh] overflow-y-auto pr-1">
+            ${activeTab === 'equipment' ? equipCardsHtml : recipeCardsHtml}
+          </div>
         </div>
       `;
 
-      const actions = items.map((item) => {
-        const rm = RARITY_META[item.rarity] || RARITY_META.common;
-        const owned = this.player.ownedEquipment.includes(item.id);
-        const equipped = this.player.equipped?.[item.slot] === item.id;
-        const canAfford = totalFood >= item.costFood;
-        const stats = formatEquipmentStats(item);
-        const label = equipped
-          ? `[${rm.label}] ${item.name} · Equipado`
-          : owned
-            ? `Equipar [${rm.label}] ${item.name} (${stats})`
-            : `[${rm.label}] ${item.name} (${stats}) · ${item.costFood} comida(s)`;
-
-        return {
-          label,
-          style: equipped
-            ? 'pad-btn opacity-75'
-            : canAfford || owned
-              ? item.rarity === 'legendary'
-                ? 'gold-btn ring-2 ring-yellow-200'
-                : 'gold-btn'
-              : 'pad-btn opacity-55',
-          onClick: () => {
-            if (equipped) {
-              this.gameState.setPhase(GAME_PHASES.EXPLORING);
-              return;
-            }
-            const res = this.player.buyEquipmentWithFood(item.id);
-            if (!res.ok) {
-              this.audio.playSfx('hit');
-              this.hud.showToast(`Necesitas ${res.need} comida(s) para ${item.name} (tienes ${res.have}).`);
-              setTimeout(() => openShop(), 50);
-              return;
-            }
-            this.scene3D.syncSusanaEquipment?.(this.player.equipped);
-            this.scene3D.spawnMagicBurst3D(this.player.x, 1.1, this.player.z, rm.glowHex, 24);
-            this.audio.playSfx('chest');
-            this.hud.showToast(
-              res.alreadyOwned
-                ? `Equipaste [${rm.label}] ${item.name} (${stats}).`
-                : `Compraste [${rm.label}] ${item.name} (${stats}).`
-            );
-            this.hud.setLog(
-              `Susana equipó <strong>[${rm.label}] ${item.name}</strong> (${stats}). ¡Visible en 3D!`
-            );
-            this.saveGame({ silent: true });
-            this.gameState.setPhase(GAME_PHASES.EXPLORING);
-          },
-        };
-      });
-
-      actions.push({
-        label: 'Seguir camino',
-        style: 'rose-btn',
-        onClick: () => {
-          this.gameState.setPhase(GAME_PHASES.EXPLORING);
-        },
-      });
-
       this.modals.openNpcEvent({
-        badge: 'MERCADER FORASTERO · TRUEQUE POR COMIDA',
+        badge: 'MERCADER FORASTERO · RELIQUIAS Y RECETAS',
         icon: '🧙‍♂️',
         title: 'Gato Viejito Forastero',
         desc: descHtml,
-        actions,
+        onBindDesc: (container) => {
+          container.querySelectorAll('[data-shop-tab]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              activeTab = btn.dataset.shopTab;
+              openShop();
+            });
+          });
+          container.querySelectorAll('[data-buy-eq]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const id = btn.dataset.buyEq;
+              const res = this.player.buyEquipmentWithFood(id);
+              if (!res.ok) {
+                this.audio.playSfx('hit');
+                this.hud.showToast(`Necesitas ${res.need} comida(s) (tienes ${res.have}).`);
+                return;
+              }
+              const rm = RARITY_META[res.item.rarity] || RARITY_META.common;
+              const stats = formatEquipmentStats(res.item);
+              this.scene3D.syncSusanaEquipment?.(this.player.equipped);
+              this.scene3D.spawnMagicBurst3D(this.player.x, 1.1, this.player.z, rm.glowHex, 24);
+              this.audio.playSfx('chest');
+              this.hud.showToast(
+                res.alreadyOwned
+                  ? `⚔️ Equipaste [${rm.label}] ${res.item.name}`
+                  : `⚔️ Compraste [${rm.label}] ${res.item.name} (${stats})`
+              );
+              this.hud.setLog(`Susana obtuvo <strong>[${rm.label}] ${res.item.name}</strong> (${stats}).`);
+              this.saveGame({ silent: true });
+              openShop();
+            });
+          });
+          container.querySelectorAll('[data-buy-rec]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const key = btn.dataset.buyRec;
+              const res = this.player.buyRecipeWithFood(key);
+              if (!res.ok) {
+                this.audio.playSfx('hit');
+                this.hud.showToast(`Necesitas ${res.need} comida(s) para esa receta (tienes ${res.have}).`);
+                return;
+              }
+              const rm = RARITY_META[res.recipe.rarity] || RARITY_META.common;
+              this.scene3D.spawnMagicBurst3D(this.player.x, 1.1, this.player.z, rm.glowHex, 24);
+              this.audio.playSfx('letter');
+              this.hud.showToast(`📜 ¡Compraste la receta [${rm.label}] ${res.recipe.emoji} ${res.recipe.name}!`);
+              this.hud.setLog(
+                `📜 Susana compró la receta <strong>[${rm.label}] ${res.recipe.name}</strong>. ¡Cocínala en cualquier <strong>Horno Especial (Nivel 6+)</strong>!`
+              );
+              this.saveGame({ silent: true });
+              openShop();
+            });
+          });
+        },
+        actions: [
+          {
+            label: 'Seguir camino',
+            style: 'rose-btn',
+            onClick: () => {
+              this.gameState.setPhase(GAME_PHASES.EXPLORING);
+            },
+          },
+        ],
       });
     };
 

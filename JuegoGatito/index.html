@@ -537,6 +537,7 @@
             <div class="menu-surface grid grid-cols-3 gap-1.5 text-[10px] sm:text-[11px] text-purple-100/95 p-2.5 mt-3 text-left">
                 <div class="flex items-center gap-1.5 bg-black/25 px-2 py-1 rounded-lg"><span class="w-2.5 h-2.5 rounded-full bg-white shadow-[0_0_6px_#fff] shrink-0"></span>Susana</div>
                 <div class="flex items-center gap-1.5 bg-black/25 px-2 py-1 rounded-lg"><span class="w-2.5 h-2.5 rounded-full bg-[#ff9f43] shrink-0"></span>Cocina 🍳</div>
+                <div class="flex items-center gap-1.5 bg-black/25 px-2 py-1 rounded-lg"><span class="w-2.5 h-2.5 rounded-full bg-[#f472b6] shrink-0"></span>Horno Esp. 🔥</div>
                 <div class="flex items-center gap-1.5 bg-black/25 px-2 py-1 rounded-lg"><span class="w-2.5 h-2.5 rounded-full bg-[#ffd95e] shrink-0"></span>Cofre 🎁</div>
                 <div class="flex items-center gap-1.5 bg-black/25 px-2 py-1 rounded-lg"><span class="w-2.5 h-2.5 rounded-full bg-[#ff5fa2] shrink-0"></span>Mochila 🎒</div>
                 <div class="flex items-center gap-1.5 bg-black/25 px-2 py-1 rounded-lg"><span class="w-2.5 h-2.5 rounded-full bg-[#8be9fd] shrink-0"></span>Fuente ⛲</div>
@@ -667,9 +668,10 @@
                 <div id="cookbook-progress-bar" class="h-full bg-gradient-to-r from-amber-500 via-orange-400 to-yellow-200 transition-all duration-300" style="width:0%"></div>
             </div>
 
-            <!-- Filtros cómodos para móvil (🇨🇴 Colombia · 🇬🇹 Guatemala · 🔥 Rotas · ⚖️ Equilibradas) -->
+            <!-- Filtros cómodos para móvil (🇨🇴 Colombia · 🇬🇹 Guatemala · 📜 Especiales · 🔥 Rotas · ⚖️ Equilibradas) -->
             <div id="cookbook-filters" class="equip-filter-strip mb-2.5">
                 <button type="button" data-cook-filter="all" class="ctrl-filter-btn is-active">✨ Todas</button>
+                <button type="button" data-cook-filter="special" class="ctrl-filter-btn">📜 Especiales (20)</button>
                 <button type="button" data-cook-filter="colombia" class="ctrl-filter-btn">🇨🇴 Colombia</button>
                 <button type="button" data-cook-filter="guatemala" class="ctrl-filter-btn">🇬🇹 Guatemala</button>
                 <button type="button" data-cook-filter="overpowered" class="ctrl-filter-btn">🔥 Rotas</button>
@@ -878,15 +880,15 @@
         </div>
     </div>
 
-    <!-- Modal Eventos Interactivos de Gatos NPC (Estafador / Mareado) -->
-    <div id="npc-event-modal" class="modal-backdrop fixed inset-0 z-[55] hidden items-center justify-center p-3">
-        <div class="modal-scroll glass-panel rpg-modal-card modal-animate max-w-md w-full p-5 sm:p-6 text-center border-amber-300/90">
-            <div id="npc-event-badge" class="text-[10px] uppercase tracking-[0.26em] text-amber-300 font-extrabold mb-2 px-3 py-0.5 rounded-full bg-amber-400/10 border border-amber-300/35 inline-block">
+    <!-- Modal Eventos Interactivos de Gatos NPC (Estafador / Mareado / Mercader / Horno Especial) -->
+    <div id="npc-event-modal" class="modal-backdrop fixed inset-0 z-[55] hidden items-center justify-center p-2.5 sm:p-3">
+        <div class="modal-scroll glass-panel rpg-modal-card modal-animate max-w-lg w-full p-4 sm:p-6 text-center border-amber-300/90">
+            <div id="npc-event-badge" class="text-[10px] uppercase tracking-[0.22em] text-amber-300 font-extrabold mb-1.5 px-3 py-0.5 rounded-full bg-amber-400/10 border border-amber-300/35 inline-block">
                 ✦ ENCUENTRO INESPERADO ✦
             </div>
-            <div id="npc-event-icon" class="text-5xl mb-2">🐱</div>
-            <h2 id="npc-event-title" class="font-display text-xl sm:text-2xl font-bold text-amber-100 mb-2">Encuentro</h2>
-            <p id="npc-event-desc" class="menu-surface p-3 text-xs sm:text-sm text-purple-50 leading-relaxed mb-4 text-left"></p>
+            <div id="npc-event-icon" class="text-4xl sm:text-5xl mb-1.5">🐱</div>
+            <h2 id="npc-event-title" class="font-display text-lg sm:text-2xl font-bold text-amber-100 mb-2">Encuentro</h2>
+            <div id="npc-event-desc" class="menu-surface p-3 text-xs sm:text-sm text-purple-50 leading-relaxed mb-3 text-left"></div>
             <div id="npc-event-actions" class="flex flex-col sm:flex-row justify-center gap-2"></div>
         </div>
     </div>

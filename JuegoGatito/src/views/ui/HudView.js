@@ -397,6 +397,7 @@ export class HudView {
 
     const labels = {
       cook: `🔥 [E] Cocinar en el fogón: ${interactable.title}`,
+      special_oven: '🔥📜 [E] Horno Especial de Recetas (cocina tus recetas compradas)',
       chest: '🎁 [E] Abrir cofre del tesoro',
       secret_chest: interactable.sealed
         ? '🔒 Cofre Secreto Rúnico · Activa las Piedras Rúnicas 🪨 para romper el sello'

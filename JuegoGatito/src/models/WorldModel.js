@@ -85,6 +85,7 @@ export class WorldModel {
 
     const entities = [
       ...data.cookingStations.map((s) => ({ ...s })),
+      ...(data.specialOven ? [{ ...data.specialOven }] : []),
       ...data.letters.map((l) => ({ ...l, collected: false })),
       ...data.chests.map((c) => ({ ...c, opened: false })),
       ...(data.secretChest ? [{ ...data.secretChest, sealed: true, opened: false }] : []),
@@ -118,6 +119,7 @@ export class WorldModel {
             {
               ...data.merchantCat,
               inventory: [...(data.merchantCat.inventory || [])],
+              recipeInventory: [...(data.merchantCat.recipeInventory || [])],
               yaw: 0,
               dirX: 0,
               dirZ: 0,
@@ -1310,6 +1312,7 @@ export class WorldModel {
 
       const canInteract =
         obj.type === 'cook' ||
+        obj.type === 'special_oven' ||
         obj.type === 'chest' ||
         obj.type === 'secret_chest' ||
         obj.type === 'backpack' ||
