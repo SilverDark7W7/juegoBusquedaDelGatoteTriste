@@ -271,6 +271,19 @@
   filter: brightness(1.12);
 }
 
+.timing-needle {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 6px;
+  margin-left: -3px;
+  border-radius: 999px;
+  background: #ffffff;
+  box-shadow: 0 0 10px #ffffff, 0 0 16px #fde047;
+  pointer-events: none;
+  will-change: left;
+}
+
 @keyframes glowPulse {
   0%,
   100% {

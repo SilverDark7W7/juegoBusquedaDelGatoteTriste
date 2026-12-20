@@ -44,6 +44,8 @@ export class GameController {
       callbacks: {
         onRotate: (dx, dy, sens) => this.player.rotate(dx, dy, sens),
         onInteract: () => this.exploration.interact(),
+        onDash: () => this.exploration.dash(),
+        onToggleStealth: () => this.exploration.toggleStealth(),
         onToggleCamera: () => this.exploration.toggleCamera(),
         onToggleMap: () => this.toggleBigMap(),
         onToggleStats: () => this.toggleStats(),
@@ -80,6 +82,7 @@ export class GameController {
       hudView: this.hud,
       modalsView: this.modals,
       onExitPointerLock: () => this.input.exitPointerLock(),
+      onLevelUp: () => this.openPendingPerkChoice(),
       onAutoSave: () => this.saveGame({ silent: true }),
       hasSave: () => this.saveModel.hasSave(),
     });
@@ -91,13 +94,27 @@ export class GameController {
       inputController: this.input,
       hudView: this.hud,
       audioView: this.audio,
-      onStartCombat: (enemy) => this.combat.start(enemy),
+      onStartCombat: (enemy, opts) => this.combat.start(enemy, opts),
       onStartCooking: (recipeKey) => this.cooking.start(recipeKey),
       onAdvanceLevel: () => this.advanceToNextLevel(),
       onTriggerReunion: () => this.triggerReunion(),
-      onMeowFx: () => {
+      onMeowFx: (sonar) => {
         this.scene3D.spawnShockwaveRing3D(this.player.x, 0.08, this.player.z, 0xff9ec7);
+        if (sonar?.guideTarget) {
+          this.scene3D.spawnGuideTrail3D(
+            this.player.x,
+            this.player.z,
+            sonar.guideTarget.x,
+            sonar.guideTarget.z,
+            0xffb8e6
+          );
+        }
       },
+      onDashFx: (x, z) => {
+        this.scene3D.spawnMagicBurst3D(x, 0.65, z, 0xffe680, 14);
+        this.scene3D.spawnShockwaveRing3D(x, 0.06, z, 0x9ef0ff);
+      },
+      onLevelUp: () => this.openPendingPerkChoice(),
       onAutoSave: () => this.saveGame({ silent: true }),
     });
 
@@ -207,6 +224,14 @@ export class GameController {
       this.exploration.meow();
     });
 
+    document.getElementById('btn-dash')?.addEventListener('click', () => {
+      this.exploration.dash();
+    });
+
+    document.getElementById('btn-stealth')?.addEventListener('click', () => {
+      this.exploration.toggleStealth();
+    });
+
     document.getElementById('btn-open-map')?.addEventListener('click', () => {
       this.toggleBigMap();
     });
@@ -307,6 +332,26 @@ export class GameController {
     });
   }
 
+  openPendingPerkChoice() {
+    if (!this.player.pendingPerkPoints || this.player.pendingPerkPoints <= 0) return;
+    if (this.gameState.phase !== GAME_PHASES.EXPLORING) return;
+    this.input.exitPointerLock();
+    this.gameState.setPhase(GAME_PHASES.REUNION);
+    this.modals.openPerkChoice(this.player, (perkKey) => {
+      const perk = this.player.applyPerk(perkKey);
+      this.gameState.setPhase(GAME_PHASES.EXPLORING);
+      this.audio.playSfx('fanfare');
+      this.saveGame({ silent: true });
+      if (perk) {
+        this.hud.showToast(`🌟 ¡Talento adquirido: ${perk.emoji} ${perk.name}!`);
+        this.hud.setLog(`🌟 Susana aprendió <strong>${perk.emoji} ${perk.name}</strong>: ${perk.desc}`);
+      }
+      if (this.player.pendingPerkPoints > 0) {
+        this.openPendingPerkChoice();
+      }
+    });
+  }
+
   toggleBigMap() {
     if (!this.gameState.isStarted) return;
     this.input.exitPointerLock();
@@ -394,6 +439,8 @@ export class GameController {
     }
 
     this.hud.updateCameraButton(this.gameState.thirdPerson);
+    this.hud.updateActionStatus?.(this.player);
+    this.exploration.lastBiomeKey = null;
     this.hud.setInteractPrompt(null, this.player.hasKey);
     this.hud.updateStats(
       this.player,
@@ -402,6 +449,9 @@ export class GameController {
     );
     this.hud.showToast('💾 ¡Partida cargada! Bienvenida de vuelta, Susana.');
     this.hud.setLog('Retomas tu aventura donde la dejaste. ¡Tu Gatote te espera!');
+    if (this.player.pendingPerkPoints > 0) {
+      this.openPendingPerkChoice();
+    }
     return true;
   }
 
@@ -414,10 +464,12 @@ export class GameController {
     this.world.reset();
     this.player.reset();
     this.exploration.resetVelocity();
+    this.exploration.lastBiomeKey = null;
     this.gameState.reset({ keepStarted: true });
     this.world.revealAt(this.player.x, this.player.z);
     this.scene3D.rebuildWorld(this.world);
     this.hud.updateCameraButton(this.gameState.thirdPerson);
+    this.hud.updateActionStatus?.(this.player);
     this.hud.setInteractPrompt(null, false);
     this.hud.setLog(
       `<strong>Nivel ${this.world.levelNumber}/${this.world.totalLevels} · ${this.world.levelName}:</strong> ${this.world.levelSubtitle}. Busca la <strong>Llave 🔑</strong> y administra tus platillos.`

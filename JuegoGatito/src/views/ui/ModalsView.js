@@ -1,5 +1,5 @@
 import { RECIPES_DATA, RECIPE_KEYS } from '../../data/recipesData.js';
-import { MOVE_KEYS, MOVES_DATA } from '../../models/PlayerModel.js';
+import { MOVE_KEYS, MOVES_DATA, PERKS_DATA } from '../../models/PlayerModel.js';
 import { REUNION_COVER_SVG, START_COVER_SVG, SUSANA_PORTRAIT_SVG } from './PortraitsSvg.js';
 
 export class ModalsView {
@@ -31,6 +31,10 @@ export class ModalsView {
     this.storyLines = document.getElementById('story-lines');
     this.storyMeta = document.getElementById('story-meta');
     this.btnStoryContinue = document.getElementById('btn-story-continue');
+
+    this.perkModal = document.getElementById('perk-modal');
+    this.perkSubtitle = document.getElementById('perk-modal-subtitle');
+    this.perkGrid = document.getElementById('perk-choices-grid');
 
     this.reunionModal = document.getElementById('reunion-modal');
     this.reunionIllustration = document.getElementById('reunion-illustration');
@@ -206,8 +210,24 @@ export class ModalsView {
         <span class="px-2 py-0.5 rounded-full bg-black/40 border ${player.hasKey ? 'border-amber-400 text-amber-200' : 'border-purple-700/40 opacity-45'}">🔑 Llave</span>
         <span class="px-2 py-0.5 rounded-full bg-black/40 border ${player.hasBow ? 'border-pink-400 text-pink-200' : 'border-purple-700/40 opacity-45'}">🎀 Moño</span>
         <span class="px-2 py-0.5 rounded-full bg-black/40 border ${player.hasThread ? 'border-rose-400 text-rose-200' : 'border-purple-700/40 opacity-45'}">🧵 Hilo Rojo</span>
+        <span class="px-2 py-0.5 rounded-full bg-black/40 border border-amber-400/50 text-amber-200">✨ ${player.spices || 0} Especias</span>
         <span class="px-2 py-0.5 rounded-full bg-black/40 border border-purple-400/40 text-purple-200">⚔️ ${player.defeated} vencidos</span>
       </div>
+      ${
+        (player.perks || []).length > 0
+          ? `<div class="pt-1 border-t border-purple-500/25">
+              <div class="text-[10px] font-bold text-amber-200 mb-1">🌟 Mejoras de Nivel activas</div>
+              <div class="flex flex-wrap gap-1">${player.perks
+                .map((pk) => {
+                  const p = PERKS_DATA[pk];
+                  return p
+                    ? `<span class="text-[10px] px-2 py-0.5 rounded-full bg-amber-950/60 border border-amber-400/50 text-amber-100">${p.emoji} ${p.name}</span>`
+                    : '';
+                })
+                .join('')}</div>
+            </div>`
+          : ''
+      }
     `;
 
     this.statsContent.querySelectorAll('.stats-eat-btn').forEach((btn) => {
@@ -266,11 +286,16 @@ export class ModalsView {
     const foodRowsHtml = RECIPE_KEYS.map((key) => {
       const f = RECIPES_DATA[key];
       const count = player.foods[key] || 0;
+      const goldenCount = player.goldenFoods?.[key] || 0;
+      const goldTag =
+        goldenCount > 0
+          ? `<span class="text-yellow-300 text-[10px] ml-1">(✨${goldenCount} Dorados)</span>`
+          : '';
       return `<div class="flex items-center justify-between gap-2 bg-black/35 p-2 rounded-xl border ${
-        count > 0 ? 'border-amber-400/55' : 'border-purple-700/35 opacity-55'
+        count > 0 ? (goldenCount > 0 ? 'border-yellow-300/75' : 'border-amber-400/55') : 'border-purple-700/35 opacity-55'
       }">
         <div class="min-w-0">
-          <div class="font-bold text-amber-100">${f.emoji} ${f.name} <span class="text-pink-300">×${count}</span></div>
+          <div class="font-bold text-amber-100">${f.emoji} ${f.name} <span class="text-pink-300">×${count}</span>${goldTag}</div>
           <div class="text-[10px] text-emerald-200/90">${f.desc}</div>
         </div>
         <button data-bag-eat="${key}" ${count <= 0 ? 'disabled' : ''} class="bag-eat-btn shrink-0 ${
@@ -280,6 +305,12 @@ export class ModalsView {
     }).join('');
 
     const items = [
+      {
+        have: (player.spices || 0) > 0,
+        icon: '✨',
+        name: `Especias Mágicas (×${player.spices || 0})`,
+        desc: 'Al cocinar, transforman tu platillo en Dorado (+35% curación, purifica silencio y +30% Vínculo)',
+      },
       {
         have: player.hasBackpack,
         icon: '🎒',
@@ -529,6 +560,36 @@ export class ModalsView {
     this.defeatModal.classList.remove('flex');
   }
 
+  openPerkChoice(player, onSelect) {
+    if (!this.perkModal || !this.perkGrid) return;
+    const choices = player.getPerkChoices(3);
+    if (this.perkSubtitle) {
+      this.perkSubtitle.textContent = `¡Susana alcanzó Nivel ${player.level}! Elige 1 talento permanente para tu aventura:`;
+    }
+    this.perkGrid.innerHTML = choices
+      .map(
+        (p) => `
+      <button data-perk="${p.key}" class="perk-pick-btn pad-btn p-3 text-left flex flex-col gap-1 border-amber-300/75 hover:brightness-115">
+        <div class="text-2xl">${p.emoji}</div>
+        <div class="font-title font-bold text-sm text-amber-200">${p.name}</div>
+        <div class="text-[11px] text-purple-100/90 leading-snug">${p.desc}</div>
+      </button>
+    `
+      )
+      .join('');
+
+    this.perkGrid.querySelectorAll('.perk-pick-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.perkModal.classList.add('hidden');
+        this.perkModal.classList.remove('flex');
+        onSelect?.(btn.dataset.perk);
+      });
+    });
+
+    this.perkModal.classList.remove('hidden');
+    this.perkModal.classList.add('flex');
+  }
+
   closeOverlays() {
     this.journalModal?.classList.add('hidden');
     this.journalModal?.classList.remove('flex');
@@ -542,6 +603,8 @@ export class ModalsView {
     this.backpackModal?.classList.remove('flex');
     this.storyModal?.classList.add('hidden');
     this.storyModal?.classList.remove('flex');
+    this.perkModal?.classList.add('hidden');
+    this.perkModal?.classList.remove('flex');
   }
 
   spawnFloatingHearts() {

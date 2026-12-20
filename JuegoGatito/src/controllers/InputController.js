@@ -124,12 +124,18 @@ export class InputController {
     // Keyboard controls
     window.addEventListener('keydown', (e) => {
       const key = e.key.toLowerCase();
+      const wasDown = Boolean(this.keys[key]);
       this.keys[key] = true;
       if (!this.canControl()) return;
 
       if (key === 'e' || e.code === 'Space') {
         e.preventDefault();
         this.callbacks.onInteract?.();
+      } else if (key === 'shift' && !wasDown) {
+        this.callbacks.onDash?.();
+      } else if ((key === 'x' || key === 'control') && !wasDown) {
+        e.preventDefault();
+        this.callbacks.onToggleStealth?.();
       } else if (key === 'v') {
         e.preventDefault();
         this.callbacks.onToggleCamera?.();

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { buildSusanaModel } from './ModelFactory.js';
 import { createGlowTexture } from './TextureFactory.js';
+import { getSoftParticleTexture, stylizeGroupToon } from './ToonMaterials.js';
 
 export class CookingScene3D {
   constructor() {
@@ -201,9 +202,25 @@ export class CookingScene3D {
     sGeo.setAttribute('position', new THREE.BufferAttribute(sPos, 3));
     this.steamParticles = new THREE.Points(
       sGeo,
-      new THREE.PointsMaterial({ color: 0xfff5e6, size: 0.14, transparent: true, opacity: 0.62 })
+      new THREE.PointsMaterial({
+        color: 0xfff5e6,
+        size: 0.36,
+        map: getSoftParticleTexture('circle'),
+        transparent: true,
+        opacity: 0.58,
+        depthWrite: false,
+      })
     );
     this.scene.add(this.steamParticles);
+
+    stylizeGroupToon(this.scene, {
+      outlineColor: 0x261224,
+      outlineThickness: 0.032,
+      addOutlines: true,
+      castShadow: true,
+      receiveShadow: true,
+      maxOutlineMeshes: 22,
+    });
   }
 
   buildSusanaChef() {
@@ -256,6 +273,13 @@ export class CookingScene3D {
     else if (this.activeRecipe === 'atun') this.buildAtunProps();
     else if (this.activeRecipe === 'lasana') this.buildLasanaProps();
 
+    stylizeGroupToon(this.recipeGroup, {
+      outlineColor: 0x24101c,
+      outlineThickness: 0.04,
+      addOutlines: true,
+      maxOutlineMeshes: 18,
+      remapObjects: [this.props],
+    });
     this.syncFromSnapshot(snapshot);
   }
 

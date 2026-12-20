@@ -12,6 +12,7 @@ export class CombatController {
     hudView,
     modalsView,
     onExitPointerLock,
+    onLevelUp,
     onAutoSave,
     hasSave,
   }) {
@@ -25,6 +26,7 @@ export class CombatController {
     this.hud = hudView;
     this.modals = modalsView;
     this.onExitPointerLock = onExitPointerLock;
+    this.onLevelUp = onLevelUp;
     this.onAutoSave = onAutoSave;
     this.hasSave = hasSave;
 
@@ -53,6 +55,7 @@ export class CombatController {
     this.view.cmdWords.addEventListener('click', () => this.handleAction('words'));
     this.view.cmdPurr.addEventListener('click', () => this.handleAction('purr'));
     this.view.cmdTrust.addEventListener('click', () => this.handleAction('trust'));
+    this.view.cmdUltimate?.addEventListener('click', () => this.handleAction('ultimate'));
     this.view.cmdStruggle?.addEventListener('click', () => this.handleAction('struggle'));
     this.view.cmdFlee.addEventListener('click', () => this.handleAction('flee'));
     this.view.btnToggleFood.addEventListener('click', () => {
@@ -61,20 +64,31 @@ export class CombatController {
     });
   }
 
-  start(enemy) {
+  start(enemy, { ambush = false } = {}) {
     this.clearTimers();
     this.turnLocked = false;
     this.onExitPointerLock?.();
     this.hud.setVisible(false);
     this.scene3D?.startBattle(enemy, this.world.theme);
     this.gameState.setPhase(GAME_PHASES.COMBAT);
-    this.model.start(enemy);
+    const startInfo = this.model.start(enemy, { ambush, player: this.player });
     this.scene3D?.syncBattleStatuses(this.model);
-    this.view.open(enemy, this.player, this.model, (foodKey) => this.handleFood(foodKey));
+    this.view.open(enemy, this.player, this.model, (foodKey) => this.handleFood(foodKey), startInfo);
+
+    if (startInfo.ambush) {
+      this.audio.playSfx('combo');
+      this.view.flash('#ffe680');
+      this.schedule(() => {
+        if (!this.model.isActive) return;
+        const anchor = this.scene3D?.getBattleScreenAnchor('enemy') || { xPct: 68, yPct: 30 };
+        this.view.spawnDamageNumber(`🐾 ¡EMBOSCADA! -${startInfo.ambushDmg}`, '#ffe680', anchor);
+      }, 140);
+    }
   }
 
   close(nextPhase = GAME_PHASES.EXPLORING) {
     this.clearTimers();
+    this.view.cancelActiveTiming();
     this.turnLocked = false;
     this.model.end();
     this.view.close();
@@ -86,144 +100,225 @@ export class CombatController {
 
   handleFood(recipeKey) {
     if (!this.model.isActive || this.turnLocked) return;
-    const result = this.model.useFood(recipeKey, this.player);
+    const result = this.model.performFoodPhase(recipeKey, this.player);
     if (result.outcome === 'invalid') return;
 
     this.view.hideFoodPanel();
-    this.playTurnSequence(result);
+    this.playPlayerThenEnemy(result);
   }
 
-  handleAction(action) {
+  async handleAction(action) {
     if (!this.model.isActive || this.turnLocked) return;
-    const result = this.model.performAction(action, this.player);
-    if (result.outcome === 'invalid') return;
 
-    if (result.outcome === 'fled') {
+    if (action === 'flee') {
+      const fleeRes = this.model.performPlayerMove('flee', this.player);
+      if (fleeRes.outcome !== 'fled') return;
       const bx = this.player.x + Math.sin(this.player.yaw) * 2.2;
       const bz = this.player.z + Math.cos(this.player.yaw) * 2.2;
       if (!this.world.collidesAt(bx, bz, this.player.radius)) {
         this.player.x = bx;
         this.player.z = bz;
       }
-      this.world.setEnemyFleeCooldown(result.enemy.id, 1.8);
-      this.hud.setLog(`Susana respira hondo y se aleja de ${result.enemy.name} por ahora.`);
+      this.world.setEnemyFleeCooldown(fleeRes.enemy.id, 1.8);
+      this.hud.setLog(`Susana respira hondo y se aleja de ${fleeRes.enemy.name} por ahora.`);
       this.close(GAME_PHASES.EXPLORING);
       return;
     }
 
+    // Validar rápido antes de mostrar barra de ritmo
+    if (action === 'ultimate' && (this.player.bondGauge || 0) < 100) return;
+    if (
+      action !== 'struggle' &&
+      action !== 'ultimate' &&
+      (this.model.isMoveSilenced(action) || !this.player.canUseMove(action))
+    ) {
+      return;
+    }
+
     this.view.hideFoodPanel();
-    this.playTurnSequence(result);
+    this.turnLocked = true;
+    this.view.setLocked(true, this.model, this.player);
+
+    // Barra interactiva de ritmo (estilo Paper Mario) para ataques ofensivos
+    let timingBonus = 'none';
+    if (action === 'hug' || action === 'words' || action === 'trust' || action === 'struggle') {
+      const wideWindow = Boolean(this.player.hasPerk?.('sharp_timing'));
+      timingBonus = await this.view.runActiveTiming({
+        mode: 'attack',
+        wideWindow,
+        durationMs: 740,
+      });
+      if (!this.model.isActive) return;
+    }
+
+    const biomeKey = this.world.getBiomeAt(this.player.x, this.player.z)?.key;
+    const result = this.model.performPlayerMove(action, this.player, {
+      timingBonus,
+      biomeKey,
+    });
+    if (result.outcome === 'invalid') {
+      this.turnLocked = false;
+      this.view.setLocked(false, this.model, this.player);
+      return;
+    }
+
+    this.playPlayerThenEnemy(result);
   }
 
-  /**
-   * Secuencia cinematográfica estilo Pokémon:
-   * 1) Ataque / curación de Susana en 3D + número flotante sobre el objetivo
-   * 2) Si el rival cae -> animación de victoria 3D
-   * 3) Si sigue en pie -> turno y animación 3D del enemigo sobre Susana
-   */
-  playTurnSequence(result) {
+  playPlayerThenEnemy(pRes) {
     this.turnLocked = true;
     this.view.setLocked(true, this.model, this.player);
 
     // Fase 1: Animación 3D de Susana
     this.scene3D?.playBattlePlayerAction({
-      action: result.action,
-      missed: Boolean(result.missed),
-      isCrit: Boolean(result.isCrit),
-      superEff: Boolean(result.superEff),
+      action: pRes.action,
+      missed: Boolean(pRes.missed),
+      isCrit: Boolean(pRes.isCrit),
+      superEff: Boolean(pRes.superEff || pRes.comboTriggered),
     });
 
-    if (result.sfx) this.audio.playSfx(result.sfx);
-    if (result.playerLogHtml) {
-      this.view.setTurnFeedback({ logHtml: result.playerLogHtml });
+    if (pRes.sfx) this.audio.playSfx(pRes.sfx);
+    if (pRes.playerLogHtml) {
+      this.view.setTurnFeedback({ logHtml: pRes.playerLogHtml });
     }
 
-    const impactDelay = result.action === 'purr' || result.action === 'food' ? 180 : 320;
+    const impactDelay =
+      pRes.action === 'purr' || pRes.action === 'food'
+        ? 180
+        : pRes.action === 'ultimate'
+          ? 440
+          : 310;
+
     this.schedule(() => {
       if (!this.model.isActive) return;
 
-      if (result.flashColor) this.view.flash(result.flashColor);
-      if (result.shakeEnemy) this.view.shakeEnemy();
+      if (pRes.flashColor) this.view.flash(pRes.flashColor);
+      if (pRes.shakeEnemy) this.view.shakeEnemy();
 
-      if (result.dmgLabel) {
+      if (pRes.dmgLabel) {
         const anchor = this.scene3D?.getBattleScreenAnchor('enemy') || { xPct: 68, yPct: 30 };
-        this.view.spawnDamageNumber(result.dmgLabel, result.dmgColor, anchor);
+        this.view.spawnDamageNumber(pRes.dmgLabel, pRes.dmgColor, anchor);
       }
-      if (result.healLabel) {
+      if (pRes.healLabel) {
         const anchor = this.scene3D?.getBattleScreenAnchor('susana') || { xPct: 28, yPct: 58 };
-        this.view.spawnDamageNumber(result.healLabel, '#86efac', anchor);
+        this.view.spawnDamageNumber(pRes.healLabel, '#86efac', anchor);
+      }
+      if (pRes.bossPhase2Triggered) {
+        this.audio.playSfx('alert');
+        this.view.flash('#d946ef');
+        const anchor = this.scene3D?.getBattleScreenAnchor('enemy') || { xPct: 68, yPct: 25 };
+        this.view.spawnDamageNumber('🔥 ¡FASE 2 · ESCUDO!', '#f0abfc', anchor);
       }
 
       this.scene3D?.syncBattleStatuses(this.model);
       this.view.update(this.model, this.player);
 
-      if (result.outcome === 'victory') {
+      if (pRes.outcome === 'victory') {
         this.scene3D?.playBattleVictory();
         this.audio.playSfx('chest');
         this.schedule(() => {
           if (!this.model.isActive) return;
-          this.handleVictory(result);
-        }, 880);
+          this.handleVictory(pRes);
+        }, 860);
         return;
       }
 
-      // Fase 2: Turno del Enemigo en 3D
-      this.schedule(() => {
+      if (pRes.outcome === 'defeat') {
+        this.schedule(() => this.handleDefeat(), 480);
+        return;
+      }
+
+      // Fase 2: Turno del Enemigo con Bloqueo/Parry Activo si no está aturdido
+      this.schedule(async () => {
         if (!this.model.isActive) return;
 
-        this.scene3D?.playBattleEnemyAction({
-          actionType: result.enemyActionType || 'normal',
-          missed: Boolean(result.enemyMissed),
-        });
-        this.view.setTurnFeedback({
-          quote: result.quote,
-          logHtml: result.enemyLogHtml || result.logHtml,
+        let parryBonus = 'none';
+        if (!this.model.enemyStunned) {
+          const wideWindow = Boolean(this.player.hasPerk?.('sharp_timing'));
+          parryBonus = await this.view.runActiveTiming({
+            mode: 'parry',
+            wideWindow,
+            durationMs: 740,
+          });
+          if (!this.model.isActive) return;
+        }
+
+        const eRes = this.model.resolveEnemyTurn(this.player, pRes.playerLogHtml, Math.random, {
+          parryBonus,
         });
 
-        const enemyImpactDelay = result.enemyActionType === 'stunned' || result.enemyActionType === 'charge_start' ? 220 : 340;
+        this.scene3D?.playBattleEnemyAction({
+          actionType: eRes.enemyActionType || 'normal',
+          missed: Boolean(eRes.enemyMissed),
+        });
+        this.view.setTurnFeedback({
+          quote: eRes.quote,
+          logHtml: eRes.enemyLogHtml || eRes.logHtml,
+        });
+
+        const enemyImpactDelay =
+          eRes.enemyActionType === 'stunned' || eRes.enemyActionType === 'charge_start' ? 200 : 320;
+
         this.schedule(() => {
           if (!this.model.isActive) return;
 
           const susanaAnchor = this.scene3D?.getBattleScreenAnchor('susana') || { xPct: 28, yPct: 58 };
-          if (result.enemyMissed) {
+          const enemyAnchor = this.scene3D?.getBattleScreenAnchor('enemy') || { xPct: 68, yPct: 30 };
+
+          if (eRes.enemyMissed) {
             this.audio.playSfx('step');
             this.view.spawnDamageNumber('💨 ¡ESQUIVADO!', '#93c5fd', susanaAnchor);
-          } else if (result.enemyDmg > 0) {
-            this.audio.playSfx('hit');
-            this.view.shakeSusana();
-            this.view.flash('#fb7185');
-            this.view.spawnDamageNumber(`-${result.enemyDmg} HP`, '#fda4af', susanaAnchor);
-          } else if (result.enemyActionType === 'charge_start') {
+          } else if (eRes.enemyDmg > 0) {
+            if (eRes.parryBonus === 'perfect') {
+              this.audio.playSfx('parry');
+              this.scene3D?.playBattleParry(true);
+              this.view.flash('#7effd4');
+              this.view.spawnDamageNumber(`🛡️ ¡PARRY! -${eRes.enemyDmg}`, '#6ee7b7', susanaAnchor);
+              if (eRes.counterDmg > 0) {
+                this.view.shakeEnemy();
+                this.view.spawnDamageNumber(`⚡ -${eRes.counterDmg} REFLEJO`, '#fde047', enemyAnchor);
+              }
+            } else if (eRes.parryBonus === 'good') {
+              this.audio.playSfx('parry');
+              this.scene3D?.playBattleParry(false);
+              this.view.spawnDamageNumber(`🛡️ -${eRes.enemyDmg}`, '#93c5fd', susanaAnchor);
+            } else {
+              this.audio.playSfx('hit');
+              this.view.shakeSusana();
+              this.view.flash('#fb7185');
+              this.view.spawnDamageNumber(`-${eRes.enemyDmg} HP`, '#fda4af', susanaAnchor);
+            }
+          } else if (eRes.enemyActionType === 'charge_start') {
             this.audio.playSfx('magic');
-            const enemyAnchor = this.scene3D?.getBattleScreenAnchor('enemy') || { xPct: 68, yPct: 30 };
             this.view.spawnDamageNumber('🔥 ¡CARGANDO!', '#fb923c', enemyAnchor);
-          } else if (result.enemyActionType === 'stunned') {
-            const enemyAnchor = this.scene3D?.getBattleScreenAnchor('enemy') || { xPct: 68, yPct: 30 };
+          } else if (eRes.enemyActionType === 'stunned') {
             this.view.spawnDamageNumber('💫 ¡ATURDIDO!', '#fde047', enemyAnchor);
           }
 
           this.scene3D?.syncBattleStatuses(this.model);
-          this.view.setTurnFeedback({ quote: result.quote, logHtml: result.logHtml });
+          this.view.setTurnFeedback({ quote: eRes.quote, logHtml: eRes.logHtml });
 
-          if (result.outcome === 'defeat') {
+          if (eRes.outcome === 'defeat') {
             this.view.update(this.model, this.player);
-            this.schedule(() => {
-              const remainingLives = this.player.loseLife();
-              this.close(GAME_PHASES.DEFEAT);
-              this.modals.openDefeat({
-                hasSave: Boolean(this.hasSave?.()),
-                remainingLives,
-                maxLives: this.player.maxLives,
-              });
-            }, 520);
+            this.schedule(() => this.handleDefeat(), 500);
             return;
           }
 
           this.turnLocked = false;
           this.view.setLocked(false, this.model, this.player);
         }, enemyImpactDelay);
-      }, 420);
+      }, 360);
     }, impactDelay);
+  }
+
+  handleDefeat() {
+    const remainingLives = this.player.loseLife();
+    this.close(GAME_PHASES.DEFEAT);
+    this.modals.openDefeat({
+      hasSave: Boolean(this.hasSave?.()),
+      remainingLives,
+      maxLives: this.player.maxLives,
+    });
   }
 
   handleVictory(result) {
@@ -234,7 +329,7 @@ export class CombatController {
     this.onAutoSave?.();
 
     this.hud.showToast(
-      leveledUp ? `🌟 ¡Subiste a Nivel ${this.player.level}!` : `✨ ¡Disipaste a ${enemy.name}!`
+      leveledUp ? `🌟 ¡Subiste a Nivel ${this.player.level}! Elige una mejora` : `✨ ¡Disipaste a ${enemy.name}!`
     );
     const extraMsg = enemy.isFinalBoss
       ? ' ¡El camino hacia tu Gatote Negro está libre!'
@@ -246,5 +341,8 @@ export class CombatController {
     );
 
     this.close(GAME_PHASES.EXPLORING);
+    if (leveledUp) {
+      this.onLevelUp?.();
+    }
   }
 }

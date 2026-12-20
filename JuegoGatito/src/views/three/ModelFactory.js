@@ -2,6 +2,47 @@ import * as THREE from 'three';
 import { ENEMY_VISUALS } from '../../data/enemiesData.js';
 import { TILE_SIZE } from '../../data/mapData.js';
 import { createGlowTexture } from './TextureFactory.js';
+import {
+  createContactShadow,
+  createToonMaterial,
+  getSoftParticleTexture,
+  stylizeGroupToon,
+} from './ToonMaterials.js';
+
+function createAlertBadgeTexture(symbol = '!', bg = '#ff4d79') {
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 64;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = bg;
+  ctx.beginPath();
+  ctx.arc(32, 32, 26, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#fff5d6';
+  ctx.lineWidth = 4;
+  ctx.stroke();
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 36px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(symbol, 32, 34);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+const ALERT_TEX = {
+  alert: null,
+  distracted: null,
+};
+
+function getAlertTex(kind) {
+  if (!ALERT_TEX.alert) {
+    ALERT_TEX.alert = createAlertBadgeTexture('!', '#ff3d6e');
+    ALERT_TEX.distracted = createAlertBadgeTexture('?', '#fbbf24');
+  }
+  return kind === 'distracted' ? ALERT_TEX.distracted : ALERT_TEX.alert;
+}
 
 export function buildSusanaModel() {
   const group = new THREE.Group();
@@ -287,6 +328,14 @@ export function buildSusanaModel() {
   tailPuff.scale.set(0.95, 1.45, 0.95);
   tailPuff.position.y = 0.07;
   tailTip.add(tailPuff);
+
+  group.add(createContactShadow(0.68, 0.45));
+  stylizeGroupToon(group, {
+    outlineColor: 0x261238,
+    outlineThickness: 0.048,
+    addOutlines: true,
+    maxOutlineMeshes: 34,
+  });
 
   group.visible = false;
   return {
@@ -1631,14 +1680,8 @@ export function buildEnemyMesh(gx, gz, key, isBoss) {
     });
   }
 
-  // Sombra + anillo mágico de amenaza en el suelo bajo el enemigo
-  const shadowDisc = new THREE.Mesh(
-    new THREE.CircleGeometry(isBoss ? 1.05 : 0.72, 20),
-    new THREE.MeshBasicMaterial({ color: 0x05020a, transparent: true, opacity: 0.62 })
-  );
-  shadowDisc.rotation.x = -Math.PI / 2;
-  shadowDisc.position.y = 0.03;
-  group.add(shadowDisc);
+  // Sombra de contacto + anillo mágico de amenaza + cono de visión 3D (para sigilo/emboscada)
+  group.add(createContactShadow(isBoss ? 1.15 : 0.78, 0.52));
 
   const threatRing = new THREE.Mesh(
     new THREE.RingGeometry(isBoss ? 0.92 : 0.62, isBoss ? 1.08 : 0.73, 24),
@@ -1646,13 +1689,51 @@ export function buildEnemyMesh(gx, gz, key, isBoss) {
       color: colors.eye,
       side: THREE.DoubleSide,
       transparent: true,
-      opacity: isBoss ? 0.68 : 0.42,
+      opacity: isBoss ? 0.72 : 0.46,
     })
   );
   threatRing.rotation.x = -Math.PI / 2;
   threatRing.position.y = 0.04;
+  threatRing.userData.skipToon = true;
   group.add(threatRing);
   animParts.threatRing = threatRing;
+
+  // Cono de visión en el suelo (hacia +Z local, la dirección en la que mira el enemigo)
+  if (!isBoss) {
+    const coneMat = new THREE.MeshBasicMaterial({
+      color: 0xffd166,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.16,
+      depthWrite: false,
+    });
+    const coneGeo = new THREE.CircleGeometry(4.2, 16, Math.PI * 0.22, Math.PI * 0.56);
+    const visionCone = new THREE.Mesh(coneGeo, coneMat);
+    visionCone.rotation.x = -Math.PI / 2;
+    visionCone.position.y = 0.032;
+    visionCone.userData.skipToon = true;
+    group.add(visionCone);
+    animParts.visionCone = visionCone;
+    animParts.visionConeMat = coneMat;
+
+    // Indicador flotante de alerta (!) o distracción (?)
+    const alertSprite = new THREE.Sprite(
+      new THREE.SpriteMaterial({ map: getAlertTex('alert'), transparent: true })
+    );
+    alertSprite.scale.set(0.68, 0.68, 1);
+    alertSprite.position.set(0, 2.75, 0);
+    alertSprite.visible = false;
+    group.add(alertSprite);
+    animParts.alertSprite = alertSprite;
+  }
+
+  // Aplicar cel-shading (Opción A) + contornos de tinta estilizados a la figura del enemigo
+  stylizeGroupToon(figure, {
+    outlineColor: 0x120822,
+    outlineThickness: isBoss ? 0.055 : 0.048,
+    addOutlines: true,
+    maxOutlineMeshes: 24,
+  });
 
   // Luz propia sutil para que el diseño 3D resalte en pasillos oscuros
   if (isBoss) {
@@ -1666,7 +1747,7 @@ export function buildEnemyMesh(gx, gz, key, isBoss) {
     new THREE.SpriteMaterial({
       map: createGlowTexture(colors.glow),
       transparent: true,
-      opacity: isBoss ? 0.82 : 0.68,
+      opacity: isBoss ? 0.82 : 0.65,
     })
   );
   aura.scale.set(isBoss ? 4.4 : 2.6, isBoss ? 4.4 : 2.6, 1);
@@ -2145,6 +2226,8 @@ export function buildChestMesh(gx, gz) {
   glow.position.y = 0.9;
   group.add(glow);
 
+  group.add(createContactShadow(0.75, 0.44));
+  stylizeGroupToon(group, { outlineColor: 0x22101a, outlineThickness: 0.045, maxOutlineMeshes: 8 });
   group.position.set(gx * TILE_SIZE, 0, gz * TILE_SIZE);
   return group;
 }
@@ -2181,9 +2264,20 @@ export function buildFountainMesh(gx, gz) {
     pPos[i * 3 + 2] = (Math.random() - 0.5) * 1.4;
   }
   pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
-  const particles = new THREE.Points(pGeo, new THREE.PointsMaterial({ color: 0xffe49e, size: 0.14 }));
+  const particles = new THREE.Points(
+    pGeo,
+    new THREE.PointsMaterial({
+      color: 0xffe49e,
+      size: 0.24,
+      map: getSoftParticleTexture('star'),
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    })
+  );
   group.add(particles);
 
+  stylizeGroupToon(group, { outlineColor: 0x1a1030, outlineThickness: 0.04, maxOutlineMeshes: 8 });
   group.position.set(gx * TILE_SIZE, 0, gz * TILE_SIZE);
   return { group, particles };
 }
@@ -2247,6 +2341,8 @@ export function buildSadCatSanctuary(gx, gz) {
   aura.position.set(0, 1.65, 0);
   group.add(aura);
 
+  group.add(createContactShadow(1.35, 0.52));
+  stylizeGroupToon(group, { outlineColor: 0x0a0614, outlineThickness: 0.042, maxOutlineMeshes: 16 });
   group.position.set(gx * TILE_SIZE, 0, gz * TILE_SIZE);
   group.lookAt((gx - 2) * TILE_SIZE, 0, gz * TILE_SIZE);
 
@@ -2325,3 +2421,78 @@ export function buildReunionHearts3D(gx, gz) {
   }
   return group;
 }
+
+/**
+ * Farol 3D estilizado de hierro forjado y cristal cálido para los pasillos del laberinto.
+ */
+export function buildLanternPostMesh(wx, wz, colorHex = 0xffca6b) {
+  const group = new THREE.Group();
+  const ironMat = createToonMaterial({ color: 0x2c2240 });
+  const glassMat = new THREE.MeshBasicMaterial({ color: colorHex });
+
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.085, 2.35, 7), ironMat);
+  post.position.y = 1.18;
+  post.castShadow = true;
+  group.add(post);
+
+  const arm = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.06, 0.06), ironMat);
+  arm.position.set(0.2, 2.3, 0);
+  group.add(arm);
+
+  const cap = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.2, 6), ironMat);
+  cap.position.set(0.4, 2.28, 0);
+  group.add(cap);
+
+  const bulb = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), glassMat);
+  bulb.position.set(0.4, 2.04, 0);
+  group.add(bulb);
+
+  const bottom = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.07, 0.08, 6), ironMat);
+  bottom.position.set(0.4, 1.86, 0);
+  group.add(bottom);
+
+  group.position.set(wx, 0, wz);
+  return group;
+}
+
+/**
+ * Especia Mágica coleccionable 3D (mejora el próximo platillo cocinado a Calidad Dorada).
+ */
+export function buildSpicePickupMesh(gx, gz, colorHex = 0xffd166) {
+  const group = new THREE.Group();
+  const holder = new THREE.Group();
+  holder.position.y = 0.92;
+  group.add(holder);
+
+  const bottle = new THREE.Mesh(
+    new THREE.OctahedronGeometry(0.28, 1),
+    createToonMaterial({
+      color: colorHex,
+      emissive: colorHex,
+      emissiveIntensity: 0.45,
+    })
+  );
+  holder.add(bottle);
+
+  const ring = new THREE.Mesh(
+    new THREE.TorusGeometry(0.42, 0.035, 8, 20),
+    new THREE.MeshBasicMaterial({ color: 0xfff3b0 })
+  );
+  ring.rotation.x = Math.PI / 3;
+  holder.add(ring);
+
+  const glow = new THREE.Sprite(
+    new THREE.SpriteMaterial({ map: createGlowTexture('rgba(255,225,130,0.92)'), transparent: true })
+  );
+  glow.scale.set(2.0, 2.0, 1);
+  glow.position.y = 0.92;
+  group.add(glow);
+
+  group.add(createContactShadow(0.46, 0.35));
+  stylizeGroupToon(holder, { outlineColor: 0x3b1f0b, outlineThickness: 0.055, maxOutlineMeshes: 4 });
+  group.userData = { holder, ring };
+  group.position.set(gx * TILE_SIZE, 0, gz * TILE_SIZE);
+  return group;
+}
+
+export { getAlertTex };

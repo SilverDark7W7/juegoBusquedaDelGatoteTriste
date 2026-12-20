@@ -178,6 +178,33 @@ export class AudioView {
         this.tone(720, 320, 0.26, 'sine', 0.1);
         this.tone(1040, 520, 0.22, 'triangle', 0.07, 0.04);
         break;
+      case 'dash':
+        this.tone(320, 740, 0.11, 'triangle', 0.08, 0);
+        this.tone(620, 980, 0.09, 'sine', 0.06, 0.05);
+        break;
+      case 'alert':
+        this.tone(540, 880, 0.09, 'square', 0.06, 0);
+        this.tone(880, 1120, 0.12, 'triangle', 0.075, 0.08);
+        break;
+      case 'parry':
+        this.tone(780, 1320, 0.14, 'triangle', 0.1, 0);
+        this.tone(1180, 1560, 0.18, 'sine', 0.08, 0.04);
+        break;
+      case 'perfect':
+        [659, 880, 1318].forEach((n, i) =>
+          this.tone(n, n * 1.02, 0.16, 'triangle', 0.085, i * 0.045)
+        );
+        break;
+      case 'combo':
+        [587, 784, 1046, 1396].forEach((n, i) =>
+          this.tone(n, n * 1.02, 0.2, 'triangle', 0.095, i * 0.055)
+        );
+        break;
+      case 'ultimate':
+        [523, 659, 784, 1046, 1318, 1568].forEach((n, i) =>
+          this.tone(n, n * 1.015, 0.32, 'triangle', 0.1, i * 0.065)
+        );
+        break;
       case 'fanfare':
         [523, 659, 784, 987, 1046, 1318, 1568].forEach((n, i) =>
           this.tone(n, n * 1.01, 0.44, 'triangle', 0.1, i * 0.14)

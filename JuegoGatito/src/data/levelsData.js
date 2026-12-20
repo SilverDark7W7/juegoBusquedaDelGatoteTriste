@@ -8,7 +8,8 @@ export const BIOME_META = Object.freeze({
   garden: {
     key: 'garden',
     label: '🌸 Jardín Lunar',
-    fog: 0x1b1130,
+    effect: '🌸 Brisa equilibrada',
+    fog: 0x241744,
     mapStone: '#644f82',
     mapHedge: '#24524a',
     mapFloor: '#271b3b',
@@ -16,7 +17,8 @@ export const BIOME_META = Object.freeze({
   mist: {
     key: 'mist',
     label: '🌫️ Bruma Marina',
-    fog: 0x11243a,
+    effect: '🌫️ Velo de sigilo (-35% visión rival)',
+    fog: 0x16304c,
     mapStone: '#3c6b8a',
     mapHedge: '#1b5763',
     mapFloor: '#14283b',
@@ -24,7 +26,8 @@ export const BIOME_META = Object.freeze({
   forest: {
     key: 'forest',
     label: '🌲 Bosque Oscuro',
-    fog: 0x0e271e,
+    effect: '🌿 Esporas curativas (+HP/MP al caminar)',
+    fog: 0x153628,
     mapStone: '#594a38',
     mapHedge: '#1e6337',
     mapFloor: '#12261a',
@@ -32,7 +35,8 @@ export const BIOME_META = Object.freeze({
   ice_ruins: {
     key: 'ice_ruins',
     label: '❄️ Ruinas Heladas',
-    fog: 0x111c3b,
+    effect: '❄️ Piso resbaladizo (deslizamiento ágil)',
+    fog: 0x192c54,
     mapStone: '#4d70a6',
     mapHedge: '#64aee0',
     mapFloor: '#152240',
@@ -40,7 +44,8 @@ export const BIOME_META = Object.freeze({
   eclipse: {
     key: 'eclipse',
     label: '🌙 Catedral Eclipse',
-    fog: 0x260b29,
+    effect: '🌙 Energía intensa (+Vínculo en combate)',
+    fog: 0x36113c,
     mapStone: '#822c73',
     mapHedge: '#5e1a50',
     mapFloor: '#2c0f30',
@@ -48,7 +53,8 @@ export const BIOME_META = Object.freeze({
   ember_crypt: {
     key: 'ember_crypt',
     label: '🔥 Cripta de Cenizas',
-    fog: 0x26100a,
+    effect: '🔥 Braseros dan +ATQ en este mapa',
+    fog: 0x381710,
     mapStone: '#7d3a2c',
     mapHedge: '#993f22',
     mapFloor: '#26110d',
@@ -56,7 +62,8 @@ export const BIOME_META = Object.freeze({
   star_library: {
     key: 'star_library',
     label: '📚 Biblioteca Estelar',
-    fog: 0x1f1510,
+    effect: '📚 Flujo arcano (recarga rápida de MP)',
+    fog: 0x2e1f16,
     mapStone: '#7a5233',
     mapHedge: '#5e3c24',
     mapFloor: '#241810',
@@ -64,7 +71,8 @@ export const BIOME_META = Object.freeze({
   crystal_cavern: {
     key: 'crystal_cavern',
     label: '💎 Caverna de Amatista',
-    fog: 0x1c0d2e,
+    effect: '💎 Maullar (F) activa cristales a distancia',
+    fog: 0x2b1447,
     mapStone: '#6c3f99',
     mapHedge: '#9c52cc',
     mapFloor: '#1b0d2b',
@@ -899,6 +907,30 @@ function buildLevelData(spec, { runSeed = 0, includeBackpack = false } = {}) {
     });
   }
 
+  // Especias Mágicas coleccionables (mejoran platillos a Calidad Dorada ✨)
+  const spiceCatalog = [
+    { name: 'Estrella de Canela', colorHex: 0xffc857 },
+    { name: 'Miel de Luna', colorHex: 0xffe478 },
+    { name: 'Sal de Amatista', colorHex: 0xe8a6ff },
+    { name: 'Vainilla de Bruma', colorHex: 0x8ef5dc },
+  ];
+  const spices = [];
+  for (let i = 0; i < 2; i++) {
+    const pos = pickFarthestCell(safeCells, [spawn, ...propAvoid], used, rng);
+    if (!pos) break;
+    propAvoid.push(pos);
+    const meta = spiceCatalog[(spec.index * 2 + i) % spiceCatalog.length];
+    spices.push({
+      id: `spice-l${spec.number}-${i}`,
+      type: 'spice',
+      gx: pos.gx,
+      gz: pos.gz,
+      name: meta.name,
+      colorHex: meta.colorHex,
+      collected: false,
+    });
+  }
+
   const secretPos = pickFarthestCell(
     safeCells,
     [spawn, doorCoords, keyPos, ...propAvoid.slice(-2)],
@@ -982,6 +1014,7 @@ function buildLevelData(spec, { runSeed = 0, includeBackpack = false } = {}) {
     chests,
     secretChest,
     backpack,
+    spices,
     magicProps,
     decorations,
     fountain,

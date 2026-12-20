@@ -17,6 +17,7 @@ import {
   buildEnemyMesh,
   buildFirstPersonPaws,
   buildFountainMesh,
+  buildLanternPostMesh,
   buildLetterMesh,
   buildLevelPortalMesh,
   buildMagicBrazierMesh,
@@ -25,8 +26,17 @@ import {
   buildRuneSwitchMesh,
   buildSadCatSanctuary,
   buildSecretChestMesh,
+  buildSpicePickupMesh,
   buildSusanaModel,
+  getAlertTex,
 } from './ModelFactory.js';
+import {
+  createStorybookSkyDome,
+  createToonMaterial,
+  getSoftParticleTexture,
+  getToonGradientMap,
+  stylizeGroupToon,
+} from './ToonMaterials.js';
 import { ModelLoader } from './ModelLoader.js';
 import { BattleScene3D } from './BattleScene3D.js';
 import { CookingScene3D } from './CookingScene3D.js';
@@ -57,6 +67,8 @@ export class Scene3DView {
     this.hoverRing = null;
     this.playerLight = null;
     this.hemiLight = null;
+    this.moonDirLight = null;
+    this.skyDome = null;
     this.moonMesh = null;
     this.moonHalo = null;
     this.stars = null;
@@ -111,7 +123,9 @@ export class Scene3DView {
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.08;
+    this.renderer.toneMappingExposure = 1.14;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
     // Post-procesado mágico (Bloom suave para cristales, llamas, portales y luna)
     try {
@@ -120,9 +134,9 @@ export class Scene3DView {
       this.composer.addPass(this.renderPass);
       this.bloomPass = new UnrealBloomPass(
         new THREE.Vector2(window.innerWidth, window.innerHeight),
-        0.38,
-        0.52,
-        0.72
+        0.32,
+        0.48,
+        0.78
       );
       this.composer.addPass(this.bloomPass);
       this.composer.addPass(new OutputPass());
@@ -135,13 +149,24 @@ export class Scene3DView {
     this.battleScene3D = new BattleScene3D();
     this.cookingScene3D = new CookingScene3D();
 
-    this.hemiLight = new THREE.HemisphereLight(0xc2a8f5, 0x261a30, 0.75);
+    this.hemiLight = new THREE.HemisphereLight(0xdcc8ff, 0x38244f, 0.95);
     this.scene.add(this.hemiLight);
-    const moonDir = new THREE.DirectionalLight(0xe6d6ff, 0.55);
-    moonDir.position.set(50, 42, 50);
-    this.scene.add(moonDir);
+    this.moonDirLight = new THREE.DirectionalLight(0xfff0d6, 1.05);
+    this.moonDirLight.position.set(16, 26, 14);
+    this.moonDirLight.castShadow = true;
+    this.moonDirLight.shadow.mapSize.set(1024, 1024);
+    this.moonDirLight.shadow.camera.near = 2;
+    this.moonDirLight.shadow.camera.far = 70;
+    const d = 22;
+    this.moonDirLight.shadow.camera.left = -d;
+    this.moonDirLight.shadow.camera.right = d;
+    this.moonDirLight.shadow.camera.top = d;
+    this.moonDirLight.shadow.camera.bottom = -d;
+    this.moonDirLight.shadow.bias = -0.0008;
+    this.scene.add(this.moonDirLight);
+    this.scene.add(this.moonDirLight.target);
 
-    this.playerLight = new THREE.PointLight(0xffd28a, 1.3, 16);
+    this.playerLight = new THREE.PointLight(0xffdca0, 1.45, 18);
     this.scene.add(this.playerLight);
 
     this.buildSkyAndAmbient();
@@ -191,16 +216,22 @@ export class Scene3DView {
     this.qualityMode = mode;
     if (mode === 'high') {
       this.bloomEnabled = true;
+      this.renderer.shadowMap.enabled = true;
+      if (this.moonDirLight) this.moonDirLight.castShadow = true;
       this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
       if (this.weatherParticles) this.weatherParticles.visible = true;
       if (this.decorGroup) this.decorGroup.visible = true;
     } else if (mode === 'medium') {
       this.bloomEnabled = true;
+      this.renderer.shadowMap.enabled = true;
+      if (this.moonDirLight) this.moonDirLight.castShadow = true;
       this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.25));
       if (this.weatherParticles) this.weatherParticles.visible = true;
       if (this.decorGroup) this.decorGroup.visible = true;
     } else {
       this.bloomEnabled = false;
+      this.renderer.shadowMap.enabled = false;
+      if (this.moonDirLight) this.moonDirLight.castShadow = false;
       this.renderer.setPixelRatio(1);
       if (this.weatherParticles) this.weatherParticles.visible = false;
       if (this.decorGroup) this.decorGroup.visible = false;
@@ -278,6 +309,39 @@ export class Scene3DView {
     this.activeRings.push({ ring, mat, age: 0, maxAge: 0.95 });
   }
 
+  /**
+   * Lanza un rastro de estrellas guía hacia un objetivo al maullar (Eco Lunar).
+   */
+  spawnGuideTrail3D(fromX, fromZ, toX, toZ, colorHex = 0xffa8db) {
+    const dx = toX - fromX;
+    const dz = toZ - fromZ;
+    const dist = Math.max(0.01, Math.hypot(dx, dz));
+    const nx = dx / dist;
+    const nz = dz / dist;
+
+    const group = new THREE.Group();
+    const mat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.95 });
+    const particles = [];
+    for (let i = 0; i < 14; i++) {
+      const mesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.11, 0), mat);
+      const step = 0.7 + i * 0.65;
+      mesh.position.set(
+        fromX + nx * step + (Math.random() - 0.5) * 0.35,
+        0.55 + Math.sin(i * 0.7) * 0.25,
+        fromZ + nz * step + (Math.random() - 0.5) * 0.35
+      );
+      particles.push({
+        mesh,
+        vx: nx * (3.2 + i * 0.25),
+        vy: 0.75 + Math.random() * 0.6,
+        vz: nz * (3.2 + i * 0.25),
+      });
+      group.add(mesh);
+    }
+    this.fxGroup.add(group);
+    this.activeBursts.push({ group, mat, particles, age: 0, maxAge: 1.05 });
+  }
+
   applyMagicPropState(mesh, obj, withFx = false) {
     if (!mesh || !obj) return;
     const u = mesh.userData;
@@ -327,48 +391,85 @@ export class Scene3DView {
 
   buildSkyAndAmbient(worldSize = 27) {
     const span = worldSize * TILE_SIZE;
+    const starTex = getSoftParticleTexture('star');
+    const circleTex = getSoftParticleTexture('circle');
+    const petalTex = getSoftParticleTexture('petal');
+
+    // Domo de cielo ilustrado con degradado + auroras suaves
+    this.skyDome = createStorybookSkyDome({
+      topColor: 0x160e38,
+      midColor: 0x2e1a5e,
+      horizonColor: 0x613075,
+      auroraColor: 0x8ef5dc,
+      radius: 145,
+    });
+    this.scene.add(this.skyDome);
+
     this.moonMesh = new THREE.Mesh(
-      new THREE.SphereGeometry(6.5, 24, 24),
-      new THREE.MeshBasicMaterial({ color: 0xfff5d6 })
+      new THREE.SphereGeometry(6.8, 24, 24),
+      new THREE.MeshBasicMaterial({ color: 0xfff6d8, fog: false })
     );
-    this.moonMesh.position.set(span + 14, 30, span + 14);
+    this.moonMesh.position.set(span + 14, 32, span + 14);
     this.scene.add(this.moonMesh);
 
     this.moonHalo = new THREE.Sprite(
-      new THREE.SpriteMaterial({ map: createGlowTexture('rgba(245,220,255,0.85)'), transparent: true })
+      new THREE.SpriteMaterial({
+        map: createGlowTexture('rgba(255,228,255,0.88)'),
+        transparent: true,
+        fog: false,
+      })
     );
-    this.moonHalo.scale.set(40, 40, 1);
+    this.moonHalo.scale.set(44, 44, 1);
     this.moonHalo.position.copy(this.moonMesh.position);
     this.scene.add(this.moonHalo);
 
     const stGeo = new THREE.BufferGeometry();
-    const stPos = new Float32Array(320 * 3);
-    for (let i = 0; i < 320; i++) {
+    const stPos = new Float32Array(340 * 3);
+    for (let i = 0; i < 340; i++) {
       stPos[i * 3] = (Math.random() - 0.5) * 180 + span / 2;
-      stPos[i * 3 + 1] = 12 + Math.random() * 28;
+      stPos[i * 3 + 1] = 15 + Math.random() * 34;
       stPos[i * 3 + 2] = (Math.random() - 0.5) * 180 + span / 2;
     }
     stGeo.setAttribute('position', new THREE.BufferAttribute(stPos, 3));
-    this.stars = new THREE.Points(stGeo, new THREE.PointsMaterial({ color: 0xffe9b8, size: 0.3 }));
+    this.stars = new THREE.Points(
+      stGeo,
+      new THREE.PointsMaterial({
+        color: 0xfff0c4,
+        size: 0.72,
+        map: starTex,
+        transparent: true,
+        depthWrite: false,
+        fog: false,
+        blending: THREE.AdditiveBlending,
+      })
+    );
     this.scene.add(this.stars);
 
     const ffGeo = new THREE.BufferGeometry();
-    const ffPos = new Float32Array(110 * 3);
-    for (let i = 0; i < 110; i++) {
+    const ffPos = new Float32Array(120 * 3);
+    for (let i = 0; i < 120; i++) {
       ffPos[i * 3] = Math.random() * span;
-      ffPos[i * 3 + 1] = 0.6 + Math.random() * 2.5;
+      ffPos[i * 3 + 1] = 0.6 + Math.random() * 2.8;
       ffPos[i * 3 + 2] = Math.random() * span;
     }
     ffGeo.setAttribute('position', new THREE.BufferAttribute(ffPos, 3));
     this.fireflies = new THREE.Points(
       ffGeo,
-      new THREE.PointsMaterial({ color: 0xffe275, size: 0.17, transparent: true, opacity: 0.9 })
+      new THREE.PointsMaterial({
+        color: 0xffe882,
+        size: 0.34,
+        map: circleTex,
+        transparent: true,
+        opacity: 0.92,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      })
     );
     this.scene.add(this.fireflies);
 
     const ptGeo = new THREE.BufferGeometry();
-    const ptPos = new Float32Array(80 * 3);
-    for (let i = 0; i < 80; i++) {
+    const ptPos = new Float32Array(90 * 3);
+    for (let i = 0; i < 90; i++) {
       ptPos[i * 3] = Math.random() * span;
       ptPos[i * 3 + 1] = 0.8 + Math.random() * 4.5;
       ptPos[i * 3 + 2] = Math.random() * span;
@@ -376,12 +477,19 @@ export class Scene3DView {
     ptGeo.setAttribute('position', new THREE.BufferAttribute(ptPos, 3));
     this.petals = new THREE.Points(
       ptGeo,
-      new THREE.PointsMaterial({ color: 0xffa6d8, size: 0.16, transparent: true, opacity: 0.82 })
+      new THREE.PointsMaterial({
+        color: 0xffb2df,
+        size: 0.3,
+        map: petalTex,
+        transparent: true,
+        opacity: 0.88,
+        depthWrite: false,
+      })
     );
     this.scene.add(this.petals);
 
-    // Partículas climáticas locales que se adaptan al bioma actual alrededor de Susana
-    const wCount = 90;
+    // Partículas climáticas locales con sprite suave (sin cuadrados WebGL)
+    const wCount = 96;
     const wGeo = new THREE.BufferGeometry();
     const wPos = new Float32Array(wCount * 3);
     for (let i = 0; i < wCount; i++) {
@@ -391,10 +499,12 @@ export class Scene3DView {
     }
     wGeo.setAttribute('position', new THREE.BufferAttribute(wPos, 3));
     this.weatherMat = new THREE.PointsMaterial({
-      color: 0xffb8dc,
-      size: 0.18,
+      color: 0xffc4e4,
+      size: 0.32,
+      map: petalTex,
       transparent: true,
-      opacity: 0.85,
+      opacity: 0.88,
+      depthWrite: false,
     });
     this.weatherParticles = new THREE.Points(wGeo, this.weatherMat);
     this.scene.add(this.weatherParticles);
@@ -432,6 +542,10 @@ export class Scene3DView {
     this.battleScene3D?.playVictory();
   }
 
+  playBattleParry(isPerfect = true) {
+    this.battleScene3D?.playParryFlash(isPerfect);
+  }
+
   getBattleScreenAnchor(target = 'enemy') {
     return this.battleScene3D?.getScreenAnchor(target) || { xPct: 50, yPct: 40 };
   }
@@ -462,17 +576,23 @@ export class Scene3DView {
     this.objectMeshes.clear();
     this.currentGoalCoords = { ...worldModel.goalCoords };
 
-    // Aplicar atmósfera visual propia del nivel (cada nivel más intenso/misterioso)
+    // Aplicar atmósfera visual propia del nivel (Cel-Shaded con cielo ilustrado)
     const theme = worldModel.theme || {};
-    this.scene.background = new THREE.Color(theme.bg ?? 0x100a20);
-    this.scene.fog = new THREE.FogExp2(theme.fog ?? 0x1b1130, theme.fogDensity ?? 0.048);
+    this.scene.background = new THREE.Color(theme.bg ?? 0x160e34);
+    this.scene.fog = new THREE.FogExp2(theme.fog ?? 0x241645, (theme.fogDensity ?? 0.045) * 0.72);
+    if (this.skyDome?.userData?.uniforms) {
+      const u = this.skyDome.userData.uniforms;
+      u.uTopColor.value.setHex(theme.bg ?? 0x160e38);
+      u.uMidColor.value.setHex(theme.fog ?? 0x2f1b5e);
+      u.uHorizonColor.value.setHex(theme.hemiSky ?? 0x73428f).multiplyScalar(0.65);
+    }
     if (this.hemiLight) {
-      this.hemiLight.color.setHex(theme.hemiSky ?? 0xc2a8f5);
-      this.hemiLight.groundColor.setHex(theme.hemiGround ?? 0x261a30);
+      this.hemiLight.color.setHex(theme.hemiSky ?? 0xe2ceff);
+      this.hemiLight.groundColor.setHex(theme.hemiGround ?? 0x3b2552);
     }
     if (this.moonMesh) {
       const span = worldModel.size * TILE_SIZE;
-      this.moonMesh.position.set(span + 14, 30, span + 14);
+      this.moonMesh.position.set(span + 14, 32, span + 14);
       this.moonMesh.material.color.setHex(theme.moonColor ?? 0xfff5d6);
       this.moonHalo?.position.copy(this.moonMesh.position);
     }
@@ -480,36 +600,34 @@ export class Scene3DView {
     if (!this.biomeMats) {
       this.biomeMats = {};
       this.biomeTextures = {};
+      const gradientMap = getToonGradientMap();
       for (const bKey of BIOME_KEYS) {
         const bt = createBiomeTextures(bKey);
         this.biomeTextures[bKey] = bt;
         this.biomeMats[bKey] = {
-          stone: new THREE.MeshStandardMaterial({
+          stone: new THREE.MeshToonMaterial({
             map: bt.stoneMap,
             bumpMap: bt.stoneBump,
-            bumpScale: bKey === 'forest' ? 0.2 : 0.14,
-            roughness: bKey === 'ice_ruins' ? 0.42 : 0.78,
-            metalness: bKey === 'ice_ruins' ? 0.35 : bKey === 'eclipse' ? 0.22 : 0.08,
+            bumpScale: bKey === 'forest' ? 0.16 : 0.11,
+            gradientMap,
           }),
-          hedge: new THREE.MeshStandardMaterial({
+          hedge: new THREE.MeshToonMaterial({
             map: bt.hedgeMap,
             bumpMap: bt.hedgeBump,
-            bumpScale: bKey === 'ice_ruins' ? 0.22 : 0.18,
-            roughness: bKey === 'ice_ruins' ? 0.25 : 0.86,
-            metalness: bKey === 'ice_ruins' ? 0.45 : 0.05,
+            bumpScale: 0.14,
+            gradientMap,
           }),
-          floor: new THREE.MeshStandardMaterial({
+          floor: new THREE.MeshToonMaterial({
             map: bt.floorMap,
             bumpMap: bt.floorBump,
-            bumpScale: 0.1,
-            roughness: bKey === 'ice_ruins' || bKey === 'mist' ? 0.45 : 0.72,
-            metalness: bKey === 'ice_ruins' ? 0.25 : 0.08,
+            bumpScale: 0.07,
+            gradientMap,
           }),
         };
       }
     }
 
-    // Suelo por secciones de bioma usando InstancedMesh (máx 5 draw calls)
+    // Suelo por secciones de bioma usando InstancedMesh con sombras reales
     const floorBuckets = {};
     for (let z = 0; z < worldModel.size; z++) {
       for (let x = 0; x < worldModel.size; x++) {
@@ -526,6 +644,7 @@ export class Scene3DView {
     for (const [bKey, coords] of Object.entries(floorBuckets)) {
       const mat = (this.biomeMats[bKey] || this.biomeMats.garden).floor;
       const inst = new THREE.InstancedMesh(tileFloorGeo, mat, coords.length);
+      inst.receiveShadow = true;
       coords.forEach(([x, z], idx) => {
         dummy.position.set(x * TILE_SIZE, 0, z * TILE_SIZE);
         dummy.updateMatrix();
@@ -535,38 +654,135 @@ export class Scene3DView {
       this.worldGroup.add(inst);
     }
 
-    const wallGeo = new THREE.BoxGeometry(TILE_SIZE, 3.4, TILE_SIZE);
+    // Paredes arquitectónicas instanciadas (muro + zócalo inferior + cornisa superior + pilares en esquinas)
+    const wallBuckets = {};
+    const trimCoords = [];
+    const pillarCoords = [];
+
     for (let z = 0; z < worldModel.size; z++) {
       for (let x = 0; x < worldModel.size; x++) {
         const tile = worldModel.map[z][x];
         if (tile === TILE_TYPES.STONE_WALL || tile === TILE_TYPES.HEDGE_WALL) {
           const bKey = worldModel.getBiomeAtTile(x, z);
-          const mats = this.biomeMats[bKey] || this.biomeMats.garden;
-          const wall = new THREE.Mesh(
-            wallGeo,
-            tile === TILE_TYPES.STONE_WALL ? mats.stone : mats.hedge
-          );
-          wall.position.set(x * TILE_SIZE, 1.7, z * TILE_SIZE);
-          this.worldGroup.add(wall);
+          const kind = tile === TILE_TYPES.STONE_WALL ? 'stone' : 'hedge';
+          const bucketKey = `${bKey}:${kind}`;
+          if (!wallBuckets[bucketKey]) wallBuckets[bucketKey] = { bKey, kind, coords: [] };
+          wallBuckets[bucketKey].coords.push([x, z]);
+          trimCoords.push([x, z, kind]);
+
+          // Columna decorativa en muros de piedra adyacentes a pasillos abiertos
+          if (kind === 'stone' && x > 0 && z > 0 && x < worldModel.size - 1 && z < worldModel.size - 1) {
+            const openN = worldModel.map[z - 1][x] === TILE_TYPES.FLOOR;
+            const openS = worldModel.map[z + 1][x] === TILE_TYPES.FLOOR;
+            const openE = worldModel.map[z][x + 1] === TILE_TYPES.FLOOR;
+            const openW = worldModel.map[z][x - 1] === TILE_TYPES.FLOOR;
+            if ((openN || openS) && (openE || openW)) {
+              pillarCoords.push([x, z]);
+            }
+          }
         } else if (tile === TILE_TYPES.SANCTUARY_DOOR) {
-          this.doorMesh = new THREE.Mesh(
+          const doorGroup = new THREE.Group();
+          const doorPanel = new THREE.Mesh(
             new THREE.BoxGeometry(TILE_SIZE * 0.45, 3.4, TILE_SIZE),
-            new THREE.MeshStandardMaterial({
-              color: theme.doorColor ?? 0x6e2a5c,
-              emissive: theme.doorEmissive ?? 0x5c184e,
-              emissiveIntensity: 0.78,
-              metalness: 0.45,
+            createToonMaterial({
+              color: theme.doorColor ?? 0x9b3a7f,
+              emissive: theme.doorEmissive ?? 0x6b1e5a,
+              emissiveIntensity: 0.72,
             })
           );
-          this.doorMesh.position.set(x * TILE_SIZE, 1.7, z * TILE_SIZE);
-          this.doorMesh.userData.interactId = 'sanctuary-door';
-          this.doorMesh.userData.interactType = 'door';
-          this.worldGroup.add(this.doorMesh);
+          doorPanel.position.y = 1.7;
+          doorPanel.castShadow = true;
+          doorGroup.add(doorPanel);
+
+          // Marco dorado cel-shaded del portal de puerta
+          const frameMat = createToonMaterial({ color: 0xf5ce7d, emissive: 0x5c3c0c, emissiveIntensity: 0.35 });
+          [-TILE_SIZE * 0.48, TILE_SIZE * 0.48].forEach((oz) => {
+            const col = new THREE.Mesh(new THREE.BoxGeometry(0.62, 3.7, 0.36), frameMat);
+            col.position.set(0, 1.85, oz);
+            doorGroup.add(col);
+          });
+          const lintel = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.44, TILE_SIZE + 0.4), frameMat);
+          lintel.position.set(0, 3.65, 0);
+          doorGroup.add(lintel);
+
+          stylizeGroupToon(doorGroup, { outlineColor: 0x1e0b2e, outlineThickness: 0.035, maxOutlineMeshes: 6 });
+          doorGroup.position.set(x * TILE_SIZE, 0, z * TILE_SIZE);
+          doorGroup.userData.interactId = 'sanctuary-door';
+          doorGroup.userData.interactType = 'door';
+          this.doorMesh = doorGroup;
+          this.worldGroup.add(doorGroup);
         }
       }
     }
 
-    const pawMat = new THREE.MeshBasicMaterial({ color: 0xffb8dc, transparent: true, opacity: 0.48 });
+    const wallGeo = new THREE.BoxGeometry(TILE_SIZE, 3.4, TILE_SIZE);
+    for (const { bKey, kind, coords } of Object.values(wallBuckets)) {
+      const mats = this.biomeMats[bKey] || this.biomeMats.garden;
+      const inst = new THREE.InstancedMesh(wallGeo, kind === 'stone' ? mats.stone : mats.hedge, coords.length);
+      inst.castShadow = true;
+      inst.receiveShadow = true;
+      coords.forEach(([x, z], idx) => {
+        const hScale = kind === 'hedge' ? 0.92 + ((x * 7 + z * 13) % 4) * 0.04 : 1.0;
+        dummy.position.set(x * TILE_SIZE, 1.7 * hScale, z * TILE_SIZE);
+        dummy.scale.set(1, hScale, 1);
+        dummy.updateMatrix();
+        inst.setMatrixAt(idx, dummy.matrix);
+      });
+      dummy.scale.set(1, 1, 1);
+      inst.instanceMatrix.needsUpdate = true;
+      this.worldGroup.add(inst);
+    }
+
+    // Cornisas superiores y zócalos estilizados en los muros de piedra (quita el look de cubo plano)
+    const stoneTrimCoords = trimCoords.filter(([, , k]) => k === 'stone');
+    if (stoneTrimCoords.length > 0) {
+      const trimMat = createToonMaterial({ color: 0x3b2c5c });
+      const capGeo = new THREE.BoxGeometry(TILE_SIZE + 0.16, 0.24, TILE_SIZE + 0.16);
+      const baseGeo = new THREE.BoxGeometry(TILE_SIZE + 0.14, 0.22, TILE_SIZE + 0.14);
+      const capInst = new THREE.InstancedMesh(capGeo, trimMat, stoneTrimCoords.length);
+      const baseInst = new THREE.InstancedMesh(baseGeo, trimMat, stoneTrimCoords.length);
+      capInst.receiveShadow = true;
+      baseInst.receiveShadow = true;
+      stoneTrimCoords.forEach(([x, z], idx) => {
+        dummy.position.set(x * TILE_SIZE, 3.46, z * TILE_SIZE);
+        dummy.updateMatrix();
+        capInst.setMatrixAt(idx, dummy.matrix);
+
+        dummy.position.set(x * TILE_SIZE, 0.11, z * TILE_SIZE);
+        dummy.updateMatrix();
+        baseInst.setMatrixAt(idx, dummy.matrix);
+      });
+      capInst.instanceMatrix.needsUpdate = true;
+      baseInst.instanceMatrix.needsUpdate = true;
+      this.worldGroup.add(capInst);
+      this.worldGroup.add(baseInst);
+    }
+
+    // Pilares de esquina con remates dorados para silueta arquitectónica de cuento
+    if (pillarCoords.length > 0) {
+      const pillarMat = createToonMaterial({ color: 0x5c4782 });
+      const capGoldMat = createToonMaterial({ color: 0xf4cc7a, emissive: 0x4d340a, emissiveIntensity: 0.25 });
+      const pGeo = new THREE.CylinderGeometry(0.42, 0.5, 3.9, 8);
+      const pCapGeo = new THREE.OctahedronGeometry(0.32, 0);
+      const pInst = new THREE.InstancedMesh(pGeo, pillarMat, pillarCoords.length);
+      const cInst = new THREE.InstancedMesh(pCapGeo, capGoldMat, pillarCoords.length);
+      pInst.castShadow = true;
+      pillarCoords.forEach(([x, z], idx) => {
+        dummy.position.set(x * TILE_SIZE, 1.95, z * TILE_SIZE);
+        dummy.updateMatrix();
+        pInst.setMatrixAt(idx, dummy.matrix);
+
+        dummy.position.set(x * TILE_SIZE, 4.18, z * TILE_SIZE);
+        dummy.updateMatrix();
+        cInst.setMatrixAt(idx, dummy.matrix);
+      });
+      pInst.instanceMatrix.needsUpdate = true;
+      cInst.instanceMatrix.needsUpdate = true;
+      this.worldGroup.add(pInst);
+      this.worldGroup.add(cInst);
+    }
+
+    const pawMat = new THREE.MeshBasicMaterial({ color: 0xffb8dc, transparent: true, opacity: 0.52 });
     (worldModel.pawHints || []).forEach(([px, pz]) => {
       const paw = new THREE.Mesh(new THREE.CircleGeometry(0.28, 10), pawMat);
       paw.rotation.x = -Math.PI / 2;
@@ -574,15 +790,19 @@ export class Scene3DView {
       this.worldGroup.add(paw);
     });
 
-    const haloTex = createGlowTexture('rgba(255,208,115,0.85)');
+    const haloTex = createGlowTexture('rgba(255,212,124,0.85)');
     (worldModel.lanterns || []).forEach(([lx, lz]) => {
+      const wx = lx * TILE_SIZE - 1.3;
+      const wz = lz * TILE_SIZE - 1.3;
+      this.worldGroup.add(buildLanternPostMesh(wx, wz, 0xffd278));
+
       const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, transparent: true }));
-      halo.scale.set(2.0, 2.0, 1);
-      halo.position.set(lx * TILE_SIZE - 1.2, 2.4, lz * TILE_SIZE - 1.2);
+      halo.scale.set(2.1, 2.1, 1);
+      halo.position.set(wx + 0.4, 2.04, wz);
       this.worldGroup.add(halo);
 
-      const light = new THREE.PointLight(0xffbd63, 0.85, 13);
-      light.position.set(lx * TILE_SIZE - 1.2, 2.4, lz * TILE_SIZE - 1.2);
+      const light = new THREE.PointLight(0xffc26b, 1.0, 15);
+      light.position.set(wx + 0.4, 2.08, wz);
       this.worldGroup.add(light);
       this.lanternLights.push(light);
     });
@@ -591,6 +811,7 @@ export class Scene3DView {
       if (obj.opened || obj.collected || obj.defeated) return;
       if (obj.type === 'cook') {
         const station = buildCookingStationMesh(obj.gx, obj.gz);
+        stylizeGroupToon(station.group, { outlineColor: 0x22101a, outlineThickness: 0.04, maxOutlineMeshes: 12 });
         station.group.userData.interactId = obj.id;
         station.group.userData.interactType = 'cook';
         this.worldGroup.add(station.group);
@@ -599,8 +820,15 @@ export class Scene3DView {
         this.objectMeshes.set(obj.id, station.group);
       } else if (obj.type === 'letter') {
         const mesh = buildLetterMesh(obj.gx, obj.gz);
+        stylizeGroupToon(mesh, { outlineColor: 0x260d24, outlineThickness: 0.045, maxOutlineMeshes: 6 });
         mesh.userData.interactId = obj.id;
         mesh.userData.interactType = 'letter';
+        this.worldGroup.add(mesh);
+        this.objectMeshes.set(obj.id, mesh);
+      } else if (obj.type === 'spice') {
+        const mesh = buildSpicePickupMesh(obj.gx, obj.gz, obj.colorHex || 0xffd166);
+        mesh.userData.interactId = obj.id;
+        mesh.userData.interactType = 'spice';
         this.worldGroup.add(mesh);
         this.objectMeshes.set(obj.id, mesh);
       } else if (obj.type === 'chest') {
@@ -611,6 +839,7 @@ export class Scene3DView {
         this.objectMeshes.set(obj.id, mesh);
       } else if (obj.type === 'secret_chest') {
         const mesh = buildSecretChestMesh(obj.gx, obj.gz);
+        stylizeGroupToon(mesh, { outlineColor: 0x220c2c, outlineThickness: 0.045, maxOutlineMeshes: 8 });
         mesh.userData.interactId = obj.id;
         mesh.userData.interactType = 'secret_chest';
         mesh.userData.sealed = Boolean(obj.sealed);
@@ -621,12 +850,14 @@ export class Scene3DView {
         this.objectMeshes.set(obj.id, mesh);
       } else if (obj.type === 'backpack') {
         const mesh = buildBackpackMesh(obj.gx, obj.gz);
+        stylizeGroupToon(mesh, { outlineColor: 0x2a0f22, outlineThickness: 0.045, maxOutlineMeshes: 10 });
         mesh.userData.interactId = obj.id;
         mesh.userData.interactType = 'backpack';
         this.worldGroup.add(mesh);
         this.objectMeshes.set(obj.id, mesh);
       } else if (obj.type === 'crystal') {
         const mesh = buildMagicCrystalMesh(obj.gx, obj.gz);
+        stylizeGroupToon(mesh, { outlineColor: 0x160a2c, outlineThickness: 0.04, maxOutlineMeshes: 8 });
         mesh.userData.interactId = obj.id;
         mesh.userData.interactType = 'crystal';
         this.applyMagicPropState(mesh, obj, false);
@@ -634,6 +865,7 @@ export class Scene3DView {
         this.objectMeshes.set(obj.id, mesh);
       } else if (obj.type === 'brazier') {
         const mesh = buildMagicBrazierMesh(obj.gx, obj.gz);
+        stylizeGroupToon(mesh, { outlineColor: 0x1b0e28, outlineThickness: 0.04, maxOutlineMeshes: 8 });
         mesh.userData.interactId = obj.id;
         mesh.userData.interactType = 'brazier';
         this.applyMagicPropState(mesh, obj, false);
@@ -641,6 +873,7 @@ export class Scene3DView {
         this.objectMeshes.set(obj.id, mesh);
       } else if (obj.type === 'rune_switch') {
         const mesh = buildRuneSwitchMesh(obj.gx, obj.gz);
+        stylizeGroupToon(mesh, { outlineColor: 0x190e2b, outlineThickness: 0.04, maxOutlineMeshes: 8 });
         mesh.userData.interactId = obj.id;
         mesh.userData.interactType = 'rune_switch';
         this.applyMagicPropState(mesh, obj, false);
@@ -674,10 +907,12 @@ export class Scene3DView {
       }
     });
 
-    // Decoraciones 3D por bioma (hongos brillantes, cristales de hielo, rosas, candelabros)
+    // Decoraciones 3D por bioma con estilo cel-shading
     this.decorGroup = new THREE.Group();
     (worldModel.decorations || []).forEach((d) => {
-      this.decorGroup.add(buildBiomeDecorMesh(d.gx, d.gz, d.biome, d.offsetX, d.offsetZ));
+      const dec = buildBiomeDecorMesh(d.gx, d.gz, d.biome, d.offsetX, d.offsetZ);
+      stylizeGroupToon(dec, { outlineColor: 0x160a28, outlineThickness: 0.04, addOutlines: false, castShadow: true });
+      this.decorGroup.add(dec);
     });
     this.decorGroup.visible = this.qualityMode !== 'low';
     this.worldGroup.add(this.decorGroup);
@@ -702,14 +937,6 @@ export class Scene3DView {
   }
 
   showReunionCelebration() {
-    if (this.portalMesh) {
-      const { outerRing, innerRing, vortex } = this.portalMesh.userData;
-      outerRing.rotation.z = now * 0.0012;
-      innerRing.rotation.z = -now * 0.0022;
-      innerRing.rotation.y = Math.sin(now * 0.002) * 0.45;
-      vortex.scale.setScalar(0.95 + Math.sin(now * 0.005) * 0.06);
-    }
-
     if (this.sadCat) {
       this.sadCat.tear.visible = false;
       this.sadCat.ears.forEach((ear, i) => {
@@ -738,14 +965,21 @@ export class Scene3DView {
     const breath = Math.sin(now * 0.0032);
     const s = this.susana;
 
-    // Posición base sobre el suelo
-    this.susanaGroup.position.set(player.x, 0, player.z);
+    // Posición base sobre el suelo + postura de sigilo (agachada) o impulso de Dash
+    const crouching = Boolean(player.isCrouching);
+    const dashing = (player.dashActiveTimer || 0) > 0;
+    this.susanaGroup.position.set(player.x, dashing ? 0.14 : 0, player.z);
     this.susanaGroup.rotation.y = player.yaw;
+    this.susanaGroup.scale.set(
+      dashing ? 0.88 : crouching ? 1.08 : 1,
+      dashing ? 0.92 : crouching ? 0.72 : 1,
+      dashing ? 1.24 : crouching ? 1.06 : 1
+    );
 
     // Balanceo natural del cuerpo (trote felino suave + respiración en reposo)
-    const stepLift = Math.abs(Math.sin(cycle)) * 0.065 * wb;
+    const stepLift = Math.abs(Math.sin(cycle)) * (crouching ? 0.025 : 0.065) * wb;
     const idleBreath = breath * 0.015 * (1 - wb);
-    s.bodyGroup.position.y = 0.58 + stepLift + idleBreath;
+    s.bodyGroup.position.y = (crouching ? 0.44 : 0.58) + stepLift + idleBreath;
     s.bodyGroup.rotation.z = Math.sin(cycle) * 0.075 * wb;
     s.bodyGroup.rotation.x = -0.055 * wb + Math.cos(cycle * 2) * 0.035 * wb;
 
@@ -876,6 +1110,39 @@ export class Scene3DView {
       const pulse = 1 + Math.sin(t * 2) * 0.06;
       u.threatRing.scale.setScalar(pulse);
     }
+
+    // Cono de visión 3D y globo de alerta (! / ?) según el estado IA del enemigo
+    if (u.visionCone && u.visionConeMat) {
+      const state = obj.aiState || 'patrol';
+      if (state === 'chase') {
+        u.visionConeMat.color.setHex(0xff3b6b);
+        u.visionConeMat.opacity = 0.28 + Math.sin(now * 0.015) * 0.06;
+      } else if (state === 'alert') {
+        u.visionConeMat.color.setHex(0xff9f1c);
+        u.visionConeMat.opacity = 0.26;
+      } else if (state === 'distracted') {
+        u.visionConeMat.color.setHex(0x67e8f9);
+        u.visionConeMat.opacity = 0.22;
+      } else {
+        u.visionConeMat.color.setHex(0xffe066);
+        u.visionConeMat.opacity = 0.14;
+      }
+    }
+
+    if (u.alertSprite) {
+      const state = obj.aiState || 'patrol';
+      if (state === 'alert' || state === 'chase') {
+        u.alertSprite.visible = true;
+        u.alertSprite.material.map = getAlertTex('alert');
+        u.alertSprite.position.y = 2.75 + Math.sin(now * 0.016) * 0.12;
+      } else if (state === 'distracted') {
+        u.alertSprite.visible = true;
+        u.alertSprite.material.map = getAlertTex('distracted');
+        u.alertSprite.position.y = 2.65 + Math.sin(now * 0.008) * 0.08;
+      } else {
+        u.alertSprite.visible = false;
+      }
+    }
   }
 
   render({ now, dt, player, world, gameState, moving }) {
@@ -961,13 +1228,25 @@ export class Scene3DView {
       );
       this.fpPaws.rightPaw.rotation.x = Math.max(0, rightStep) * 0.24;
 
-      this.camera.position.set(player.x, 1.48 + Math.abs(bob) * 0.9, player.z);
+      const fpEyeY = player.isCrouching ? 1.05 : 1.48;
+      this.camera.position.set(player.x, fpEyeY + Math.abs(bob) * 0.9, player.z);
       this.camera.rotation.order = 'YXZ';
       this.camera.rotation.y = player.yaw;
       this.camera.rotation.x = player.pitch;
     }
 
-    this.playerLight.position.set(player.x, 2.0, player.z);
+    this.playerLight.position.set(player.x, 2.1, player.z);
+    if (this.skyDome) {
+      this.skyDome.position.set(player.x, 0, player.z);
+      if (this.skyDome.userData?.uniforms) {
+        this.skyDome.userData.uniforms.uTime.value = now * 0.001;
+      }
+    }
+    if (this.moonDirLight) {
+      this.moonDirLight.position.set(player.x + 14, 24, player.z + 12);
+      this.moonDirLight.target.position.set(player.x, 0, player.z);
+      this.moonDirLight.target.updateMatrixWorld();
+    }
 
     // Transición suave del color de niebla + clima 3D propio de cada bioma
     if (this.scene.fog && world?.getBiomeAt) {
@@ -1029,6 +1308,12 @@ export class Scene3DView {
       } else if (obj.type === 'letter' && !obj.collected) {
         mesh.rotation.y += dt * 1.4;
         mesh.position.y = Math.sin(now * 0.003 + i) * 0.16;
+      } else if (obj.type === 'spice' && !obj.collected) {
+        if (mesh.userData?.holder) {
+          mesh.userData.holder.rotation.y += dt * 2.1;
+          mesh.userData.holder.position.y = 0.92 + Math.sin(now * 0.004 + i) * 0.16;
+          mesh.userData.ring.rotation.z += dt * 2.5;
+        }
       } else if (obj.type === 'backpack' && !obj.collected) {
         if (mesh.userData?.holder) {
           mesh.userData.holder.rotation.y += dt * 1.6;

@@ -22,6 +22,8 @@ export class HudView {
 
     this.missionEl = document.getElementById('ui-mission');
     this.stageEl = document.getElementById('ui-stage');
+    this.biomeEffectEl = document.getElementById('ui-biome-effect');
+    this.spiceCountEl = document.getElementById('ui-spices');
     this.bagIconEl = document.getElementById('ui-bag-icon');
     this.foodCountEl = document.getElementById('ui-food-count');
     this.foodCapEl = document.getElementById('ui-food-cap');
@@ -42,6 +44,8 @@ export class HudView {
     this.btnPointerLock = document.getElementById('btn-pointer-lock');
     this.btnMusic = document.getElementById('btn-music');
     this.btnSfx = document.getElementById('btn-sfx');
+    this.btnDash = document.getElementById('btn-dash');
+    this.btnStealth = document.getElementById('btn-stealth');
 
     if (this.portraitEl) {
       this.portraitEl.innerHTML = SUSANA_PORTRAIT_SVG('w-9 h-9');
@@ -61,7 +65,8 @@ export class HudView {
   updateStats(player, missionText, stageLabel = null) {
     this.levelEl.textContent = player.level;
     if (this.livesEl) this.livesEl.textContent = player.lives;
-    this.atkEl.textContent = player.atk;
+    const effAtk = player.getEffectiveAtk ? player.getEffectiveAtk() : player.atk;
+    this.atkEl.textContent = effAtk;
     this.defEl.textContent = player.def;
 
     this.hpEl.textContent = player.hp;
@@ -85,6 +90,7 @@ export class HudView {
 
     this.recipesEl.textContent = player.getCookedCount();
     this.lettersEl.textContent = player.letters.length;
+    if (this.spiceCountEl) this.spiceCountEl.textContent = player.spices || 0;
     this.compassEl.textContent = player.getCompass();
     this.missionEl.textContent = missionText;
     if (this.stageEl && stageLabel) {
@@ -112,9 +118,30 @@ export class HudView {
     this.compassEl.textContent = dir;
   }
 
-  updateStageLabel(label) {
+  updateStageLabel(label, effectText = null) {
     if (this.stageEl && label) {
       this.stageEl.textContent = label;
+    }
+    if (this.biomeEffectEl && effectText) {
+      this.biomeEffectEl.textContent = effectText;
+    }
+  }
+
+  updateActionStatus(player) {
+    if (this.btnDash) {
+      const cd = player.dashCooldown || 0;
+      if (cd > 0.05) {
+        this.btnDash.textContent = `⚡ ${cd.toFixed(1)}s`;
+        this.btnDash.classList.add('opacity-55');
+      } else {
+        this.btnDash.textContent = '⚡ Dash';
+        this.btnDash.classList.remove('opacity-55');
+      }
+    }
+    if (this.btnStealth) {
+      const active = Boolean(player.isCrouching);
+      this.btnStealth.classList.toggle('active', active);
+      this.btnStealth.textContent = active ? '🤫 Sigilo ON' : '🤫 Sigilo';
     }
   }
 
@@ -154,6 +181,7 @@ export class HudView {
       brazier: '🕯️ [E] / Clic 3D para encender Brasero Lunar (+10 HP, +6 XP)',
       rune_switch: '🪨 [E] / Clic 3D para presionar Botón Rúnico (revela Llave)',
       letter: '💌 [E] / Clic 3D para leer Cartita del Corazón',
+      spice: `✨ [E] / Clic 3D para recoger Especia: ${interactable.name || 'Especia Mágica'}`,
       fountain: '⛲ [E] / Tocar para beber de la Fuente',
       portal: `🌀 [E] / Clic 3D para avanzar al Nivel ${interactable.nextLevelNumber}/10`,
       door: hasKey

@@ -32,23 +32,35 @@ export class CombatView {
     this.susanaHpBar = document.getElementById('combat-susana-hp-bar');
     this.susanaMpText = document.getElementById('combat-susana-mp');
     this.susanaMpBar = document.getElementById('combat-susana-mp-bar');
+    this.susanaBondText = document.getElementById('combat-susana-bond');
+    this.susanaBondBar = document.getElementById('combat-susana-bond-bar');
     this.susanaLivesText = document.getElementById('combat-susana-lives');
 
     this.cmdHug = document.getElementById('cmd-hug');
     this.cmdWords = document.getElementById('cmd-words');
     this.cmdPurr = document.getElementById('cmd-purr');
     this.cmdTrust = document.getElementById('cmd-trust');
+    this.cmdUltimate = document.getElementById('cmd-ultimate');
     this.cmdStruggle = document.getElementById('cmd-struggle');
     this.cmdFlee = document.getElementById('cmd-flee');
     this.btnToggleFood = document.getElementById('btn-toggle-food');
     this.foodPanel = document.getElementById('combat-food-panel');
+
+    this.timingWrap = document.getElementById('combat-timing-wrap');
+    this.timingLabel = document.getElementById('combat-timing-label');
+    this.timingNeedle = document.getElementById('combat-timing-needle');
+    this.timingZonePerfect = document.getElementById('combat-timing-perfect');
+    this.timingZoneGood = document.getElementById('combat-timing-good');
+    this.timingBtn = document.getElementById('combat-timing-btn');
+    this._activeTimingCancel = null;
 
     this.enemyPlate = this.enemyName?.closest('.poke-plate') || null;
     this.susanaPlate = this.susanaHpText?.closest('.poke-plate') || null;
     this.locked = false;
   }
 
-  open(enemy, player, combatModel, onUseFood) {
+  open(enemy, player, combatModel, onUseFood, { ambush = false, ambushDmg = 0 } = {}) {
+    this.cancelActiveTiming();
     this.locked = false;
     this.enemyTag.textContent = enemy.isFinalBoss
       ? '👑 Jefe Final · Miedo al Abandono'
@@ -60,7 +72,9 @@ export class CombatView {
     }
     this.enemyName.textContent = enemy.name;
     this.setQuote(enemy.quotes[0] || '');
-    this.combatLog.innerHTML = `¡Un <strong>${enemy.name}</strong> (Nv. ${enemy.level ?? 1}) apareció! Elige tu ataque.`;
+    this.combatLog.innerHTML = ambush
+      ? `🐾💥 <strong>¡EMBOSCADA FELINA!</strong> Sorprendiste a <strong>${enemy.name}</strong> (-${ambushDmg} HP, 💫 Aturdido, 🧡 Calidez y +20% Vínculo). ¡Aprovecha para lanzar <strong>Palabras Bonitas</strong>!`
+      : `¡Un <strong>${enemy.name}</strong> (Nv. ${enemy.level ?? 1}) apareció! Elige tu ataque y acierta el ritmo.`;
     this.cmdFlee.style.display = enemy.isBoss ? 'none' : 'inline-block';
 
     this.foodPanel.classList.add('hidden');
@@ -74,6 +88,7 @@ export class CombatView {
   }
 
   close() {
+    this.cancelActiveTiming();
     this.locked = false;
     if (this.fxLayer) this.fxLayer.innerHTML = '';
     this.modal.classList.add('hidden');
@@ -85,11 +100,18 @@ export class CombatView {
     if (combatModel && player) {
       this.update(combatModel, player);
     } else {
-      [this.cmdHug, this.cmdWords, this.cmdPurr, this.cmdTrust, this.cmdStruggle, this.cmdFlee, this.btnToggleFood].forEach(
-        (btn) => {
-          if (btn) btn.disabled = this.locked;
-        }
-      );
+      [
+        this.cmdHug,
+        this.cmdWords,
+        this.cmdPurr,
+        this.cmdTrust,
+        this.cmdUltimate,
+        this.cmdStruggle,
+        this.cmdFlee,
+        this.btnToggleFood,
+      ].forEach((btn) => {
+        if (btn) btn.disabled = this.locked;
+      });
     }
   }
 
@@ -110,9 +132,11 @@ export class CombatView {
 
     const effBadge = silenced
       ? '<span class="text-[9px] font-black text-rose-300">🔇 Sellado</span>'
-      : combatModel.isSuperEffective(moveKey)
-        ? '<span class="text-[9px] font-black text-yellow-200">⚡Súper</span>'
-        : '';
+      : est?.comboReady
+        ? '<span class="text-[9px] font-black text-pink-200 animate-pulse">💖 ¡COMBO!</span>'
+        : combatModel.isSuperEffective(moveKey)
+          ? '<span class="text-[9px] font-black text-yellow-200">⚡Súper</span>'
+          : '';
 
     const powerText =
       est?.category === 'heal'
@@ -155,18 +179,23 @@ export class CombatView {
     }
 
     const enemyFlags = [];
+    if (combatModel.bossPhase2) enemyFlags.push('🔥 FASE 2');
+    if ((combatModel.bossShieldCharges || 0) > 0) enemyFlags.push(`🔰 Escudo x${combatModel.bossShieldCharges}`);
     if (combatModel.enemyCharging) enemyFlags.push('⚡ CARGANDO');
     if (combatModel.enemyStunned) enemyFlags.push('💫 ATURDIDO');
+    if ((combatModel.enemyWarmTurns || 0) > 0) enemyFlags.push(`🧡 Calidez(${combatModel.enemyWarmTurns}t)`);
+    if ((combatModel.enemyVulnerableTurns || 0) > 0) enemyFlags.push(`🎯 Vulnerable(${combatModel.enemyVulnerableTurns}t)`);
     if (combatModel.enemyAtkDebuff > 0) enemyFlags.push(`⬇️ATQ-${combatModel.enemyAtkDebuff}`);
     if (combatModel.enemyAtkBuff > 0) enemyFlags.push(`⬆️ATQ+${combatModel.enemyAtkBuff}`);
     this.enemyStatus.textContent = enemyFlags.join(' · ');
 
     // Placa de estado de Susana estilo Pokémon
     const susanaRatio = Math.max(0, player.hp / player.maxHp);
+    const effAtk = player.getEffectiveAtk ? player.getEffectiveAtk() : player.atk;
     if (this.susanaLvlText) this.susanaLvlText.textContent = `Nv.${player.level}`;
     if (this.susanaAtkText) {
       const atkDisp =
-        combatModel.susanaAtkBuffTurns > 0 ? Math.round(player.atk * 1.45) : player.atk;
+        combatModel.susanaAtkBuffTurns > 0 ? Math.round(effAtk * 1.45) : effAtk;
       this.susanaAtkText.textContent = `⚔️ ATQ ${atkDisp}`;
     }
     if (this.susanaHpText) this.susanaHpText.textContent = `${player.hp}/${player.maxHp}`;
@@ -179,6 +208,9 @@ export class CombatView {
       const mpRatio = Math.max(0, player.mp / Math.max(1, player.maxMp));
       this.susanaMpBar.style.width = `${mpRatio * 100}%`;
     }
+    const bond = Math.max(0, Math.min(100, player.bondGauge || 0));
+    if (this.susanaBondText) this.susanaBondText.textContent = `🌟 Vínculo ${bond}%`;
+    if (this.susanaBondBar) this.susanaBondBar.style.width = `${bond}%`;
     if (this.susanaLivesText) this.susanaLivesText.textContent = `❤️ ${player.lives}/${player.maxLives}`;
 
     const buffs = [];
@@ -192,6 +224,12 @@ export class CombatView {
     this.renderMoveButton(this.cmdWords, 'words', player, combatModel);
     this.renderMoveButton(this.cmdPurr, 'purr', player, combatModel);
     this.renderMoveButton(this.cmdTrust, 'trust', player, combatModel);
+
+    if (this.cmdUltimate) {
+      const ultReady = bond >= 100;
+      this.cmdUltimate.classList.toggle('hidden', !ultReady);
+      this.cmdUltimate.disabled = this.locked || !ultReady;
+    }
 
     const anyUsable = ['hug', 'words', 'purr', 'trust'].some(
       (k) => !combatModel.isMoveSilenced?.(k) && player.canUseMove(k)
@@ -220,9 +258,11 @@ export class CombatView {
     const total = player.getTotalFoodCount();
     const itemsHtml = RECIPE_KEYS.map((key) => {
       const count = player.foods[key];
+      const goldenCount = player.goldenFoods?.[key] || 0;
       const f = RECIPES_DATA[key];
-      return `<button data-food="${key}" ${count <= 0 || this.locked ? 'disabled' : ''} class="food-use-btn pad-btn py-1.5 px-2 text-[10px] font-bold text-left ${count <= 0 ? 'opacity-35' : 'border-amber-300/60'}">
-        <div class="flex justify-between"><span>${f.emoji} ${f.name.split(' ')[0]}</span><span class="text-amber-200">x${count}</span></div>
+      const goldBadge = goldenCount > 0 ? `<span class="text-yellow-300">✨${goldenCount}</span>` : '';
+      return `<button data-food="${key}" ${count <= 0 || this.locked ? 'disabled' : ''} class="food-use-btn pad-btn py-1.5 px-2 text-[10px] font-bold text-left ${count <= 0 ? 'opacity-35' : goldenCount > 0 ? 'border-yellow-300' : 'border-amber-300/60'}">
+        <div class="flex justify-between"><span>${f.emoji} ${f.name.split(' ')[0]} ${goldBadge}</span><span class="text-amber-200">x${count}</span></div>
         <div class="text-[9px] text-emerald-200/90 mt-0.5">${f.shortEffect}</div>
       </button>`;
     }).join('');
@@ -280,6 +320,112 @@ export class CombatView {
     this.enemyPlate.classList.remove('shake');
     void this.enemyPlate.offsetWidth;
     this.enemyPlate.classList.add('shake');
+  }
+
+  cancelActiveTiming() {
+    if (this._activeTimingCancel) {
+      this._activeTimingCancel();
+      this._activeTimingCancel = null;
+    }
+    if (this.timingWrap) {
+      this.timingWrap.classList.add('hidden');
+      this.timingWrap.classList.remove('flex');
+    }
+  }
+
+  /**
+   * Barra interactiva de ritmo estilo Paper Mario:
+   * - mode 'attack': golpea en el centro dorado para +30% daño y +18 Vínculo
+   * - mode 'parry': bloquea en el centro para -65% daño y contraataque reflejado
+   */
+  runActiveTiming({ mode = 'attack', wideWindow = false, durationMs = 760 } = {}) {
+    this.cancelActiveTiming();
+    if (!this.timingWrap || !this.timingNeedle) {
+      return Promise.resolve('none');
+    }
+
+    return new Promise((resolve) => {
+      const perfectHalf = wideWindow ? 12 : 8.5;
+      const goodHalf = wideWindow ? 25 : 20;
+      const targetCenter = mode === 'parry' ? 68 : 62;
+
+      if (this.timingLabel) {
+        this.timingLabel.textContent =
+          mode === 'parry'
+            ? '🛡️ ¡BLOQUEO ACTIVO! Pulsa [ESPACIO] o toca al llegar al centro'
+            : '⚡ ¡GOLPE CON RITMO! Pulsa [ESPACIO] o toca en la zona dorada';
+      }
+      if (this.timingBtn) {
+        this.timingBtn.textContent = mode === 'parry' ? '🛡️ ¡BLOQUEAR!' : '⚡ ¡IMPACTO!';
+      }
+      if (this.timingZonePerfect) {
+        this.timingZonePerfect.style.left = `${targetCenter - perfectHalf}%`;
+        this.timingZonePerfect.style.width = `${perfectHalf * 2}%`;
+      }
+      if (this.timingZoneGood) {
+        this.timingZoneGood.style.left = `${targetCenter - goodHalf}%`;
+        this.timingZoneGood.style.width = `${goodHalf * 2}%`;
+      }
+      this.timingNeedle.style.left = '0%';
+      this.timingWrap.classList.remove('hidden');
+      this.timingWrap.classList.add('flex');
+
+      let settled = false;
+      let rafId = null;
+      let currentPct = 0;
+      const startTime = performance.now();
+
+      const cleanup = (result) => {
+        if (settled) return;
+        settled = true;
+        if (rafId) cancelAnimationFrame(rafId);
+        window.removeEventListener('keydown', onKey);
+        this.timingWrap.removeEventListener('pointerdown', onTap);
+        this._activeTimingCancel = null;
+        this.timingWrap.classList.add('hidden');
+        this.timingWrap.classList.remove('flex');
+        resolve(result);
+      };
+
+      const evaluate = () => {
+        const diff = Math.abs(currentPct - targetCenter);
+        if (diff <= perfectHalf) cleanup('perfect');
+        else if (diff <= goodHalf) cleanup('good');
+        else cleanup('none');
+      };
+
+      const onKey = (e) => {
+        if (e.code === 'Space' || e.code === 'Enter' || e.key.toLowerCase() === 'e') {
+          e.preventDefault();
+          e.stopPropagation();
+          evaluate();
+        }
+      };
+
+      const onTap = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        evaluate();
+      };
+
+      window.addEventListener('keydown', onKey);
+      this.timingWrap.addEventListener('pointerdown', onTap);
+      this._activeTimingCancel = () => cleanup('none');
+
+      const tick = (now) => {
+        if (settled) return;
+        const elapsed = now - startTime;
+        currentPct = Math.min(100, (elapsed / durationMs) * 100);
+        this.timingNeedle.style.left = `${currentPct}%`;
+        if (elapsed >= durationMs) {
+          cleanup('none');
+          return;
+        }
+        rafId = requestAnimationFrame(tick);
+      };
+
+      rafId = requestAnimationFrame(tick);
+    });
   }
 
   shakeSusana() {

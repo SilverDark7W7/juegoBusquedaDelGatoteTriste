@@ -85,7 +85,9 @@ export class MinimapView {
                         ? '#8be9fd'
                         : obj.type === 'letter'
                           ? '#ffa6d8'
-                          : obj.type === 'portal'
+                          : obj.type === 'spice'
+                            ? '#ffe066'
+                            : obj.type === 'portal'
                             ? '#5cf2ff'
                             : '#ffffff';
 

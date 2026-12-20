@@ -11,6 +11,8 @@ export class ExplorationController {
     onAdvanceLevel,
     onTriggerReunion,
     onMeowFx,
+    onDashFx,
+    onLevelUp,
     onAutoSave,
   }) {
     this.gameState = gameState;
@@ -24,6 +26,8 @@ export class ExplorationController {
     this.onAdvanceLevel = onAdvanceLevel;
     this.onTriggerReunion = onTriggerReunion;
     this.onMeowFx = onMeowFx;
+    this.onDashFx = onDashFx;
+    this.onLevelUp = onLevelUp;
     this.onAutoSave = onAutoSave;
 
     this.nearbyInteractable = null;
@@ -31,6 +35,7 @@ export class ExplorationController {
     this.velX = 0;
     this.velZ = 0;
     this.turnVel = 0;
+    this.biomeTickAccum = 0;
   }
 
   resetVelocity() {
@@ -39,18 +44,78 @@ export class ExplorationController {
     this.turnVel = 0;
   }
 
+  dash() {
+    if (!this.gameState.canExplore) return false;
+    if ((this.player.dashCooldown || 0) > 0) return false;
+
+    this.audio.init();
+    this.player.isCrouching = false;
+    this.player.dashCooldown = this.player.dashMaxCooldown || 1.9;
+    this.player.dashActiveTimer = 0.28;
+
+    const { forward, strafe } = this.input.getMovementAxes();
+    const fx = -Math.sin(this.player.yaw);
+    const fz = -Math.cos(this.player.yaw);
+    const rx = Math.cos(this.player.yaw);
+    const rz = -Math.sin(this.player.yaw);
+
+    let dirX = fx * forward + rx * strafe;
+    let dirZ = fz * forward + rz * strafe;
+    const len = Math.hypot(dirX, dirZ);
+    if (len < 0.05) {
+      dirX = fx;
+      dirZ = fz;
+    } else {
+      dirX /= len;
+      dirZ /= len;
+    }
+
+    const dashSpeed = this.player.sprintSpeed * 2.15;
+    this.velX = dirX * dashSpeed;
+    this.velZ = dirZ * dashSpeed;
+
+    this.audio.playSfx('dash');
+    this.onDashFx?.(this.player.x, this.player.z);
+    this.hud.updateActionStatus?.(this.player);
+    return true;
+  }
+
+  toggleStealth() {
+    if (!this.gameState.canExplore) return false;
+    this.player.isCrouching = !this.player.isCrouching;
+    this.audio.playSfx('step');
+    this.hud.updateActionStatus?.(this.player);
+    this.hud.showToast(
+      this.player.isCrouching
+        ? '🤫 Sigilo felino activado (acércate por la espalda para ¡Emboscada!)'
+        : '🐾 Postura normal'
+    );
+    return this.player.isCrouching;
+  }
+
   update(dt) {
     if (!this.gameState.canExplore) {
       this.resetVelocity();
       return false;
     }
 
+    if ((this.player.dashCooldown || 0) > 0) {
+      this.player.dashCooldown = Math.max(0, this.player.dashCooldown - dt);
+    }
+    if ((this.player.dashActiveTimer || 0) > 0) {
+      this.player.dashActiveTimer = Math.max(0, this.player.dashActiveTimer - dt);
+    }
+    this.hud.updateActionStatus?.(this.player);
+
     this.world.tickCooldowns(dt);
-    this.world.updateEnemies(dt, this.player);
+    const alerted = this.world.updateEnemies(dt, this.player);
+    if (alerted && alerted.length > 0) {
+      this.audio.playSfx('alert');
+      this.hud.showToast(`❗ ¡${alerted[0].name} te descubrió! Usa Dash [Shift] o escóndete.`);
+    }
 
     const { turn, forward, strafe, sprint } = this.input.getMovementAxes();
 
-    // Giro suavizado con inercia ligera
     const targetTurn = turn * this.player.turnSpeed;
     this.turnVel += (targetTurn - this.turnVel) * Math.min(1, dt * 16);
     if (Math.abs(this.turnVel) > 0.005) {
@@ -66,20 +131,28 @@ export class ExplorationController {
     let dirZ = fz * forward + rz * strafe;
     const len = Math.hypot(dirX, dirZ);
 
-    const maxSpeed = sprint ? this.player.sprintSpeed : this.player.speed;
-    let targetVx = 0;
-    let targetVz = 0;
-    if (len > 0.01) {
-      const scale = Math.min(1, len);
-      targetVx = (dirX / len) * maxSpeed * scale;
-      targetVz = (dirZ / len) * maxSpeed * scale;
-    }
+    const curBiome = this.world.getBiomeAt(this.player.x, this.player.z);
+    const isIce = curBiome?.key === 'ice_ruins';
+    const isDashing = (this.player.dashActiveTimer || 0) > 0;
 
-    // Aceleración responsiva y frenado suave (movilidad fluida)
-    const accel = len > 0.01 ? 16 : 13;
-    const blend = Math.min(1, dt * accel);
-    this.velX += (targetVx - this.velX) * blend;
-    this.velZ += (targetVz - this.velZ) * blend;
+    let maxSpeed = sprint ? this.player.sprintSpeed : this.player.speed;
+    if (this.player.isCrouching) maxSpeed = this.player.speed * 0.56;
+    if (isIce && !this.player.isCrouching) maxSpeed *= 1.12;
+
+    if (!isDashing) {
+      let targetVx = 0;
+      let targetVz = 0;
+      if (len > 0.01) {
+        const scale = Math.min(1, len);
+        targetVx = (dirX / len) * maxSpeed * scale;
+        targetVz = (dirZ / len) * maxSpeed * scale;
+      }
+
+      const accel = isIce ? (len > 0.01 ? 5.2 : 2.6) : len > 0.01 ? 16 : 13;
+      const blend = Math.min(1, dt * accel);
+      this.velX += (targetVx - this.velX) * blend;
+      this.velZ += (targetVz - this.velZ) * blend;
+    }
 
     const speedNow = Math.hypot(this.velX, this.velZ);
     const moving = speedNow > 0.25;
@@ -88,40 +161,50 @@ export class ExplorationController {
       const dx = this.velX * dt;
       const dz = this.velZ * dt;
 
-      // Deslizamiento suave en paredes (X y Z independientes + ligero empuje en esquinas)
       if (!this.world.collidesAt(this.player.x + dx, this.player.z, this.player.radius)) {
         this.player.x += dx;
       } else {
-        this.velX *= 0.25;
+        this.velX *= 0.2;
       }
       if (!this.world.collidesAt(this.player.x, this.player.z + dz, this.player.radius)) {
         this.player.z += dz;
       } else {
-        this.velZ *= 0.25;
+        this.velZ *= 0.2;
       }
 
       const speedRatio = speedNow / this.player.speed;
       this.player.bobPhase += dt * (9.5 * Math.max(0.45, speedRatio));
       this.player.stepAccum += dt * Math.max(0.6, speedRatio);
-      if (this.player.stepAccum > 0.42) {
+      if (this.player.stepAccum > (this.player.isCrouching ? 0.68 : 0.42)) {
         this.player.stepAccum = 0;
-        this.audio.playSfx('step');
+        if (!this.player.isCrouching) this.audio.playSfx('step');
       }
       this.world.revealAt(this.player.x, this.player.z);
+    }
+
+    this.biomeTickAccum += dt;
+    if (this.biomeTickAccum >= 3.2) {
+      this.biomeTickAccum = 0;
+      if (curBiome?.key === 'forest' && moving) {
+        if (this.player.hp < this.player.maxHp) this.player.heal(2);
+        if (this.player.mp < this.player.maxMp) this.player.restoreMp(1);
+      } else if (curBiome?.key === 'star_library') {
+        if (this.player.mp < this.player.maxMp) this.player.restoreMp(2);
+      }
     }
 
     this.checkProximity();
     this.hud.updateCompass(this.player.getCompass());
 
-    const curBiome = this.world.getBiomeAt(this.player.x, this.player.z);
     if (curBiome && curBiome.key !== this.lastBiomeKey) {
       const hadPrev = this.lastBiomeKey !== null;
       this.lastBiomeKey = curBiome.key;
       this.hud.updateStageLabel(
-        `Mapa ${this.world.levelNumber}/${this.world.totalLevels} · ${curBiome.label}`
+        `Mapa ${this.world.levelNumber}/${this.world.totalLevels} · ${curBiome.label}`,
+        curBiome.effect
       );
       if (hadPrev) {
-        this.hud.showToast(`🗺️ Entraste a zona: ${curBiome.label}`);
+        this.hud.showToast(`🗺️ ${curBiome.label} · ${curBiome.effect || ''}`);
       }
     }
 
@@ -129,16 +212,17 @@ export class ExplorationController {
   }
 
   checkProximity() {
-    const { encounterEnemy, interactable } = this.world.findNearby(
+    const { encounterEnemy, ambush, interactable } = this.world.findNearby(
       this.player.x,
       this.player.z,
-      this.gameState.rescued
+      this.gameState.rescued,
+      this.player
     );
 
     if (encounterEnemy) {
       this.nearbyInteractable = null;
       this.hud.setInteractPrompt(null, this.player.hasKey);
-      this.onStartCombat(encounterEnemy);
+      this.onStartCombat(encounterEnemy, { ambush: Boolean(ambush) });
       return;
     }
 
@@ -192,16 +276,37 @@ export class ExplorationController {
       const lit = this.world.activateMagicProp(obj.id);
       if (!lit) return;
       this.player.heal(10);
+      const curBiome = this.world.getBiomeAt(this.player.x, this.player.z)?.key;
+      let warmthNote = '';
+      if (curBiome === 'ember_crypt') {
+        this.player.brazierWarmthBonus = Math.min(9, (this.player.brazierWarmthBonus || 0) + 3);
+        warmthNote = ' · 🔥 +3 ATQ en este mapa';
+      }
       const leveled = this.player.gainXp(6);
       this.audio.playSfx('sizzle');
       this.onAutoSave?.();
       this.hud.showToast(
         leveled
           ? `🕯️ ¡Brasero encendido y subiste a Nivel ${this.player.level}!`
-          : '🕯️ ¡Brasero Lunar encendido! (+10 HP, +6 XP)'
+          : `🕯️ ¡Brasero Lunar encendido! (+10 HP, +6 XP${warmthNote})`
       );
       this.hud.setLog(
-        '🕯️ Una llama mágica violeta-dorada ilumina el pasillo oscuro y reconforta el corazón de Susana.'
+        `🕯️ Una llama mágica ilumina el pasillo y reconforta a Susana${warmthNote}.`
+      );
+      this.nearbyInteractable = null;
+      this.hud.setInteractPrompt(null, this.player.hasKey);
+      if (leveled) this.onLevelUp?.();
+      return;
+    }
+
+    if (obj.type === 'spice') {
+      this.world.markObjectRemoved(obj.id);
+      const count = this.player.addSpice(1);
+      this.audio.playSfx('ding');
+      this.onAutoSave?.();
+      this.hud.showToast(`✨ ¡Especia Mágica: ${obj.name}! (Tienes ${count} · mejora tu próxima comida)`);
+      this.hud.setLog(
+        `✨ Recogiste <strong>${obj.name}</strong>. Al cocinar con especias crearás platillos <strong>Dorados ✨</strong> (+35% curación, limpia silencio y +30% Vínculo).`
       );
       this.nearbyInteractable = null;
       this.hud.setInteractPrompt(null, this.player.hasKey);
@@ -233,6 +338,7 @@ export class ExplorationController {
       }
       this.nearbyInteractable = null;
       this.hud.setInteractPrompt(null, this.player.hasKey);
+      if (leveled) this.onLevelUp?.();
       return;
     }
 
@@ -331,7 +437,16 @@ export class ExplorationController {
     if (!this.gameState.canExplore) return;
     this.audio.playSfx('meow');
     this.gameState.triggerMeowPulse();
-    this.onMeowFx?.();
+
+    const sonar = this.world.triggerMeowSonar(this.player.x, this.player.z);
+    this.onMeowFx?.(sonar);
+
+    if (sonar.resonatedCrystals.length > 0) {
+      this.player.restoreMp(8 * sonar.resonatedCrystals.length);
+      this.player.restorePp(sonar.resonatedCrystals.length);
+      this.audio.playSfx('magic');
+      this.hud.showToast(`💎 ¡Eco de Amatista resonó ${sonar.resonatedCrystals.length} cristal(es) a distancia!`);
+    }
 
     if (this.gameState.rescued) {
       this.hud.setLog('¡Miau! Tu Gatote Negro ronronea feliz a tu lado.');
@@ -340,13 +455,19 @@ export class ExplorationController {
 
     const dir = this.world.getDirectionToSadCat(this.player.x, this.player.z);
     setTimeout(() => this.audio.playSfx('meowSad'), 450);
+
+    const extras = [];
+    if (sonar.revealedCount > 0) extras.push(`🗺️ ${sonar.revealedCount} tesoros revelados`);
+    if (sonar.distractedCount > 0) extras.push(`❓ ${sonar.distractedCount} rival(es) distraídos`);
+    const extraStr = extras.length > 0 ? ` (${extras.join(' · ')})` : '';
+
     if (this.world.isFinalLevel) {
       this.hud.setLog(
-        `¡Miau! Un suspiro suave de tu Gatote Negro viene desde <strong>${dir}</strong>.`
+        `¡Miau! Eco Lunar hacia <strong>${dir}</strong>${extraStr}.`
       );
     } else {
       this.hud.setLog(
-        `¡Miau! El eco del Portal hacia el Nivel ${this.world.levelNumber + 1} vibra hacia <strong>${dir}</strong>.`
+        `¡Miau! Rastro estelar hacia <strong>${dir}</strong>${extraStr}.`
       );
     }
   }

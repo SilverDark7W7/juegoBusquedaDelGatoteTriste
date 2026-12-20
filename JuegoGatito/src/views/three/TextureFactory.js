@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-function makeCanvas(size = 256) {
+function makeCanvas(size = 512) {
   const c = document.createElement('canvas');
   c.width = size;
   c.height = size;
@@ -10,6 +10,7 @@ function makeCanvas(size = 256) {
 function toTex(c, { repeat = false, isBump = false } = {}) {
   const tex = new THREE.CanvasTexture(c);
   if (!isBump) tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
   if (repeat) {
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
@@ -18,310 +19,364 @@ function toTex(c, { repeat = false, isBump = false } = {}) {
 }
 
 // ==========================================================
-// PALETAS Y GENERADORES PROCEDURALES POR BIOMA (5 NIVELES)
+// PALETAS CEL-SHADED DE CUENTO ILUSTRADO (OPCIÓN A)
+// Colores más vivos, contrastados y legibles estilo Wind Waker / Animal Crossing
 // ==========================================================
 const BIOME_PALETTES = {
   garden: {
-    mortar: '#191229',
-    stoneTop: [74, 66, 92],
-    stoneMid: [60, 56, 76],
-    stoneBot: [46, 44, 62],
-    archStroke: 'rgba(245, 206, 132, 0.34)',
+    mortar: '#1f1538',
+    ink: '#170f2b',
+    stoneTop: [122, 108, 162],
+    stoneMid: [96, 86, 134],
+    stoneBot: [68, 60, 102],
+    archStroke: 'rgba(255, 224, 148, 0.72)',
     accentType: 'moss',
-    accentRgb: [46, 108, 72],
-    hedgeBg: '#0e1d24',
-    leafBase: [24, 58, 54],
-    bloomDots: ['#ff92c8', '#d98cff', '#ffb3d9', '#ffe28a'],
-    floorBg: '#120c20',
-    floorTile: [48, 42, 68],
-    floorFleck: ['rgba(255,215,155,0.24)', 'rgba(58,118,95,0.28)'],
+    accentRgb: [62, 168, 114],
+    hedgeBg: '#15343c',
+    leafBase: [42, 118, 96],
+    leafHi: [94, 188, 144],
+    bloomDots: ['#ff8fd0', '#e3a6ff', '#ffc4e6', '#ffe88c'],
+    floorBg: '#23173d',
+    floorTile: [82, 70, 118],
+    floorFleck: ['rgba(255,226,158,0.42)', 'rgba(84,188,136,0.42)'],
   },
   mist: {
-    mortar: '#0b1826',
-    stoneTop: [54, 86, 108],
-    stoneMid: [38, 66, 86],
-    stoneBot: [24, 46, 66],
-    archStroke: 'rgba(130, 235, 255, 0.34)',
+    mortar: '#10253b',
+    ink: '#0b1a2b',
+    stoneTop: [88, 146, 178],
+    stoneMid: [64, 116, 148],
+    stoneBot: [42, 82, 112],
+    archStroke: 'rgba(155, 244, 255, 0.74)',
     accentType: 'water',
-    accentRgb: [86, 196, 224],
-    hedgeBg: '#092229',
-    leafBase: [20, 74, 86],
-    bloomDots: ['#8ef6ff', '#a8ffea', '#c7e9ff', '#72d4ff'],
-    floorBg: '#091522',
-    floorTile: [34, 62, 82],
-    floorFleck: ['rgba(145,235,255,0.28)', 'rgba(65,145,175,0.24)'],
+    accentRgb: [110, 224, 245],
+    hedgeBg: '#103b48',
+    leafBase: [38, 132, 148],
+    leafHi: [98, 206, 218],
+    bloomDots: ['#9cf8ff', '#baffef', '#d6f0ff', '#82e0ff'],
+    floorBg: '#11293f',
+    floorTile: [62, 108, 136],
+    floorFleck: ['rgba(165,244,255,0.42)', 'rgba(92,190,218,0.36)'],
   },
   forest: {
-    mortar: '#09150d',
-    stoneTop: [62, 54, 42],
-    stoneMid: [46, 42, 32],
-    stoneBot: [28, 30, 22],
-    archStroke: 'rgba(128, 245, 165, 0.34)',
+    mortar: '#132619',
+    ink: '#0d1b12',
+    stoneTop: [118, 94, 72],
+    stoneMid: [88, 70, 52],
+    stoneBot: [56, 46, 36],
+    archStroke: 'rgba(152, 255, 182, 0.74)',
     accentType: 'vines',
-    accentRgb: [38, 128, 68],
-    hedgeBg: '#07170d',
-    leafBase: [18, 68, 36],
-    bloomDots: ['#8cffb3', '#ffe47a', '#6ef5d2', '#a8ff78'],
-    floorBg: '#0a140c',
-    floorTile: [38, 54, 38],
-    floorFleck: ['rgba(130,255,175,0.26)', 'rgba(255,224,115,0.22)'],
+    accentRgb: [58, 186, 98],
+    hedgeBg: '#102e1a',
+    leafBase: [36, 128, 66],
+    leafHi: [96, 206, 114],
+    bloomDots: ['#9effc0', '#ffea85', '#7effdf', '#c0ff8c'],
+    floorBg: '#152b1b',
+    floorTile: [66, 98, 66],
+    floorFleck: ['rgba(155,255,190,0.4)', 'rgba(255,232,132,0.36)'],
   },
   ice_ruins: {
-    mortar: '#0c162e',
-    stoneTop: [78, 104, 148],
-    stoneMid: [54, 76, 118],
-    stoneBot: [34, 48, 84],
-    archStroke: 'rgba(175, 236, 255, 0.45)',
+    mortar: '#152952',
+    ink: '#0e1d3c',
+    stoneTop: [128, 172, 226],
+    stoneMid: [94, 136, 196],
+    stoneBot: [62, 94, 152],
+    archStroke: 'rgba(208, 248, 255, 0.85)',
     accentType: 'frost',
-    accentRgb: [165, 228, 255],
-    hedgeBg: '#102845',
-    leafBase: [68, 138, 194],
-    bloomDots: ['#e3f9ff', '#9be7ff', '#c9d6ff', '#ffffff'],
-    floorBg: '#0a1226',
-    floorTile: [46, 66, 102],
-    floorFleck: ['rgba(210,245,255,0.34)', 'rgba(125,185,255,0.25)'],
+    accentRgb: [188, 240, 255],
+    hedgeBg: '#1c4270',
+    leafBase: [96, 176, 232],
+    leafHi: [178, 234, 255],
+    bloomDots: ['#f0fcff', '#a8eeff', '#d6e2ff', '#ffffff'],
+    floorBg: '#162b52',
+    floorTile: [82, 118, 174],
+    floorFleck: ['rgba(225,250,255,0.52)', 'rgba(148,208,255,0.4)'],
   },
   eclipse: {
-    mortar: '#1a081c',
-    stoneTop: [96, 36, 88],
-    stoneMid: [68, 22, 66],
-    stoneBot: [40, 12, 44],
-    archStroke: 'rgba(255, 198, 112, 0.44)',
+    mortar: '#2a0e32',
+    ink: '#1d0824',
+    stoneTop: [152, 62, 138],
+    stoneMid: [112, 42, 108],
+    stoneBot: [72, 24, 76],
+    archStroke: 'rgba(255, 214, 132, 0.82)',
     accentType: 'eclipse',
-    accentRgb: [235, 88, 148],
-    hedgeBg: '#1c071b',
-    leafBase: [68, 18, 58],
-    bloomDots: ['#ff5fa2', '#ffd275', '#e28cff', '#ff7399'],
-    floorBg: '#140617',
-    floorTile: [62, 24, 62],
-    floorFleck: ['rgba(255,212,125,0.3)', 'rgba(255,115,175,0.28)'],
+    accentRgb: [255, 114, 174],
+    hedgeBg: '#2e0e30',
+    leafBase: [114, 34, 100],
+    leafHi: [192, 74, 154],
+    bloomDots: ['#ff78b4', '#ffdc88', '#eca6ff', '#ff8fb0'],
+    floorBg: '#240b2a',
+    floorTile: [104, 42, 104],
+    floorFleck: ['rgba(255,222,140,0.46)', 'rgba(255,134,192,0.42)'],
   },
   ember_crypt: {
-    mortar: '#220b08',
-    stoneTop: [82, 42, 34],
-    stoneMid: [58, 28, 24],
-    stoneBot: [36, 16, 14],
-    archStroke: 'rgba(255, 148, 66, 0.48)',
+    mortar: '#33120c',
+    ink: '#210a06',
+    stoneTop: [138, 72, 56],
+    stoneMid: [102, 50, 40],
+    stoneBot: [68, 30, 26],
+    archStroke: 'rgba(255, 176, 86, 0.85)',
     accentType: 'lava',
-    accentRgb: [255, 115, 45],
-    hedgeBg: '#240b06',
-    leafBase: [72, 26, 16],
-    bloomDots: ['#ff8833', '#ffd166', '#ff4d2e', '#ffb703'],
-    floorBg: '#1a0806',
-    floorTile: [56, 26, 22],
-    floorFleck: ['rgba(255,135,55,0.34)', 'rgba(255,205,95,0.25)'],
+    accentRgb: [255, 132, 58],
+    hedgeBg: '#36130b',
+    leafBase: [122, 46, 28],
+    leafHi: [214, 96, 48],
+    bloomDots: ['#ff9c42', '#ffdc78', '#ff6442', '#ffc62e'],
+    floorBg: '#290f0a',
+    floorTile: [96, 46, 38],
+    floorFleck: ['rgba(255,152,68,0.5)', 'rgba(255,218,112,0.38)'],
   },
   star_library: {
-    mortar: '#1c120b',
-    stoneTop: [92, 62, 40],
-    stoneMid: [68, 44, 28],
-    stoneBot: [44, 28, 18],
-    archStroke: 'rgba(255, 220, 130, 0.45)',
+    mortar: '#2b1b11',
+    ink: '#1c110a',
+    stoneTop: [148, 102, 66],
+    stoneMid: [112, 74, 48],
+    stoneBot: [76, 48, 32],
+    archStroke: 'rgba(255, 228, 146, 0.84)',
     accentType: 'books',
-    accentRgb: [235, 190, 95],
-    hedgeBg: '#1f120b',
-    leafBase: [74, 46, 28],
-    bloomDots: ['#ffe082', '#ff85b8', '#7ce8ff', '#c59cff'],
-    floorBg: '#170f0a',
-    floorTile: [66, 44, 30],
-    floorFleck: ['rgba(255,224,130,0.32)', 'rgba(185,140,255,0.24)'],
+    accentRgb: [248, 206, 112],
+    hedgeBg: '#301d12',
+    leafBase: [116, 74, 46],
+    leafHi: [176, 122, 76],
+    bloomDots: ['#ffe694', '#ff98c8', '#8ef0ff', '#d6b2ff'],
+    floorBg: '#24170f',
+    floorTile: [108, 74, 50],
+    floorFleck: ['rgba(255,232,146,0.46)', 'rgba(204,162,255,0.36)'],
   },
   crystal_cavern: {
-    mortar: '#150a26',
-    stoneTop: [78, 48, 112],
-    stoneMid: [56, 32, 86],
-    stoneBot: [34, 18, 56],
-    archStroke: 'rgba(225, 148, 255, 0.48)',
+    mortar: '#22103d',
+    ink: '#170a2b',
+    stoneTop: [132, 82, 184],
+    stoneMid: [96, 56, 146],
+    stoneBot: [64, 34, 102],
+    archStroke: 'rgba(238, 176, 255, 0.86)',
     accentType: 'geode',
-    accentRgb: [210, 120, 255],
-    hedgeBg: '#1a0b30',
-    leafBase: [115, 58, 168],
-    bloomDots: ['#f0a6ff', '#ff99d6', '#b8f2ff', '#ffffff'],
-    floorBg: '#110820',
-    floorTile: [52, 30, 78],
-    floorFleck: ['rgba(230,155,255,0.34)', 'rgba(155,230,255,0.26)'],
+    accentRgb: [228, 146, 255],
+    hedgeBg: '#2a124d',
+    leafBase: [154, 84, 214],
+    leafHi: [220, 152, 255],
+    bloomDots: ['#f6bcff', '#ffb0e2', '#c8f6ff', '#ffffff'],
+    floorBg: '#1c0e34',
+    floorTile: [88, 52, 132],
+    floorFleck: ['rgba(240,174,255,0.5)', 'rgba(174,240,255,0.4)'],
   },
 };
 
+function drawRoundedRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  if (ctx.roundRect) {
+    ctx.roundRect(x, y, w, h, r);
+  } else {
+    ctx.rect(x, y, w, h);
+  }
+}
+
 export function createLunarStoneTexture(biome = 'garden') {
   const pal = BIOME_PALETTES[biome] || BIOME_PALETTES.garden;
-  const { c, ctx } = makeCanvas(256);
+  const { c, ctx } = makeCanvas(512);
 
   ctx.fillStyle = pal.mortar;
-  ctx.fillRect(0, 0, 256, 256);
+  ctx.fillRect(0, 0, 512, 512);
 
   if (biome === 'star_library') {
-    // Estanterías de madera oscura con filas de libros mágicos de colores y bordes dorados
-    ctx.fillStyle = '#24160d';
-    ctx.fillRect(0, 0, 256, 256);
-    const spineColors = ['#8c2d52', '#2d528c', '#2d7a5e', '#7a5a2d', '#5c3482', '#9c422c'];
+    // Estanterías ilustradas de cuento con libros vibrantes y filos dorados
+    ctx.fillStyle = '#382214';
+    ctx.fillRect(0, 0, 512, 512);
+    const spineColors = ['#c94272', '#4278c9', '#38a87e', '#c99438', '#8a52c4', '#d45f42'];
     for (let shelf = 0; shelf < 4; shelf++) {
-      const sy = shelf * 64;
-      ctx.fillStyle = '#4a2e1b';
-      ctx.fillRect(0, sy + 54, 256, 10);
-      ctx.fillStyle = 'rgba(255, 220, 130, 0.35)';
-      ctx.fillRect(0, sy + 54, 256, 2);
+      const sy = shelf * 128;
+      // Repisa con brillo superior y contorno de tinta
+      ctx.fillStyle = '#6e4427';
+      ctx.fillRect(0, sy + 106, 512, 22);
+      ctx.fillStyle = '#a87042';
+      ctx.fillRect(0, sy + 106, 512, 5);
+      ctx.strokeStyle = pal.ink;
+      ctx.lineWidth = 3;
+      ctx.strokeRect(0, sy + 106, 512, 22);
 
-      let bx = 6;
+      let bx = 12;
       let bi = shelf * 7;
-      while (bx < 244) {
-        const bw = 12 + ((bi * 13) % 10);
-        const bh = 36 + ((bi * 7) % 14);
+      while (bx < 490) {
+        const bw = 24 + ((bi * 13) % 18);
+        const bh = 72 + ((bi * 11) % 28);
+        const by = sy + 106 - bh;
         ctx.fillStyle = spineColors[bi % spineColors.length];
-        ctx.fillRect(bx, sy + 54 - bh, bw, bh);
-        ctx.fillStyle = 'rgba(255, 225, 140, 0.45)';
-        ctx.fillRect(bx + 2, sy + 54 - bh + 5, bw - 4, 2);
-        ctx.fillRect(bx + 2, sy + 54 - 8, bw - 4, 2);
-        bx += bw + 3;
+        drawRoundedRect(ctx, bx, by, bw, bh, 4);
+        ctx.fill();
+        // Banda cel-shaded de luz a la izquierda del lomo
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+        ctx.fillRect(bx + 2, by + 4, Math.max(4, bw * 0.28), bh - 8);
+        // Adornos dorados
+        ctx.fillStyle = '#ffe28a';
+        ctx.fillRect(bx + 4, by + 12, bw - 8, 4);
+        ctx.fillRect(bx + 4, by + bh - 16, bw - 8, 4);
+        // Contorno de tinta
+        ctx.strokeStyle = pal.ink;
+        ctx.lineWidth = 2.5;
+        drawRoundedRect(ctx, bx, by, bw, bh, 4);
+        ctx.stroke();
+
+        bx += bw + 5;
         bi += 1;
       }
     }
   } else if (biome === 'forest') {
-    // Corteza de árboles antiguos entrelazados con vetas y musgo esmeralda
-    for (let x = 0; x < 256; x += 24) {
-      const grad = ctx.createLinearGradient(x, 0, x + 22, 0);
-      grad.addColorStop(0, '#231b14');
-      grad.addColorStop(0.5, `rgb(${pal.stoneTop[0]}, ${pal.stoneTop[1]}, ${pal.stoneTop[2]})`);
-      grad.addColorStop(1, '#19130e');
+    // Corteza estilizada de árboles mágicos con vetas limpias y enredaderas brillantes
+    for (let x = 0; x < 512; x += 48) {
+      const grad = ctx.createLinearGradient(x, 0, x + 44, 0);
+      grad.addColorStop(0, `rgb(${pal.stoneBot[0]}, ${pal.stoneBot[1]}, ${pal.stoneBot[2]})`);
+      grad.addColorStop(0.45, `rgb(${pal.stoneTop[0]}, ${pal.stoneTop[1]}, ${pal.stoneTop[2]})`);
+      grad.addColorStop(1, `rgb(${pal.stoneMid[0]}, ${pal.stoneMid[1]}, ${pal.stoneMid[2]})`);
       ctx.fillStyle = grad;
-      ctx.fillRect(x + 1, 0, 22, 256);
+      ctx.fillRect(x + 2, 0, 44, 512);
+      ctx.strokeStyle = pal.ink;
+      ctx.lineWidth = 3;
+      ctx.strokeRect(x + 2, 0, 44, 512);
     }
-    // Enredaderas brillantes y vetas de corteza
-    ctx.strokeStyle = 'rgba(72, 168, 96, 0.55)';
-    ctx.lineWidth = 4;
+    ctx.strokeStyle = 'rgba(98, 224, 132, 0.78)';
+    ctx.lineWidth = 7;
+    ctx.lineCap = 'round';
     for (let v = 0; v < 4; v++) {
       ctx.beginPath();
-      ctx.moveTo(v * 70 + 10, 0);
-      ctx.bezierCurveTo(v * 70 + 40, 80, v * 70 - 10, 170, v * 70 + 30, 256);
+      ctx.moveTo(v * 136 + 24, 0);
+      ctx.bezierCurveTo(v * 136 + 84, 160, v * 136 - 24, 340, v * 136 + 64, 512);
       ctx.stroke();
     }
   } else {
-    // Bloques tallados según el bioma (jardín, acueducto, ruinas heladas o catedral eclipse)
+    // Mampostería cel-shaded con bisel luminoso superior y contorno de tinta limpio
     for (let r = 0; r < 4; r++) {
-      const off = (r % 2) * 64;
+      const off = (r % 2) * 128;
       for (let col = -1; col < 3; col++) {
-        const bx = col * 128 + off + 4;
-        const by = r * 64 + 4;
-        const bw = 120;
-        const bh = 56;
-        const jitter = ((r * 17 + col * 31 + 100) % 20) - 10;
+        const bx = col * 256 + off + 8;
+        const by = r * 128 + 8;
+        const bw = 240;
+        const bh = 112;
+        const j = ((r * 17 + col * 31 + 100) % 22) - 11;
 
         const grad = ctx.createLinearGradient(bx, by, bx, by + bh);
         grad.addColorStop(
           0,
-          `rgb(${pal.stoneTop[0] + jitter}, ${pal.stoneTop[1] + jitter}, ${pal.stoneTop[2] + jitter})`
+          `rgb(${Math.min(255, pal.stoneTop[0] + j)}, ${Math.min(255, pal.stoneTop[1] + j)}, ${Math.min(255, pal.stoneTop[2] + j)})`
         );
         grad.addColorStop(
-          0.55,
-          `rgb(${pal.stoneMid[0] + jitter}, ${pal.stoneMid[1] + jitter}, ${pal.stoneMid[2] + jitter})`
+          0.6,
+          `rgb(${Math.min(255, pal.stoneMid[0] + j)}, ${Math.min(255, pal.stoneMid[1] + j)}, ${Math.min(255, pal.stoneMid[2] + j)})`
         );
         grad.addColorStop(
           1,
-          `rgb(${pal.stoneBot[0] + jitter}, ${pal.stoneBot[1] + jitter}, ${pal.stoneBot[2] + jitter})`
+          `rgb(${Math.max(12, pal.stoneBot[0] + j)}, ${Math.max(12, pal.stoneBot[1] + j)}, ${Math.max(12, pal.stoneBot[2] + j)})`
         );
+
+        drawRoundedRect(ctx, bx, by, bw, bh, 12);
         ctx.fillStyle = grad;
-        ctx.fillRect(bx, by, bw, bh);
+        ctx.fill();
 
-        ctx.fillStyle = 'rgba(240, 235, 255, 0.16)';
-        ctx.fillRect(bx, by, bw, 3);
-        ctx.fillStyle = 'rgba(6, 4, 16, 0.45)';
-        ctx.fillRect(bx, by + bh - 4, bw, 4);
+        // Bisel cel-shaded arriba
+        ctx.fillStyle = 'rgba(255, 250, 255, 0.24)';
+        drawRoundedRect(ctx, bx + 6, by + 5, bw - 12, 14, 6);
+        ctx.fill();
 
-        for (let g = 0; g < 16; g++) {
-          ctx.fillStyle = g % 2 === 0 ? 'rgba(255,245,255,0.06)' : 'rgba(8,5,20,0.14)';
-          ctx.fillRect(bx + Math.random() * (bw - 4), by + Math.random() * (bh - 4), 3, 2);
-        }
+        // Sombra limpia abajo
+        ctx.fillStyle = 'rgba(14, 8, 30, 0.34)';
+        drawRoundedRect(ctx, bx + 6, by + bh - 16, bw - 12, 11, 5);
+        ctx.fill();
+
+        // Trazo de tinta estilizado
+        ctx.strokeStyle = pal.ink;
+        ctx.lineWidth = 4;
+        drawRoundedRect(ctx, bx, by, bw, bh, 12);
+        ctx.stroke();
       }
     }
   }
 
-  // Grabado arquitectónico característico del bioma
+  // Arco arquitectónico ornamental estilizado
   ctx.strokeStyle = pal.archStroke;
-  ctx.lineWidth = 3;
+  ctx.lineWidth = 6;
   ctx.beginPath();
-  ctx.moveTo(64, 242);
-  ctx.lineTo(64, 122);
-  ctx.quadraticCurveTo(128, 28, 192, 122);
-  ctx.lineTo(192, 242);
+  ctx.moveTo(124, 486);
+  ctx.lineTo(124, 244);
+  ctx.quadraticCurveTo(256, 54, 388, 244);
+  ctx.lineTo(388, 486);
   ctx.stroke();
 
   if (pal.accentType === 'frost') {
-    // Vetas de hielo cristalino y grietas heladas
-    ctx.strokeStyle = 'rgba(185, 242, 255, 0.55)';
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = 'rgba(218, 250, 255, 0.78)';
+    ctx.lineWidth = 4;
     for (let i = 0; i < 6; i++) {
-      const sx = 25 + i * 42;
+      const sx = 48 + i * 82;
       ctx.beginPath();
       ctx.moveTo(sx, 0);
-      ctx.lineTo(sx + (i % 2 === 0 ? 18 : -16), 90 + (i % 3) * 40);
-      ctx.lineTo(sx - 6, 175);
+      ctx.lineTo(sx + (i % 2 === 0 ? 34 : -30), 175 + (i % 3) * 75);
+      ctx.lineTo(sx - 12, 345);
       ctx.stroke();
     }
   } else if (pal.accentType === 'water') {
-    // Escurrimientos de bruma y ondas húmedas
     for (let i = 0; i < 14; i++) {
-      const sx = Math.random() * 256;
-      ctx.fillStyle = 'rgba(115, 220, 245, 0.18)';
-      ctx.fillRect(sx, 0, 3 + Math.random() * 4, 120 + Math.random() * 136);
+      const sx = (i * 39 + 17) % 490;
+      ctx.fillStyle = 'rgba(148, 240, 255, 0.28)';
+      drawRoundedRect(ctx, sx, 0, 8 + (i % 3) * 4, 240 + (i % 4) * 58, 5);
+      ctx.fill();
     }
   } else if (pal.accentType === 'lava') {
-    // Grietas ardientes de magma recorriendo la piedra volcánica
-    ctx.strokeStyle = 'rgba(255, 128, 42, 0.72)';
-    ctx.lineWidth = 2.6;
+    ctx.strokeStyle = 'rgba(255, 148, 52, 0.9)';
+    ctx.lineWidth = 5;
     for (let i = 0; i < 5; i++) {
-      const sx = 20 + i * 52;
+      const sx = 42 + i * 102;
       ctx.beginPath();
-      ctx.moveTo(sx, 256);
-      ctx.lineTo(sx + (i % 2 === 0 ? 18 : -16), 170);
-      ctx.lineTo(sx - 4, 96);
-      ctx.lineTo(sx + 10, 32);
+      ctx.moveTo(sx, 512);
+      ctx.lineTo(sx + (i % 2 === 0 ? 32 : -28), 340);
+      ctx.lineTo(sx - 8, 190);
+      ctx.lineTo(sx + 18, 60);
       ctx.stroke();
     }
   } else if (pal.accentType === 'geode') {
-    // Vetas de amatista brillante incrustadas en la roca de caverna
     for (let i = 0; i < 12; i++) {
-      const cx = 20 + Math.random() * 216;
-      const cy = 20 + Math.random() * 216;
-      ctx.fillStyle = i % 2 === 0 ? 'rgba(220, 130, 255, 0.52)' : 'rgba(255, 150, 215, 0.48)';
+      const cx = 46 + ((i * 89) % 420);
+      const cy = 46 + ((i * 131) % 420);
+      ctx.fillStyle = i % 2 === 0 ? '#e59eff' : '#ffade2';
       ctx.beginPath();
-      ctx.moveTo(cx, cy - 14);
-      ctx.lineTo(cx + 10, cy);
-      ctx.lineTo(cx, cy + 14);
-      ctx.lineTo(cx - 10, cy);
+      ctx.moveTo(cx, cy - 26);
+      ctx.lineTo(cx + 18, cy);
+      ctx.lineTo(cx, cy + 26);
+      ctx.lineTo(cx - 18, cy);
       ctx.closePath();
       ctx.fill();
+      ctx.strokeStyle = pal.ink;
+      ctx.lineWidth = 3;
+      ctx.stroke();
     }
-  } else if (pal.accentType === 'books') {
-    // Marco dorado de biblioteca
-    ctx.strokeStyle = 'rgba(255, 220, 130, 0.42)';
-    ctx.lineWidth = 3;
-    ctx.strokeRect(4, 4, 248, 248);
   } else if (pal.accentType === 'eclipse') {
-    // Filigrana de vitral carmesí y estrella lunar en el centro
-    ctx.strokeStyle = 'rgba(255, 115, 175, 0.48)';
-    ctx.lineWidth = 2.4;
+    ctx.strokeStyle = 'rgba(255, 146, 198, 0.78)';
+    ctx.lineWidth = 5;
     ctx.beginPath();
-    ctx.arc(128, 118, 24, 0, Math.PI * 2);
+    ctx.arc(256, 232, 48, 0, Math.PI * 2);
     ctx.stroke();
-    ctx.fillStyle = 'rgba(255, 206, 115, 0.35)';
+    ctx.fillStyle = 'rgba(255, 224, 134, 0.72)';
     ctx.beginPath();
-    ctx.arc(128, 118, 8, 0, Math.PI * 2);
+    ctx.arc(256, 232, 16, 0, Math.PI * 2);
     ctx.fill();
-  } else {
-    // Luna grabada + musgo en base
+  } else if (pal.accentType !== 'books') {
+    // Emblema lunar cel-shaded
     ctx.strokeStyle = pal.archStroke;
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 5;
     ctx.beginPath();
-    ctx.arc(128, 114, 12, 0.3, Math.PI * 1.7);
+    ctx.arc(256, 224, 26, 0.35, Math.PI * 1.72);
     ctx.stroke();
   }
 
-  // Detalle inferior orgánico (musgo, escarcha o bruma)
-  for (let i = 0; i < 140; i++) {
-    const [ar, ag, ab] = pal.accentRgb;
-    ctx.fillStyle = `rgba(${ar + Math.random() * 24}, ${ag + Math.random() * 32}, ${ab + Math.random() * 24}, 0.42)`;
+  // Racimos estilizados de musgo/escarcha en la base con contorno suave
+  const [ar, ag, ab] = pal.accentRgb;
+  for (let i = 0; i < 62; i++) {
+    const mx = (i * 41 + 19) % 512;
+    const my = 398 + ((i * 29) % 114);
+    const r = 10 + (i % 5) * 4;
+    ctx.fillStyle = `rgba(${ar}, ${ag}, ${ab}, 0.72)`;
     ctx.beginPath();
-    ctx.arc(Math.random() * 256, 186 + Math.random() * 70, 2 + Math.random() * 6, 0, Math.PI * 2);
+    ctx.arc(mx, my, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
+    ctx.beginPath();
+    ctx.arc(mx - r * 0.25, my - r * 0.28, r * 0.45, 0, Math.PI * 2);
     ctx.fill();
   }
 
@@ -330,46 +385,29 @@ export function createLunarStoneTexture(biome = 'garden') {
 
 export function createLunarStoneBumpTexture(biome = 'garden') {
   const { c, ctx } = makeCanvas(256);
-  ctx.fillStyle = '#202020';
+  ctx.fillStyle = '#242424';
   ctx.fillRect(0, 0, 256, 256);
 
   if (biome === 'star_library') {
-    // Estanterías de madera oscura con filas de libros mágicos de colores y bordes dorados
-    ctx.fillStyle = '#24160d';
-    ctx.fillRect(0, 0, 256, 256);
-    const spineColors = ['#8c2d52', '#2d528c', '#2d7a5e', '#7a5a2d', '#5c3482', '#9c422c'];
     for (let shelf = 0; shelf < 4; shelf++) {
       const sy = shelf * 64;
-      ctx.fillStyle = '#4a2e1b';
-      ctx.fillRect(0, sy + 54, 256, 10);
-      ctx.fillStyle = 'rgba(255, 220, 130, 0.35)';
-      ctx.fillRect(0, sy + 54, 256, 2);
-
-      let bx = 6;
-      let bi = shelf * 7;
-      while (bx < 244) {
-        const bw = 12 + ((bi * 13) % 10);
-        const bh = 36 + ((bi * 7) % 14);
-        ctx.fillStyle = spineColors[bi % spineColors.length];
-        ctx.fillRect(bx, sy + 54 - bh, bw, bh);
-        ctx.fillStyle = 'rgba(255, 225, 140, 0.45)';
-        ctx.fillRect(bx + 2, sy + 54 - bh + 5, bw - 4, 2);
-        ctx.fillRect(bx + 2, sy + 54 - 8, bw - 4, 2);
-        bx += bw + 3;
-        bi += 1;
-      }
+      ctx.fillStyle = '#f0f0f0';
+      ctx.fillRect(0, sy + 53, 256, 11);
+      ctx.fillStyle = '#b4b4b4';
+      ctx.fillRect(4, sy + 10, 248, 42);
     }
   } else if (biome === 'forest') {
     for (let x = 0; x < 256; x += 24) {
-      ctx.fillStyle = '#c8c8c8';
+      ctx.fillStyle = '#d8d8d8';
       ctx.fillRect(x + 2, 0, 20, 256);
     }
   } else {
     for (let r = 0; r < 4; r++) {
       const off = (r % 2) * 64;
       for (let col = -1; col < 3; col++) {
-        ctx.fillStyle = '#cfcfcf';
-        ctx.fillRect(col * 128 + off + 4, r * 64 + 4, 120, 56);
+        ctx.fillStyle = '#dfdfdf';
+        drawRoundedRect(ctx, col * 128 + off + 5, r * 64 + 5, 118, 54, 6);
+        ctx.fill();
       }
     }
   }
@@ -378,80 +416,94 @@ export function createLunarStoneBumpTexture(biome = 'garden') {
 
 export function createDarkHedgeTexture(biome = 'garden') {
   const pal = BIOME_PALETTES[biome] || BIOME_PALETTES.garden;
-  const { c, ctx } = makeCanvas(256);
+  const { c, ctx } = makeCanvas(512);
 
   ctx.fillStyle = pal.hedgeBg;
-  ctx.fillRect(0, 0, 256, 256);
+  ctx.fillRect(0, 0, 512, 512);
 
   if (biome === 'ice_ruins' || biome === 'crystal_cavern') {
-    // Muros de cristal facetado (hielo azul o amatista violeta)
-    for (let i = 0; i < 65; i++) {
-      const cx = Math.random() * 256;
-      const cy = Math.random() * 256;
-      const r = 18 + Math.random() * 34;
+    // Muros de cristal facetado estilo cel-shading con bordes brillantes
+    for (let i = 0; i < 58; i++) {
+      const cx = ((i * 97 + 23) % 512);
+      const cy = ((i * 149 + 41) % 512);
+      const r = 34 + (i % 5) * 14;
       ctx.fillStyle =
         biome === 'crystal_cavern'
-          ? `rgba(${135 + Math.random() * 95}, ${55 + Math.random() * 65}, ${185 + Math.random() * 70}, 0.48)`
-          : `rgba(${70 + Math.random() * 75}, ${145 + Math.random() * 85}, ${205 + Math.random() * 50}, 0.45)`;
+          ? i % 2 === 0
+            ? 'rgba(182, 92, 238, 0.72)'
+            : 'rgba(226, 134, 255, 0.58)'
+          : i % 2 === 0
+            ? 'rgba(110, 198, 250, 0.72)'
+            : 'rgba(178, 238, 255, 0.58)';
       ctx.beginPath();
       ctx.moveTo(cx, cy - r);
-      ctx.lineTo(cx + r * 0.75, cy);
+      ctx.lineTo(cx + r * 0.72, cy);
       ctx.lineTo(cx, cy + r);
-      ctx.lineTo(cx - r * 0.75, cy);
+      ctx.lineTo(cx - r * 0.72, cy);
       ctx.closePath();
       ctx.fill();
-      ctx.strokeStyle =
-        biome === 'crystal_cavern' ? 'rgba(250, 200, 255, 0.4)' : 'rgba(225, 250, 255, 0.35)';
-      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+      ctx.lineWidth = 2.5;
       ctx.stroke();
     }
   } else {
-    // Follaje multicapa del bioma
+    // Racimos de follaje estilizados tipo cuento (sombra + cuerpo + brillo + tinta)
     const [lr, lg, lb] = pal.leafBase;
-    for (let i = 0; i < 380; i++) {
-      ctx.fillStyle = `rgb(${Math.max(8, lr - 10 + Math.random() * 14)}, ${Math.max(8, lg - 20 + Math.random() * 22)}, ${Math.max(8, lb - 14 + Math.random() * 20)})`;
+    const [hr, hg, hb] = pal.leafHi;
+    for (let i = 0; i < 165; i++) {
+      const x = (i * 73 + 17) % 512;
+      const y = (i * 113 + 31) % 512;
+      const rad = 22 + (i % 4) * 8;
+
+      ctx.fillStyle = `rgb(${Math.max(10, lr - 18)}, ${Math.max(12, lg - 24)}, ${Math.max(12, lb - 18)})`;
       ctx.beginPath();
-      ctx.arc(Math.random() * 256, Math.random() * 256, 5 + Math.random() * 9, 0, Math.PI * 2);
+      ctx.arc(x, y + 6, rad, 0, Math.PI * 2);
       ctx.fill();
+
+      ctx.fillStyle = `rgb(${lr}, ${lg}, ${lb})`;
+      ctx.beginPath();
+      ctx.arc(x, y, rad * 0.92, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = `rgb(${hr}, ${hg}, ${hb})`;
+      ctx.beginPath();
+      ctx.arc(x - rad * 0.22, y - rad * 0.25, rad * 0.45, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = pal.ink;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(x, y, rad * 0.92, Math.PI * 0.1, Math.PI * 0.9);
+      ctx.stroke();
     }
 
-    for (let i = 0; i < 480; i++) {
-      const x = Math.random() * 256;
-      const y = Math.random() * 256;
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(Math.random() * Math.PI);
-      ctx.fillStyle = `rgb(${lr + Math.random() * 26}, ${lg + Math.random() * 36}, ${lb + Math.random() * 28})`;
-      ctx.beginPath();
-      ctx.ellipse(0, 0, 4 + Math.random() * 6, 2.5 + Math.random() * 4, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
-
-    // Espinas doradas/carmesí en el bioma Eclipse
     if (biome === 'eclipse') {
-      ctx.strokeStyle = 'rgba(255, 110, 165, 0.42)';
-      ctx.lineWidth = 2.2;
-      for (let i = 0; i < 10; i++) {
+      ctx.strokeStyle = 'rgba(255, 134, 188, 0.62)';
+      ctx.lineWidth = 4.5;
+      for (let i = 0; i < 8; i++) {
         ctx.beginPath();
-        ctx.moveTo(0, i * 28);
-        ctx.quadraticCurveTo(128, i * 28 + (i % 2 === 0 ? 22 : -22), 256, i * 28);
+        ctx.moveTo(0, i * 68 + 16);
+        ctx.quadraticCurveTo(256, i * 68 + (i % 2 === 0 ? 52 : -24), 512, i * 68 + 16);
         ctx.stroke();
       }
     }
   }
 
-  // Flores / esporas / cristales luminosos propios del bioma
-  for (let i = 0; i < 48; i++) {
-    const rx = Math.random() * 256;
-    const ry = Math.random() * 256;
-    ctx.fillStyle = pal.bloomDots[i % pal.bloomDots.length];
+  // Flores / destellos estilizados con pétalos simples
+  for (let i = 0; i < 36; i++) {
+    const rx = (i * 137 + 40) % 480 + 16;
+    const ry = (i * 193 + 22) % 480 + 16;
+    const col = pal.bloomDots[i % pal.bloomDots.length];
+    ctx.fillStyle = col;
+    for (let p = 0; p < 5; p++) {
+      const a = (p / 5) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.arc(rx + Math.cos(a) * 5.5, ry + Math.sin(a) * 5.5, 4.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#fff9d6';
     ctx.beginPath();
-    ctx.arc(rx, ry, 2.6 + Math.random() * 2.4, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.68)';
-    ctx.beginPath();
-    ctx.arc(rx - 0.8, ry - 0.8, 1.0, 0, Math.PI * 2);
+    ctx.arc(rx, ry, 3.2, 0, Math.PI * 2);
     ctx.fill();
   }
 
@@ -462,18 +514,18 @@ export function createDarkHedgeBumpTexture(biome = 'garden') {
   const { c, ctx } = makeCanvas(256);
   ctx.fillStyle = '#383838';
   ctx.fillRect(0, 0, 256, 256);
-  if (biome === 'ice_ruins') {
-    for (let i = 0; i < 70; i++) {
-      const shade = 120 + Math.floor(Math.random() * 130);
+  if (biome === 'ice_ruins' || biome === 'crystal_cavern') {
+    for (let i = 0; i < 54; i++) {
+      const shade = 140 + ((i * 23) % 110);
       ctx.fillStyle = `rgb(${shade},${shade},${shade})`;
-      ctx.fillRect(Math.random() * 220, Math.random() * 220, 28, 28);
+      ctx.fillRect((i * 47) % 220, (i * 71) % 220, 32, 32);
     }
   } else {
-    for (let i = 0; i < 550; i++) {
-      const shade = 110 + Math.floor(Math.random() * 130);
+    for (let i = 0; i < 160; i++) {
+      const shade = 135 + ((i * 19) % 115);
       ctx.fillStyle = `rgb(${shade},${shade},${shade})`;
       ctx.beginPath();
-      ctx.arc(Math.random() * 256, Math.random() * 256, 3 + Math.random() * 7, 0, Math.PI * 2);
+      ctx.arc((i * 37) % 256, (i * 59) % 256, 10 + (i % 5) * 3, 0, Math.PI * 2);
       ctx.fill();
     }
   }
@@ -482,50 +534,62 @@ export function createDarkHedgeBumpTexture(biome = 'garden') {
 
 export function createCobbleFloorTexture(biome = 'garden') {
   const pal = BIOME_PALETTES[biome] || BIOME_PALETTES.garden;
-  const { c, ctx } = makeCanvas(256);
+  const { c, ctx } = makeCanvas(512);
 
   ctx.fillStyle = pal.floorBg;
-  ctx.fillRect(0, 0, 256, 256);
+  ctx.fillRect(0, 0, 512, 512);
 
   const [fr, fg, fb] = pal.floorTile;
   for (let row = 0; row < 4; row++) {
-    const shift = (row % 2) * 32;
+    const shift = (row % 2) * 64;
     for (let col = -1; col < 5; col++) {
-      const x = col * 64 + shift + 4;
-      const y = row * 64 + 4;
-      const w = 56;
-      const h = 56;
-      const j = ((row * 19 + col * 29 + 90) % 20) - 10;
+      const x = col * 128 + shift + 8;
+      const y = row * 128 + 8;
+      const w = 112;
+      const h = 112;
+      const j = ((row * 19 + col * 29 + 90) % 22) - 11;
 
       const grad = ctx.createLinearGradient(x, y, x + w, y + h);
-      grad.addColorStop(0, `rgb(${fr + j + 12}, ${fg + j + 10}, ${fb + j + 14})`);
-      grad.addColorStop(1, `rgb(${Math.max(8, fr + j - 4)}, ${Math.max(8, fg + j - 4)}, ${Math.max(8, fb + j - 4)})`);
+      grad.addColorStop(
+        0,
+        `rgb(${Math.min(255, fr + j + 18)}, ${Math.min(255, fg + j + 16)}, ${Math.min(255, fb + j + 20)})`
+      );
+      grad.addColorStop(
+        1,
+        `rgb(${Math.max(12, fr + j - 8)}, ${Math.max(12, fg + j - 8)}, ${Math.max(12, fb + j - 6)})`
+      );
       ctx.fillStyle = grad;
 
-      ctx.beginPath();
-      ctx.roundRect ? ctx.roundRect(x, y, w, h, 8) : ctx.rect(x, y, w, h);
+      drawRoundedRect(ctx, x, y, w, h, 16);
       ctx.fill();
+
+      // Brillo diagonal cel-shaded
+      ctx.fillStyle = 'rgba(255, 252, 255, 0.14)';
+      drawRoundedRect(ctx, x + 8, y + 8, w - 26, 18, 8);
+      ctx.fill();
+
+      // Contorno de tinta limpio + filete brillante
+      ctx.strokeStyle = pal.ink;
+      ctx.lineWidth = 4;
+      drawRoundedRect(ctx, x, y, w, h, 16);
+      ctx.stroke();
 
       ctx.strokeStyle =
         biome === 'eclipse'
-          ? 'rgba(255, 206, 128, 0.22)'
+          ? 'rgba(255, 214, 134, 0.34)'
           : biome === 'ice_ruins'
-            ? 'rgba(185, 238, 255, 0.25)'
-            : 'rgba(215, 195, 255, 0.14)';
-      ctx.lineWidth = 1.5;
+            ? 'rgba(205, 246, 255, 0.42)'
+            : 'rgba(235, 218, 255, 0.22)';
+      ctx.lineWidth = 2;
+      drawRoundedRect(ctx, x + 5, y + 5, w - 10, h - 10, 12);
       ctx.stroke();
-
-      for (let s = 0; s < 7; s++) {
-        ctx.fillStyle = s % 2 === 0 ? 'rgba(255,245,255,0.06)' : 'rgba(8,4,16,0.16)';
-        ctx.fillRect(x + 6 + Math.random() * (w - 14), y + 6 + Math.random() * (h - 14), 3, 3);
-      }
     }
   }
 
-  for (let i = 0; i < 48; i++) {
+  for (let i = 0; i < 42; i++) {
     ctx.fillStyle = pal.floorFleck[i % pal.floorFleck.length];
     ctx.beginPath();
-    ctx.arc(Math.random() * 256, Math.random() * 256, 1.5 + Math.random() * 2.5, 0, Math.PI * 2);
+    ctx.arc((i * 83 + 15) % 512, (i * 127 + 29) % 512, 3.5 + (i % 4) * 1.5, 0, Math.PI * 2);
     ctx.fill();
   }
 
@@ -534,13 +598,14 @@ export function createCobbleFloorTexture(biome = 'garden') {
 
 export function createCobbleFloorBumpTexture() {
   const { c, ctx } = makeCanvas(256);
-  ctx.fillStyle = '#1c1c1c';
+  ctx.fillStyle = '#1e1e1e';
   ctx.fillRect(0, 0, 256, 256);
   for (let row = 0; row < 4; row++) {
     const shift = (row % 2) * 32;
     for (let col = -1; col < 5; col++) {
-      ctx.fillStyle = '#dcdcdc';
-      ctx.fillRect(col * 64 + shift + 5, row * 64 + 5, 54, 54);
+      ctx.fillStyle = '#e0e0e0';
+      drawRoundedRect(ctx, col * 64 + shift + 5, row * 64 + 5, 54, 54, 7);
+      ctx.fill();
     }
   }
   return toTex(c, { repeat: true, isBump: true });

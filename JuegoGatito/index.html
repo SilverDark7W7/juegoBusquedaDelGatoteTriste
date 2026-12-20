@@ -78,9 +78,12 @@
                     </div>
                 </div>
 
-                <!-- Nivel / Mapa actual -->
-                <div class="text-[10px] font-extrabold text-amber-200 bg-purple-950/60 rounded-lg px-2 py-0.5 mb-1 border border-amber-400/35 truncate">
+                <!-- Nivel / Mapa actual + efecto de bioma -->
+                <div class="text-[10px] font-extrabold text-amber-200 bg-purple-950/60 rounded-lg px-2 py-0.5 mb-0.5 border border-amber-400/35 truncate">
                     🗺️ <span id="ui-stage">Mapa 1/10 · 🌸 Jardín Lunar</span>
+                </div>
+                <div id="ui-biome-effect" class="text-[9px] font-bold text-cyan-200/90 px-1 mb-1 truncate">
+                    🌸 Brisa equilibrada
                 </div>
 
                 <!-- Misión actual -->
@@ -93,6 +96,7 @@
                     <div class="flex items-center gap-1.5">
                         <span title="Comidas en cesta/mochila"><span id="ui-bag-icon">🧺</span><strong id="ui-food-count" class="ml-0.5 text-amber-200">0</strong>/<span id="ui-food-cap">2</span></span>
                         <span title="Platillos descubiertos">🍳<strong id="ui-recipes" class="ml-0.5 text-amber-200">0</strong>/4</span>
+                        <span title="Especias Mágicas para platillos Dorados">✨<strong id="ui-spices" class="ml-0.5 text-yellow-200">0</strong></span>
                         <span title="Cartitas del Corazón">💌<strong id="ui-letters" class="ml-0.5 text-pink-200">0</strong>/10</span>
                     </div>
                     <div class="flex items-center gap-1">
@@ -156,6 +160,8 @@
             <!-- Derecha: Botones de giro suave + Acciones rápidas -->
             <div class="flex flex-col items-end gap-1.5 pointer-events-auto shrink-0">
                 <div class="flex gap-1.5">
+                    <button id="btn-stealth" title="Alternar Sigilo Felino (X / Ctrl)" class="pad-btn px-2.5 py-1.5 text-[11px] font-bold">🤫 Sigilo</button>
+                    <button id="btn-dash" title="Dash Felino esquiva enemigos (Shift)" class="pad-btn px-2.5 py-1.5 text-[11px] font-bold border-cyan-300/70 text-cyan-200">⚡ Dash</button>
                     <button id="btn-turn-l" class="pad-btn w-9 h-9 flex items-center justify-center text-sm font-bold" aria-label="Girar izquierda">↺</button>
                     <button id="btn-turn-r" class="pad-btn w-9 h-9 flex items-center justify-center text-sm font-bold" aria-label="Girar derecha">↻</button>
                 </div>
@@ -239,8 +245,20 @@
             </div>
         </div>
 
-        <!-- Centro 100% libre para ver a Susana 3D y al Rival 3D combatiendo -->
-        <div class="flex-1 pointer-events-none"></div>
+        <!-- Centro libre + Barra Interactiva de Ritmo / Bloqueo estilo Paper Mario -->
+        <div class="flex-1 flex flex-col items-center justify-end pb-3 pointer-events-none relative z-30">
+            <div id="combat-timing-wrap" class="hidden flex-col items-center gap-1.5 glass-panel pointer-events-auto px-4 py-2.5 w-[92%] max-w-md border-yellow-300/90 cursor-pointer">
+                <div id="combat-timing-label" class="text-[11px] sm:text-xs font-extrabold text-amber-200 tracking-wide text-center">
+                    ⚡ ¡GOLPE CON RITMO! Pulsa [ESPACIO] o toca en la zona dorada
+                </div>
+                <div class="relative w-full h-5 rounded-full bg-[#130a24] border border-amber-300/60 overflow-hidden shadow-inner">
+                    <div id="combat-timing-good" class="absolute top-0 bottom-0 bg-sky-400/35 border-x border-sky-300/60" style="left:42%;width:40%"></div>
+                    <div id="combat-timing-perfect" class="absolute top-0 bottom-0 bg-gradient-to-r from-amber-300 via-yellow-200 to-amber-300 shadow-[0_0_12px_#fde047]" style="left:53.5%;width:17%"></div>
+                    <div id="combat-timing-needle" class="timing-needle" style="left:0%"></div>
+                </div>
+                <button id="combat-timing-btn" type="button" class="gold-btn px-5 py-1 text-xs">⚡ ¡IMPACTO!</button>
+            </div>
+        </div>
 
         <!-- Zona Inferior: Placa de Susana + Dock de Comandos Pokémon -->
         <div class="relative z-30 flex flex-col gap-1.5 w-full max-w-5xl mx-auto">
@@ -262,6 +280,13 @@
                     </div>
                     <div class="bar-bg h-1 mt-1">
                         <div id="combat-susana-mp-bar" class="h-full bg-gradient-to-r from-indigo-500 via-purple-400 to-pink-300 transition-all duration-300" style="width:100%"></div>
+                    </div>
+                    <div class="flex items-center justify-between text-[9px] font-extrabold text-yellow-200 mt-1">
+                        <span id="combat-susana-bond">🌟 Vínculo 0%</span>
+                        <span class="text-[8px] text-amber-200/80">100% = Definitiva</span>
+                    </div>
+                    <div class="bar-bg h-1.5 mt-0.5">
+                        <div id="combat-susana-bond-bar" class="h-full bg-gradient-to-r from-amber-400 via-yellow-200 to-pink-300 transition-all duration-300" style="width:0%"></div>
                     </div>
                     <div id="susana-buff-tag" class="text-[9px] font-extrabold text-amber-300 mt-0.5 min-h-[12px]"></div>
                 </div>
@@ -289,6 +314,7 @@
                         <button id="cmd-purr" class="poke-move-btn pad-btn px-2.5 py-1.5 text-left text-[11px] border-emerald-300/70 hover:brightness-115 disabled:opacity-35"></button>
                         <button id="cmd-trust" class="poke-move-btn pad-btn px-2.5 py-1.5 text-left text-[11px] border-yellow-300/70 hover:brightness-115 disabled:opacity-35"></button>
                     </div>
+                    <button id="cmd-ultimate" class="hidden w-full gold-btn py-1.5 text-xs glow-pulse">🌟 Serenata de Luna Llena (DEFINITIVA · 265% ATQ + Sana 25% HP)</button>
                     <button id="cmd-struggle" class="hidden w-full rose-btn py-1.5 text-xs">⚡ Forcejeo (75% ATQ · 🎯 95% — ataque de emergencia)</button>
                 </div>
             </div>
@@ -366,6 +392,16 @@
         </div>
     </div>
 
+    <!-- Modal Selección de Talento al Subir de Nivel -->
+    <div id="perk-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/82 backdrop-blur-md p-3">
+        <div class="modal-scroll glass-panel max-w-lg w-full p-5 text-center border-amber-300/90">
+            <div class="text-3xl mb-1">🌟🐾✨</div>
+            <h2 class="font-display text-xl sm:text-2xl font-bold text-amber-200 mb-1">¡Subiste de Nivel!</h2>
+            <p id="perk-modal-subtitle" class="text-xs sm:text-sm text-pink-200 mb-3.5">Elige 1 talento permanente para tu estilo de juego:</p>
+            <div id="perk-choices-grid" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5"></div>
+        </div>
+    </div>
+
     <!-- Modal Transición Narrativa entre Niveles -->
     <div id="story-modal" class="fixed inset-0 z-40 hidden items-center justify-center bg-black/82 backdrop-blur-md p-3">
         <div class="modal-scroll glass-panel max-w-md w-full p-5 text-center">
@@ -416,9 +452,9 @@
             </p>
             <div class="grid grid-cols-2 gap-1.5 text-[10px] sm:text-xs text-amber-200/90 bg-black/35 rounded-xl p-2.5 mb-3.5 border border-pink-400/30 text-left">
                 <div>🕹️ <strong>PC:</strong> WASD + Mouse / ←→</div>
-                <div>📱 <strong>Móvil horizontal:</strong> Joystick + deslizar</div>
-                <div>👁️ <strong>V:</strong> 1ª / 3ª Persona</div>
-                <div>💾 <strong>Autoguardado:</strong> Tu progreso se guarda</div>
+                <div>⚡ <strong>Shift / X:</strong> Dash Felino y Sigilo</div>
+                <div>⚔️ <strong>Combate Activo:</strong> Ritmo, Parry y Combos</div>
+                <div>✨ <strong>Arte Cel-Shaded:</strong> Sombras y 8 Biomas</div>
             </div>
 
             <!-- Panel Continuar Partida Guardada -->

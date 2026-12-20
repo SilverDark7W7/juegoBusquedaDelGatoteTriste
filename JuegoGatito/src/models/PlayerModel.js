@@ -6,6 +6,47 @@ export const MAX_LIVES = 7;
 export const FOOD_CAP_NO_BACKPACK = 2;
 export const FOOD_CAP_WITH_BACKPACK = 10;
 
+export const PERKS_DATA = Object.freeze({
+  agile_paws: {
+    key: 'agile_paws',
+    emoji: '⚡',
+    name: 'Patitas Relámpago',
+    desc: '+15% velocidad al explorar y -30% enfriamiento de Dash Felino.',
+  },
+  warm_heart: {
+    key: 'warm_heart',
+    emoji: '💖',
+    name: 'Corazón Radiante',
+    desc: '+22 HP Máx inmediato y Ronroneo cura +20% adicional.',
+  },
+  sharp_timing: {
+    key: 'sharp_timing',
+    emoji: '🌟',
+    name: 'Ritmo Perfecto',
+    desc: '+12% Crítico y zona más amplia para Golpe/Bloqueo Perfecto.',
+  },
+  arcane_meow: {
+    key: 'arcane_meow',
+    emoji: '🔮',
+    name: 'Eco Arcano',
+    desc: '+16 MP Máx y +25% daño extra en Combos Emocionales.',
+  },
+  iron_purr: {
+    key: 'iron_purr',
+    emoji: '🛡️',
+    name: 'Escudo de Terciopelo',
+    desc: '+4 DEF y el Bloqueo Perfecto refleja un contraataque más fuerte.',
+  },
+  master_chef: {
+    key: 'master_chef',
+    emoji: '✨',
+    name: 'Sazón Estelar',
+    desc: 'Obtienes +2 Especias Mágicas y comer platillos llena +25% Vínculo.',
+  },
+});
+
+export const PERK_KEYS = Object.keys(PERKS_DATA);
+
 export const MOVES_DATA = Object.freeze({
   hug: {
     key: 'hug',
@@ -103,7 +144,20 @@ export class PlayerModel {
     };
 
     this.foods = { chocolate: 0, huevos: 0, atun: 0, lasana: 0 };
+    this.goldenFoods = { chocolate: 0, huevos: 0, atun: 0, lasana: 0 };
     this.cooked = { chocolate: false, huevos: false, atun: false, lasana: false };
+
+    this.bondGauge = 0;
+    this.spices = 0;
+    this.perks = [];
+    this.pendingPerkPoints = 0;
+
+    // Estado de movimiento/exploración activa
+    this.isCrouching = false;
+    this.dashCooldown = 0;
+    this.dashMaxCooldown = 1.9;
+    this.dashActiveTimer = 0;
+    this.brazierWarmthBonus = 0;
 
     this.hasKey = false;
     this.hasBow = false;
@@ -278,6 +332,10 @@ export class PlayerModel {
     this.pitch = 0;
     this.bobPhase = 0;
     this.stepAccum = 0;
+    this.isCrouching = false;
+    this.dashCooldown = 0;
+    this.dashActiveTimer = 0;
+    this.brazierWarmthBonus = 0;
     if (resetKey) this.hasKey = false;
     if (recoverRatio > 0) {
       this.hp = Math.min(this.maxHp, this.hp + Math.round(this.maxHp * recoverRatio));
@@ -351,13 +409,83 @@ export class PlayerModel {
       this.atk += 3;
       this.def += 1;
       this.restoreAllPp(false);
+      this.pendingPerkPoints += 1;
       leveledUp = true;
     }
     this.emitChange();
     return leveledUp;
   }
 
-  completeRecipe(recipeKey, { bonusPortion = false } = {}) {
+  hasPerk(perkKey) {
+    return this.perks.includes(perkKey);
+  }
+
+  getPerkChoices(count = 3, rng = Math.random) {
+    const available = PERK_KEYS.filter((k) => !this.perks.includes(k));
+    const pool = available.length >= count ? available : [...PERK_KEYS];
+    const copy = [...pool];
+    for (let i = copy.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    return copy.slice(0, count).map((k) => PERKS_DATA[k]);
+  }
+
+  applyPerk(perkKey) {
+    const perk = PERKS_DATA[perkKey];
+    if (!perk) return null;
+    if (!this.perks.includes(perkKey)) {
+      this.perks.push(perkKey);
+    }
+    if (this.pendingPerkPoints > 0) this.pendingPerkPoints -= 1;
+
+    if (perkKey === 'agile_paws') {
+      this.speed = Number((this.speed * 1.15).toFixed(2));
+      this.sprintSpeed = Number((this.sprintSpeed * 1.15).toFixed(2));
+      this.dashMaxCooldown = 1.3;
+    } else if (perkKey === 'warm_heart') {
+      this.maxHp += 22;
+      this.hp = Math.min(this.maxHp, this.hp + 22);
+    } else if (perkKey === 'sharp_timing') {
+      this.critChance = Math.min(0.65, this.critChance + 0.12);
+    } else if (perkKey === 'arcane_meow') {
+      this.maxMp += 16;
+      this.mp = Math.min(this.maxMp, this.mp + 16);
+    } else if (perkKey === 'iron_purr') {
+      this.def += 4;
+    } else if (perkKey === 'master_chef') {
+      this.spices += 2;
+    }
+
+    this.emitChange();
+    return perk;
+  }
+
+  addBond(amount) {
+    const before = this.bondGauge;
+    this.bondGauge = Math.max(0, Math.min(100, Math.round(this.bondGauge + amount)));
+    if (this.bondGauge !== before) this.emitChange();
+    return this.bondGauge;
+  }
+
+  spendBond() {
+    if (this.bondGauge < 100) return false;
+    this.bondGauge = 0;
+    this.emitChange();
+    return true;
+  }
+
+  addSpice(count = 1) {
+    this.spices += count;
+    this.emitChange();
+    return this.spices;
+  }
+
+  getEffectiveAtk() {
+    return this.atk + (this.brazierWarmthBonus || 0);
+  }
+
+  completeRecipe(recipeKey, { bonusPortion = false, useSpice = false } = {}) {
     const recipe = RECIPES_DATA[recipeKey];
     if (!recipe) return null;
 
@@ -369,6 +497,13 @@ export class PlayerModel {
 
     this.cooked[recipeKey] = true;
     this.foods[recipeKey] += added;
+
+    let madeGolden = false;
+    if (useSpice && this.spices > 0 && added > 0) {
+      this.spices -= 1;
+      this.goldenFoods[recipeKey] = (this.goldenFoods[recipeKey] || 0) + added;
+      madeGolden = true;
+    }
 
     if (firstTime) {
       const b = recipe.statBonus;
@@ -397,6 +532,7 @@ export class PlayerModel {
       portions: added,
       desiredPortions: desired,
       capped,
+      madeGolden,
       capacity: this.getMaxFoodCapacity(),
       totalFood: this.getTotalFoodCount(),
     };
@@ -406,13 +542,23 @@ export class PlayerModel {
     const recipe = RECIPES_DATA[recipeKey];
     if (!recipe || this.foods[recipeKey] <= 0) return null;
     this.foods[recipeKey] -= 1;
-    this.hp = Math.min(this.maxHp, this.hp + recipe.hp);
-    this.mp = Math.min(this.maxMp, this.mp + recipe.mp);
+    let wasGolden = false;
+    if ((this.goldenFoods[recipeKey] || 0) > 0) {
+      this.goldenFoods[recipeKey] -= 1;
+      wasGolden = true;
+    }
+    const mult = wasGolden ? 1.35 : 1.0;
+    this.hp = Math.min(this.maxHp, this.hp + Math.round(recipe.hp * mult));
+    this.mp = Math.min(this.maxMp, this.mp + Math.round(recipe.mp * mult));
     if (recipe.ppRestore) {
-      this.restorePp(recipe.ppRestore, recipe.ppMoves || null, false);
+      this.restorePp(recipe.ppRestore + (wasGolden ? 1 : 0), recipe.ppMoves || null, false);
+    }
+    const bondGain = (wasGolden ? 30 : 0) + (this.hasPerk('master_chef') ? 25 : 0);
+    if (bondGain > 0) {
+      this.bondGauge = Math.min(100, this.bondGauge + bondGain);
     }
     this.emitChange();
-    return recipe;
+    return { ...recipe, wasGolden };
   }
 
   grantRelic(reward) {
@@ -485,7 +631,12 @@ export class PlayerModel {
       critChance: this.critChance,
       pp: { ...this.pp },
       foods: { ...this.foods },
+      goldenFoods: { ...this.goldenFoods },
       cooked: { ...this.cooked },
+      bondGauge: this.bondGauge,
+      spices: this.spices,
+      perks: [...this.perks],
+      pendingPerkPoints: this.pendingPerkPoints,
       hasKey: this.hasKey,
       hasBow: this.hasBow,
       hasThread: this.hasThread,
@@ -531,12 +682,30 @@ export class PlayerModel {
       atun: data.foods?.atun ?? 0,
       lasana: data.foods?.lasana ?? 0,
     };
+    this.goldenFoods = {
+      chocolate: data.goldenFoods?.chocolate ?? 0,
+      huevos: data.goldenFoods?.huevos ?? 0,
+      atun: data.goldenFoods?.atun ?? 0,
+      lasana: data.goldenFoods?.lasana ?? 0,
+    };
     this.cooked = {
       chocolate: Boolean(data.cooked?.chocolate),
       huevos: Boolean(data.cooked?.huevos),
       atun: Boolean(data.cooked?.atun),
       lasana: Boolean(data.cooked?.lasana),
     };
+
+    this.bondGauge = Math.max(0, Math.min(100, data.bondGauge ?? 0));
+    this.spices = data.spices ?? 0;
+    this.perks = Array.isArray(data.perks) ? [...data.perks] : [];
+    this.pendingPerkPoints = data.pendingPerkPoints ?? 0;
+    this.speed = this.perks.includes('agile_paws') ? 7.13 : 6.2;
+    this.sprintSpeed = this.perks.includes('agile_paws') ? 9.2 : 8.0;
+    this.dashMaxCooldown = this.perks.includes('agile_paws') ? 1.3 : 1.9;
+    this.isCrouching = false;
+    this.dashCooldown = 0;
+    this.dashActiveTimer = 0;
+    this.brazierWarmthBonus = 0;
 
     this.hasKey = Boolean(data.hasKey);
     this.hasBow = Boolean(data.hasBow);

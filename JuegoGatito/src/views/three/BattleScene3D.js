@@ -2,6 +2,11 @@ import * as THREE from 'three';
 import { ENEMY_VISUALS } from '../../data/enemiesData.js';
 import { buildEnemyMesh, buildSusanaModel } from './ModelFactory.js';
 import { createGlowTexture } from './TextureFactory.js';
+import {
+  createStorybookSkyDome,
+  getSoftParticleTexture,
+  stylizeGroupToon,
+} from './ToonMaterials.js';
 
 const SUSANA_BASE = new THREE.Vector3(-2.15, 0, 2.05);
 const ENEMY_BASE = new THREE.Vector3(2.15, 0, -2.05);
@@ -55,6 +60,9 @@ export class BattleScene3D {
     this.enemySpotlight = null;
     this.hemiLight = null;
     this.moonMesh = null;
+    this.skyDome = null;
+    this.enemyWarmAura = null;
+    this.enemyShieldDome = null;
 
     this.buildArena();
     this.buildSusanaFighter();
@@ -66,16 +74,34 @@ export class BattleScene3D {
   }
 
   buildArena() {
-    this.hemiLight = new THREE.HemisphereLight(0xd2b8ff, 0x26163b, 0.95);
+    this.hemiLight = new THREE.HemisphereLight(0xe5d4ff, 0x3b2259, 1.08);
     this.scene.add(this.hemiLight);
 
-    const keyLight = new THREE.DirectionalLight(0xfff1dc, 1.05);
-    keyLight.position.set(6, 12, 8);
+    const keyLight = new THREE.DirectionalLight(0xfff4e0, 1.18);
+    keyLight.position.set(6, 14, 9);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.set(1024, 1024);
+    keyLight.shadow.camera.near = 2;
+    keyLight.shadow.camera.far = 40;
+    keyLight.shadow.camera.left = -10;
+    keyLight.shadow.camera.right = 10;
+    keyLight.shadow.camera.top = 10;
+    keyLight.shadow.camera.bottom = -10;
     this.scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight(0xff9ad0, 0.65);
+    const rimLight = new THREE.DirectionalLight(0xffa6d8, 0.72);
     rimLight.position.set(-8, 6, -8);
     this.scene.add(rimLight);
+
+    // Domo de cielo ilustrado para la arena de combate
+    this.skyDome = createStorybookSkyDome({
+      topColor: 0x160e38,
+      midColor: 0x311c63,
+      horizonColor: 0x70347d,
+      auroraColor: 0xffa6d8,
+      radius: 75,
+    });
+    this.scene.add(this.skyDome);
 
     const susanaLight = new THREE.PointLight(0xffd6ec, 1.4, 12);
     susanaLight.position.set(SUSANA_BASE.x, 2.8, SUSANA_BASE.z + 1.2);
@@ -195,7 +221,7 @@ export class BattleScene3D {
     moonHalo.position.copy(this.moonMesh.position);
     this.scene.add(moonHalo);
 
-    // Partículas ambientales flotantes
+    // Partículas ambientales flotantes con sprite suave de estrellas
     const count = 95;
     const geo = new THREE.BufferGeometry();
     const pos = new Float32Array(count * 3);
@@ -207,9 +233,26 @@ export class BattleScene3D {
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     this.ambientParticles = new THREE.Points(
       geo,
-      new THREE.PointsMaterial({ color: 0xffc2e2, size: 0.14, transparent: true, opacity: 0.8 })
+      new THREE.PointsMaterial({
+        color: 0xffd1eb,
+        size: 0.34,
+        map: getSoftParticleTexture('star'),
+        transparent: true,
+        opacity: 0.88,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      })
     );
     this.scene.add(this.ambientParticles);
+
+    // Estilizar toda la arena con Cel-Shading (Opción A)
+    stylizeGroupToon(this.scene, {
+      outlineColor: 0x170b2b,
+      outlineThickness: 0.035,
+      addOutlines: false,
+      castShadow: true,
+      receiveShadow: true,
+    });
   }
 
   buildSusanaFighter() {
@@ -298,6 +341,34 @@ export class BattleScene3D {
     this.enemyMesh.rotation.y = this.enemyBaseYaw;
     this.scene.add(this.enemyMesh);
 
+    // Ocultar cono de visión del mapa dentro de la arena de combate
+    if (this.enemyMesh.userData?.visionCone) this.enemyMesh.userData.visionCone.visible = false;
+    if (this.enemyMesh.userData?.alertSprite) this.enemyMesh.userData.alertSprite.visible = false;
+
+    // Aura cálida (Calidez / Vulnerable para combos emocionales)
+    this.enemyWarmAura = new THREE.Mesh(
+      new THREE.TorusGeometry(0.95, 0.055, 8, 26),
+      new THREE.MeshBasicMaterial({ color: 0xffa94d, transparent: true, opacity: 0.85 })
+    );
+    this.enemyWarmAura.rotation.x = Math.PI / 2;
+    this.enemyWarmAura.position.y = 0.32;
+    this.enemyWarmAura.visible = false;
+    this.enemyMesh.add(this.enemyWarmAura);
+
+    // Escudo de Fase 2 del Jefe
+    this.enemyShieldDome = new THREE.Mesh(
+      new THREE.IcosahedronGeometry(1.45, 1),
+      new THREE.MeshBasicMaterial({
+        color: 0xe879f9,
+        wireframe: true,
+        transparent: true,
+        opacity: 0.52,
+      })
+    );
+    this.enemyShieldDome.position.y = 1.45;
+    this.enemyShieldDome.visible = false;
+    this.enemyMesh.add(this.enemyShieldDome);
+
     // Aura de carga del enemigo (visible cuando enemyCharging)
     this.enemyChargeAura = new THREE.Mesh(
       new THREE.TorusGeometry(1.05, 0.07, 10, 28),
@@ -339,6 +410,18 @@ export class BattleScene3D {
     }
     if (this.enemyStunGroup) {
       this.enemyStunGroup.visible = Boolean(combatModel.enemyStunned);
+    }
+    if (this.enemyWarmAura) {
+      const hasMark = (combatModel.enemyWarmTurns || 0) > 0 || (combatModel.enemyVulnerableTurns || 0) > 0;
+      this.enemyWarmAura.visible = hasMark;
+      if (hasMark) {
+        this.enemyWarmAura.material.color.setHex(
+          (combatModel.enemyVulnerableTurns || 0) > 0 ? 0xf472b6 : 0xffa94d
+        );
+      }
+    }
+    if (this.enemyShieldDome) {
+      this.enemyShieldDome.visible = (combatModel.bossShieldCharges || 0) > 0;
     }
   }
 
@@ -439,6 +522,42 @@ export class BattleScene3D {
         new THREE.Vector3(-2.4, 2.45, 5.4),
         new THREE.Vector3(ENEMY_BASE.x, 1.5, ENEMY_BASE.z),
         0.8
+      );
+      return;
+    }
+
+    if (action === 'ultimate') {
+      this.susanaAnim = { type: 'cast', age: 0, duration: 0.85 };
+      this.spawnRing(SUSANA_BASE.x, 0.25, SUSANA_BASE.z, 0xffe478, 3.8, 0.85);
+      this.spawnRing(SUSANA_BASE.x, 0.9, SUSANA_BASE.z, 0xff8ed4, 3.2, 0.8);
+      this.spawnBurst(SUSANA_BASE.x, 1.0, SUSANA_BASE.z, 0xffe680, 26, true);
+      const start = new THREE.Vector3(SUSANA_BASE.x, 1.4, SUSANA_BASE.z);
+      const end = new THREE.Vector3(ENEMY_BASE.x, 1.75, ENEMY_BASE.z);
+      for (let i = 0; i < 6; i++) {
+        this.spawnProjectile({
+          start,
+          end,
+          delay: i * 0.055,
+          duration: 0.34,
+          color: i % 2 === 0 ? 0xffe885 : 0xff85cc,
+          arcHeight: 0.9 + (i % 3) * 0.45,
+          size: 0.24,
+          onArrive:
+            i === 4
+              ? () => {
+                  this.spawnBeam(ENEMY_BASE.x, ENEMY_BASE.z, 0xfff099, 0.85);
+                  this.spawnRing(ENEMY_BASE.x, 0.25, ENEMY_BASE.z, 0xff85cc, 5.4, 0.9);
+                  this.spawnRing(ENEMY_BASE.x, 1.4, ENEMY_BASE.z, 0xfff099, 4.2, 0.85);
+                  this.spawnBurst(ENEMY_BASE.x, 1.8, ENEMY_BASE.z, 0xffe885, 44);
+                  this.triggerEnemyHit(0xfff099, 0.42);
+                }
+              : null,
+        });
+      }
+      this.focusCamera(
+        new THREE.Vector3(-1.8, 3.2, 5.2),
+        new THREE.Vector3(ENEMY_BASE.x, 1.8, ENEMY_BASE.z),
+        1.1
       );
       return;
     }
@@ -991,5 +1110,20 @@ export class BattleScene3D {
     if (this.enemyStunGroup?.visible) {
       this.enemyStunGroup.rotation.y += dt * 3.8;
     }
+    if (this.enemyWarmAura?.visible) {
+      this.enemyWarmAura.rotation.z += dt * 3.0;
+    }
+    if (this.enemyShieldDome?.visible) {
+      this.enemyShieldDome.rotation.y += dt * 1.3;
+      this.enemyShieldDome.rotation.x += dt * 0.6;
+    }
+    if (this.skyDome?.userData?.uniforms) {
+      this.skyDome.userData.uniforms.uTime.value = now * 0.001;
+    }
+  }
+
+  playParryFlash(isPerfect = true) {
+    this.spawnRing(SUSANA_BASE.x, 0.8, SUSANA_BASE.z, isPerfect ? 0x7effd4 : 0x93c5fd, isPerfect ? 3.2 : 2.3, 0.55);
+    this.spawnBurst(SUSANA_BASE.x, 1.1, SUSANA_BASE.z, isPerfect ? 0xffe680 : 0x93c5fd, isPerfect ? 24 : 12, true);
   }
 }

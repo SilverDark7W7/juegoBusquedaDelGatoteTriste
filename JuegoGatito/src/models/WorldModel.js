@@ -84,6 +84,7 @@ export class WorldModel {
       ...(data.backpack && !this.backpackCollected
         ? [{ ...data.backpack, collected: false }]
         : []),
+      ...(data.spices || []).map((sp) => ({ ...sp, collected: false })),
       ...(data.magicProps || []).map((p) => ({ ...p })),
       { ...data.fountain },
       ...data.enemies.map((e, idx) => ({
@@ -99,6 +100,11 @@ export class WorldModel {
         walkPhase: idx * 0.9,
         isMoving: false,
         roamSpeed: 1.65 + data.index * 0.14,
+        aiState: 'patrol',
+        alertTimer: 0,
+        distractTimer: 0,
+        distractX: 0,
+        distractZ: 0,
       })),
       this.isFinalLevel
         ? { id: 'sadcat-main', type: 'sadcat', gx: data.goalCoords.gx, gz: data.goalCoords.gz }
@@ -282,7 +288,7 @@ export class WorldModel {
     const obj = this.objects.find((o) => o.id === id);
     if (!obj) return;
     if (obj.type === 'chest' || obj.type === 'secret_chest') obj.opened = true;
-    if (obj.type === 'letter') obj.collected = true;
+    if (obj.type === 'letter' || obj.type === 'spice') obj.collected = true;
     if (obj.type === 'backpack') {
       obj.collected = true;
       this.backpackCollected = true;
@@ -340,8 +346,76 @@ export class WorldModel {
     return gx >= this.doorCoords.gx - 0.45 && gz >= this.doorCoords.gz - 2.4;
   }
 
+  hasLineOfSight(ax, az, bx, bz) {
+    const dist = Math.hypot(bx - ax, bz - az);
+    const steps = Math.max(2, Math.ceil(dist / 1.1));
+    for (let i = 1; i < steps; i++) {
+      const t = i / steps;
+      const sx = ax + (bx - ax) * t;
+      const sz = az + (bz - az) * t;
+      if (this.isSolid(Math.round(sx / this.tileSize), Math.round(sz / this.tileSize))) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /**
+   * Eco del Maullido (F): revela objetos cercanos en el mapa, distrae enemigos cercanos
+   * y resuena cristales a distancia si estás en Caverna de Amatista.
+   */
+  triggerMeowSonar(px, pz) {
+    this.revealAt(px, pz, 2);
+    let revealedCount = 0;
+    let distractedCount = 0;
+    const resonatedCrystals = [];
+    const curBiome = this.getBiomeAt(px, pz)?.key;
+
+    for (const obj of this.objects) {
+      if (obj.opened || obj.collected || obj.defeated) continue;
+      const dist = Math.hypot(obj.wx - px, obj.wz - pz);
+
+      if (
+        (obj.type === 'chest' ||
+          obj.type === 'secret_chest' ||
+          obj.type === 'rune_switch' ||
+          obj.type === 'spice' ||
+          obj.type === 'backpack') &&
+        dist < 22
+      ) {
+        this.visited[obj.gz][obj.gx] = true;
+        revealedCount += 1;
+      }
+
+      if (obj.type === 'enemy' && !obj.isGuardian && !obj.isFinalBoss && dist < 13.5) {
+        obj.aiState = 'distracted';
+        obj.distractTimer = 3.6;
+        obj.distractX = px;
+        obj.distractZ = pz;
+        obj.alertTimer = 0;
+        distractedCount += 1;
+      }
+
+      if (curBiome === 'crystal_cavern' && obj.type === 'crystal' && !obj.activated && dist < 13) {
+        const res = this.activateMagicProp(obj.id);
+        if (res) resonatedCrystals.push(res);
+      }
+    }
+
+    // Encontrar objetivo prioritario para el rastro visual de estrellas 3D
+    const keyChest = this.objects.find((o) => o.type === 'chest' && o.reward === 'key' && !o.opened);
+    const guideTarget = keyChest
+      ? { x: keyChest.wx, z: keyChest.wz }
+      : { x: this.goalCoords.gx * this.tileSize, z: this.goalCoords.gz * this.tileSize };
+
+    return { revealedCount, distractedCount, resonatedCrystals, guideTarget };
+  }
+
   updateEnemies(dt, player, rng = Math.random) {
-    if (!dt || dt <= 0) return;
+    if (!dt || dt <= 0) return [];
+    const newlyAlerted = [];
+    const curBiomeKey = player ? this.getBiomeAt(player.x, player.z)?.key : 'garden';
+    const biomeVisionMult = curBiomeKey === 'mist' ? 0.65 : curBiomeKey === 'eclipse' ? 1.15 : 1.0;
 
     for (const obj of this.objects) {
       if (obj.type !== 'enemy' || obj.defeated) continue;
@@ -349,6 +423,7 @@ export class WorldModel {
       // Los guardianes y jefe final cuidan su cámara sellada
       if (obj.isGuardian || obj.isFinalBoss) {
         obj.isMoving = false;
+        obj.aiState = 'patrol';
         if (player) {
           obj.yaw = Math.atan2(player.x - obj.wx, player.z - obj.wz);
         }
@@ -357,31 +432,95 @@ export class WorldModel {
 
       if ((obj.fleeCooldown || 0) > 0) {
         obj.isMoving = false;
+        obj.aiState = 'patrol';
         continue;
       }
 
-      // Si Susana está cerca, el enemigo gira con sigilo y merodea hacia ella
       let chased = false;
-      if (player) {
+      let distracted = false;
+
+      if ((obj.distractTimer || 0) > 0) {
+        obj.distractTimer = Math.max(0, obj.distractTimer - dt);
+        if (obj.distractTimer > 0) {
+          distracted = true;
+          obj.aiState = 'distracted';
+          const dxD = obj.distractX - obj.wx;
+          const dzD = obj.distractZ - obj.wz;
+          const distD = Math.hypot(dxD, dzD);
+          if (distD > 1.4) {
+            obj.dirX = dxD / distD;
+            obj.dirZ = dzD / distD;
+            obj.pauseTimer = 0;
+          } else {
+            obj.isMoving = false;
+            continue;
+          }
+        } else {
+          obj.aiState = 'patrol';
+        }
+      }
+
+      // Detección por cono de visión + sigilo (agachado reduce radio a la mitad)
+      if (!distracted && player) {
         const dxP = player.x - obj.wx;
         const dzP = player.z - obj.wz;
         const distP = Math.hypot(dxP, dzP);
-        if (distP < 6.8 && distP > 1.2) {
+        const crouching = Boolean(player.isCrouching);
+        const visionRange = 7.4 * biomeVisionMult * (crouching ? 0.52 : 1.0);
+        const senseRange = crouching ? 1.35 : 2.35;
+
+        let seesPlayer = false;
+        if (distP < visionRange && distP > 0.6) {
+          const toX = dxP / distP;
+          const toZ = dzP / distP;
+          const faceX = Math.sin(obj.yaw || 0);
+          const faceZ = Math.cos(obj.yaw || 0);
+          const dot = toX * faceX + toZ * faceZ;
+          const inCone = dot > 0.32 || distP < senseRange;
+          if (inCone && this.hasLineOfSight(obj.wx, obj.wz, player.x, player.z)) {
+            seesPlayer = true;
+          }
+        }
+
+        if (seesPlayer) {
           const nx = dxP / distP;
           const nz = dzP / distP;
+          obj.yaw = Math.atan2(nx, nz);
+
+          if (obj.aiState === 'patrol') {
+            obj.aiState = 'alert';
+            obj.alertTimer = 0.42;
+            obj.isMoving = false;
+            newlyAlerted.push(obj);
+            continue;
+          }
+
+          if (obj.aiState === 'alert') {
+            obj.alertTimer = Math.max(0, (obj.alertTimer || 0) - dt);
+            obj.isMoving = false;
+            if (obj.alertTimer <= 0) {
+              obj.aiState = 'chase';
+            } else {
+              continue;
+            }
+          }
+
           const probeX = obj.wx + nx * 1.1;
           const probeZ = obj.wz + nz * 1.1;
           if (!this.collidesAt(probeX, probeZ, 0.52) && !this.isInsideExitChamber(probeX, probeZ)) {
             obj.dirX = nx;
             obj.dirZ = nz;
             obj.pauseTimer = 0;
-            obj.moveTimer = Math.max(obj.moveTimer, 0.4);
+            obj.moveTimer = Math.max(obj.moveTimer, 0.45);
             chased = true;
           }
+        } else if (obj.aiState === 'alert' || obj.aiState === 'chase') {
+          obj.aiState = 'patrol';
+          obj.alertTimer = 0;
         }
       }
 
-      if (!chased && obj.pauseTimer > 0) {
+      if (!chased && !distracted && obj.pauseTimer > 0) {
         obj.pauseTimer = Math.max(0, obj.pauseTimer - dt);
         obj.isMoving = false;
         if (obj.pauseTimer <= 0) {
@@ -393,7 +532,7 @@ export class WorldModel {
         continue;
       }
 
-      if (!chased && (obj.moveTimer <= 0 || (obj.dirX === 0 && obj.dirZ === 0))) {
+      if (!chased && !distracted && (obj.moveTimer <= 0 || (obj.dirX === 0 && obj.dirZ === 0))) {
         if (rng() < 0.35) {
           obj.pauseTimer = 0.55 + rng() * 1.1;
           obj.isMoving = false;
@@ -405,7 +544,8 @@ export class WorldModel {
         obj.moveTimer = 1.6 + rng() * 2.6;
       }
 
-      const speed = (obj.roamSpeed || 1.7) * (chased ? 1.12 : 1.0);
+      const speedMult = chased ? 1.26 : distracted ? 0.78 : 1.0;
+      const speed = (obj.roamSpeed || 1.7) * speedMult;
       const stepX = obj.dirX * speed * dt;
       const stepZ = obj.dirZ * speed * dt;
 
@@ -427,7 +567,7 @@ export class WorldModel {
       const movedDist = Math.hypot(movedX, movedZ);
       if (movedDist > 0.002) {
         obj.isMoving = true;
-        obj.walkPhase = (obj.walkPhase || 0) + dt * (chased ? 8.8 : 6.8);
+        obj.walkPhase = (obj.walkPhase || 0) + dt * (chased ? 9.6 : 6.8);
         obj.yaw = Math.atan2(movedX, movedZ);
         obj.gx = Math.max(1, Math.min(this.size - 2, Math.round(obj.wx / this.tileSize)));
         obj.gz = Math.max(1, Math.min(this.size - 2, Math.round(obj.wz / this.tileSize)));
@@ -440,10 +580,13 @@ export class WorldModel {
         obj.pauseTimer = 0.3 + rng() * 0.5;
       }
     }
+
+    return newlyAlerted;
   }
 
-  findNearby(px, pz, rescued = false) {
+  findNearby(px, pz, rescued = false, player = null) {
     let interactable = null;
+    const isDashing = (player?.dashActiveTimer || 0) > 0;
 
     if (
       this.isDoorClosed() &&
@@ -460,8 +603,20 @@ export class WorldModel {
       if (obj.opened || obj.defeated || obj.collected) continue;
       const dist = Math.hypot(px - obj.wx, pz - obj.wz);
 
-      if (obj.type === 'enemy' && dist < 2.2 && (obj.fleeCooldown || 0) <= 0) {
-        return { encounterEnemy: obj, interactable: null };
+      if (obj.type === 'enemy' && !isDashing && dist < 2.2 && (obj.fleeCooldown || 0) <= 0) {
+        // Verificar si Susana realizó una Emboscada Felina (por la espalda o mientras el rival estaba distraído)
+        let ambush = false;
+        if (!obj.isGuardian && !obj.isFinalBoss && dist > 0.05) {
+          const toPlayerX = (px - obj.wx) / dist;
+          const toPlayerZ = (pz - obj.wz) / dist;
+          const faceX = Math.sin(obj.yaw || 0);
+          const faceZ = Math.cos(obj.yaw || 0);
+          const dot = toPlayerX * faceX + toPlayerZ * faceZ;
+          if (dot < -0.15 || obj.aiState === 'distracted' || (Boolean(player?.isCrouching) && dot < 0.25)) {
+            ambush = true;
+          }
+        }
+        return { encounterEnemy: obj, ambush, interactable: null };
       }
 
       const canInteract =
@@ -470,6 +625,7 @@ export class WorldModel {
         obj.type === 'secret_chest' ||
         obj.type === 'backpack' ||
         obj.type === 'letter' ||
+        obj.type === 'spice' ||
         obj.type === 'fountain' ||
         obj.type === 'portal' ||
         (obj.type === 'crystal' && !obj.activated) ||
@@ -482,7 +638,7 @@ export class WorldModel {
       }
     }
 
-    return { encounterEnemy: null, interactable };
+    return { encounterEnemy: null, ambush: false, interactable };
   }
 
   getDirectionToSadCat(px, pz) {
@@ -529,6 +685,9 @@ export class WorldModel {
       collectedLetters: this.objects
         .filter((o) => o.type === 'letter' && o.collected)
         .map((o) => o.id),
+      collectedSpices: this.objects
+        .filter((o) => o.type === 'spice' && o.collected)
+        .map((o) => o.id),
       defeatedEnemies: this.objects
         .filter((o) => o.type === 'enemy' && o.defeated)
         .map((o) => o.id),
@@ -566,6 +725,7 @@ export class WorldModel {
     const openedSet = new Set(data.openedChests || []);
     const unlockedSecretSet = new Set(data.unlockedSecrets || []);
     const collectedSet = new Set(data.collectedLetters || []);
+    const spiceSet = new Set(data.collectedSpices || []);
     const defeatedSet = new Set(data.defeatedEnemies || []);
     const activatedSet = new Set(data.activatedProps || []);
 
@@ -577,6 +737,7 @@ export class WorldModel {
         obj.sealed = false;
       }
       if (obj.type === 'letter' && collectedSet.has(obj.id)) obj.collected = true;
+      if (obj.type === 'spice' && spiceSet.has(obj.id)) obj.collected = true;
       if (obj.type === 'backpack' && this.backpackCollected) obj.collected = true;
       if (obj.type === 'enemy' && defeatedSet.has(obj.id)) obj.defeated = true;
       if (obj.type === 'crystal' && activatedSet.has(obj.id)) obj.activated = true;

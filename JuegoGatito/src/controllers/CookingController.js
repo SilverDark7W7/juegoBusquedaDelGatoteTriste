@@ -62,8 +62,10 @@ export class CookingController {
     this.audio.playSfx('ding');
     this.scene3D?.syncCooking3D(snapshot, 'done');
 
+    const useSpice = (this.player.spices || 0) > 0;
     const result = this.player.completeRecipe(snapshot.recipeKey, {
       bonusPortion: snapshot.rating.bonusPortion,
+      useSpice,
     });
     if (!result) return;
 
@@ -82,9 +84,10 @@ export class CookingController {
         const capNote = result.capped
           ? ` (${result.totalFood}/${result.capacity} máx${this.player.hasBackpack ? '' : ' · ¡busca la 🎒 Mochila!'})`
           : '';
-        this.hud.showToast(`🍳 ¡Cocinaste ${result.recipe.name} (${snapshot.rating.stars})!${capNote}`);
+        const goldNote = result.madeGolden ? ' ✨¡DORADO con Especia Mágica!' : '';
+        this.hud.showToast(`🍳 ¡Cocinaste ${result.recipe.name} (${snapshot.rating.stars})!${goldNote}${capNote}`);
         this.hud.setLog(
-          `Susana preparó <strong>${result.recipe.name}</strong> (${snapshot.rating.title}) y guardó +${result.portions} porciones (${result.totalFood}/${result.capacity}).`
+          `Susana preparó <strong>${result.recipe.name}</strong>${goldNote} (${snapshot.rating.title}) y guardó +${result.portions} porciones (${result.totalFood}/${result.capacity}).`
         );
       },
     });
