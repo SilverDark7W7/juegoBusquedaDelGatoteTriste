@@ -153,6 +153,11 @@ export class PlayerModel {
     this.perks = [];
     this.pendingPerkPoints = 0;
 
+    // Sistema de hambre: si pasa mucho tiempo sin comer nada, puede desmayarse y perder 1 vida
+    this.timeSinceLastMeal = 0;
+    this.nextFaintThreshold = this.rollFaintThreshold();
+    this.hungerWarnStage = 0;
+
     // Estado de movimiento/exploración activa
     this.isCrouching = false;
     this.dashCooldown = 0;
@@ -276,6 +281,7 @@ export class PlayerModel {
     this.hp = this.maxHp;
     this.mp = this.maxMp;
     this.restoreAllPp(false);
+    this.resetHunger(false);
     if (spawn) {
       this.x = spawn.gx * TILE_SIZE;
       this.z = spawn.gz * TILE_SIZE;
@@ -495,6 +501,39 @@ export class PlayerModel {
     return true;
   }
 
+  rollFaintThreshold(rng = Math.random) {
+    // Entre 180s (3 min) y 270s (4.5 min) aleatorios sin probar bocado
+    return Math.round(180 + rng() * 90);
+  }
+
+  resetHunger(emit = true, rng = Math.random) {
+    this.timeSinceLastMeal = 0;
+    this.hungerWarnStage = 0;
+    this.nextFaintThreshold = this.rollFaintThreshold(rng);
+    if (emit) this.emitChange();
+  }
+
+  tickHunger(dt, rng = Math.random) {
+    if (!dt || dt <= 0) return { status: 'ok' };
+    this.timeSinceLastMeal = (this.timeSinceLastMeal || 0) + dt;
+    const threshold = this.nextFaintThreshold || 210;
+    const ratio = this.timeSinceLastMeal / threshold;
+
+    if (this.timeSinceLastMeal >= threshold) {
+      this.resetHunger(false, rng);
+      return { status: 'faint', ratio: 1 };
+    }
+    if (ratio >= 0.88 && this.hungerWarnStage < 2) {
+      this.hungerWarnStage = 2;
+      return { status: 'dizzy', ratio };
+    }
+    if (ratio >= 0.65 && this.hungerWarnStage < 1) {
+      this.hungerWarnStage = 1;
+      return { status: 'rumble', ratio };
+    }
+    return { status: 'ok', ratio };
+  }
+
   getEffectiveAtk() {
     return this.atk + (this.brazierWarmthBonus || 0);
   }
@@ -571,6 +610,7 @@ export class PlayerModel {
     if (bondGain > 0) {
       this.bondGauge = Math.min(100, this.bondGauge + bondGain);
     }
+    this.resetHunger(false);
     this.emitChange();
     return { ...recipe, wasGolden };
   }
@@ -650,6 +690,8 @@ export class PlayerModel {
       bondGauge: this.bondGauge,
       spices: this.spices,
       ak47Ammo: this.ak47Ammo,
+      timeSinceLastMeal: Math.round(this.timeSinceLastMeal || 0),
+      nextFaintThreshold: this.nextFaintThreshold || 210,
       perks: [...this.perks],
       pendingPerkPoints: this.pendingPerkPoints,
       hasKey: this.hasKey,
@@ -713,6 +755,14 @@ export class PlayerModel {
     this.bondGauge = Math.max(0, Math.min(100, data.bondGauge ?? 0));
     this.spices = data.spices ?? 0;
     this.ak47Ammo = Math.max(0, Math.min(3, data.ak47Ammo ?? 0));
+    this.timeSinceLastMeal = Math.max(0, data.timeSinceLastMeal ?? 0);
+    this.nextFaintThreshold = data.nextFaintThreshold ?? this.rollFaintThreshold();
+    this.hungerWarnStage =
+      this.timeSinceLastMeal / this.nextFaintThreshold >= 0.88
+        ? 2
+        : this.timeSinceLastMeal / this.nextFaintThreshold >= 0.65
+          ? 1
+          : 0;
     this.perks = Array.isArray(data.perks) ? [...data.perks] : [];
     this.pendingPerkPoints = data.pendingPerkPoints ?? 0;
     this.speed = this.perks.includes('agile_paws') ? 7.13 : 6.2;

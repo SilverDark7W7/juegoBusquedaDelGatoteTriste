@@ -624,19 +624,28 @@ export class ModalsView {
     this.reunionModal.classList.remove('flex');
   }
 
-  openDefeat({ hasSave = false, remainingLives = 0, maxLives = 7 } = {}) {
+  openDefeat({ hasSave = false, remainingLives = 0, maxLives = 7, reason = 'combat' } = {}) {
     const isGameOver = remainingLives <= 0;
+    const isHunger = reason === 'hunger';
 
-    if (this.defeatIcon) this.defeatIcon.textContent = isGameOver ? '💀🌙' : '😿💔';
+    if (this.defeatIcon) {
+      this.defeatIcon.textContent = isGameOver ? '💀🌙' : isHunger ? '😵‍💫🍲💔' : '😿💔';
+    }
     if (this.defeatTitle) {
       this.defeatTitle.textContent = isGameOver
         ? '¡Sin vidas restantes (0/7)!'
-        : `Perdiste 1 vida (❤️ ${remainingLives}/${maxLives})`;
+        : isHunger
+          ? `¡Susana se desmayó de hambre! (❤️ ${remainingLives}/${maxLives})`
+          : `Perdiste 1 vida (❤️ ${remainingLives}/${maxLives})`;
     }
     if (this.defeatDesc) {
       this.defeatDesc.innerHTML = isGameOver
-        ? 'Susana se quedó sin sus 7 vidas. <strong>Puedes retomar tu último guardado</strong> o comenzar una nueva aventura por caminos distintos.'
-        : `Las sombras vencieron a Susana, pero aún le quedan <strong>${remainingLives} de ${maxLives} vidas</strong>. Puedes recuperar fuerzas en la entrada de este reino o cargar tu último guardado.`;
+        ? isHunger
+          ? 'Susana pasó demasiado tiempo sin comer, se desmayó de golpe y se quedó sin sus 7 vidas. <strong>Puedes retomar tu último guardado</strong> o comenzar una nueva aventura.'
+          : 'Susana se quedó sin sus 7 vidas. <strong>Puedes retomar tu último guardado</strong> o comenzar una nueva aventura por caminos distintos.'
+        : isHunger
+          ? `¡De la nada le dio un bajón por no probar bocado en mucho tiempo! Aún te quedan <strong>${remainingLives} de ${maxLives} vidas</strong>. Recuerda cocinar y comer platillos de tu mochila <strong>[B]</strong> para que no vuelva a desmayarse.`
+          : `Las sombras vencieron a Susana, pero aún le quedan <strong>${remainingLives} de ${maxLives} vidas</strong>. Puedes recuperar fuerzas en la entrada de este reino o cargar tu último guardado.`;
     }
 
     if (this.btnReviveLife) {

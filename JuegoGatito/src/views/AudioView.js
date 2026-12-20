@@ -272,6 +272,17 @@ export class AudioView {
         this.tone(95, 28, 0.95, 'triangle', 0.12, 0.04);
         this.tone(520, 180, 0.65, 'sine', 0.06, 0.18);
         break;
+      case 'tummyRumble':
+        // Gruñidito cómico de pancita vacía
+        this.tone(135, 92, 0.16, 'triangle', 0.08, 0);
+        this.tone(110, 74, 0.22, 'sine', 0.075, 0.14);
+        break;
+      case 'faint':
+        // Sonido descendente de mareo y desmayo
+        [440, 370, 311, 247, 185].forEach((n, i) =>
+          this.tone(n, n * 0.86, 0.16, 'sine', 0.085, i * 0.085)
+        );
+        break;
       case 'fanfare':
         [523, 659, 784, 987, 1046, 1318, 1568].forEach((n, i) =>
           this.tone(n, n * 1.01, 0.44, 'triangle', 0.1, i * 0.14)

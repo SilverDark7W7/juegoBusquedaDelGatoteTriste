@@ -138,6 +138,7 @@ export class GameController {
       },
       onItemGet: (payload) => this.showZeldaItemGet(payload),
       onLevelUp: () => this.openPendingPerkChoice(),
+      onHungerFaint: () => this.handleHungerFaint(),
       onAutoSave: () => this.saveGame({ silent: true }),
     });
 
@@ -375,6 +376,22 @@ export class GameController {
     document.getElementById('btn-retry-load')?.addEventListener('click', () => {
       this.modals.closeDefeat();
       this.loadSavedGame();
+    });
+  }
+
+  handleHungerFaint() {
+    this.input.exitPointerLock();
+    this.input.clearInputs();
+    this.modals.closeOverlays();
+    this.audio.playSfx('faint');
+    const remainingLives = this.player.loseLife();
+    this.gameState.setPhase(GAME_PHASES.DEFEAT);
+    this.hud.setVisible(false);
+    this.modals.openDefeat({
+      hasSave: Boolean(this.saveModel.hasSave()),
+      remainingLives,
+      maxLives: this.player.maxLives,
+      reason: 'hunger',
     });
   }
 

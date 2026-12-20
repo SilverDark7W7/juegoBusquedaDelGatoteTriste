@@ -226,4 +226,24 @@ describe('Perks, Golden Spices, Enemy Vision AI, Dash & Ambush', () => {
     // Al 4to intento ya no quedan balas
     expect(combat.performPlayerMove('ak47', player, { rng: () => 0.5 }).outcome).toBe('invalid');
   });
+
+  it('triggers hunger warnings and fainting after going too long without eating, and resets timer when eating', () => {
+    const player = new PlayerModel(new EventBus());
+    player.nextFaintThreshold = 200;
+
+    expect(player.tickHunger(100).status).toBe('ok');
+    expect(player.tickHunger(35).status).toBe('rumble');
+    expect(player.tickHunger(45).status).toBe('dizzy');
+
+    // Comer cualquier platillo reinicia el contador de hambre
+    player.completeRecipe('chocolate');
+    player.consumeFood('chocolate');
+    expect(player.timeSinceLastMeal).toBe(0);
+    expect(player.hungerWarnStage).toBe(0);
+
+    // Si vuelve a pasar todo el umbral sin comer, se desmaya
+    player.nextFaintThreshold = 180;
+    expect(player.tickHunger(181).status).toBe('faint');
+    expect(player.timeSinceLastMeal).toBe(0);
+  });
 });

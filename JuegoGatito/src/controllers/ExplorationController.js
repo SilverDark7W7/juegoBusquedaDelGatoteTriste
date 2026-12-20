@@ -14,6 +14,7 @@ export class ExplorationController {
     onDashFx,
     onItemGet,
     onLevelUp,
+    onHungerFaint,
     onAutoSave,
   }) {
     this.gameState = gameState;
@@ -30,6 +31,7 @@ export class ExplorationController {
     this.onDashFx = onDashFx;
     this.onItemGet = onItemGet;
     this.onLevelUp = onLevelUp;
+    this.onHungerFaint = onHungerFaint;
     this.onAutoSave = onAutoSave;
 
     this.nearbyInteractable = null;
@@ -199,6 +201,24 @@ export class ExplorationController {
         if (this.player.mp < this.player.maxMp) this.player.restoreMp(1);
       } else if (curBiome?.key === 'star_library') {
         if (this.player.mp < this.player.maxMp) this.player.restoreMp(2);
+      }
+    }
+
+    // Reloj de pancita: si pasa mucho tiempo sin comer nada (y aún no terminó la historia), puede desmayarse
+    if (!this.gameState.rescued && this.player.tickHunger) {
+      const hunger = this.player.tickHunger(dt);
+      if (hunger.status === 'rumble') {
+        this.audio.playSfx('tummyRumble');
+        this.hud.showToast('😿 A Susana le gruñe la pancita… ¡come algo pronto!');
+        this.hud.setLog('😿 <em>Grrrr…</em> Hace rato que Susana no come nada. Abre tu <strong>Mochila [B]</strong> o busca un <strong>fogón 🍳</strong>.');
+      } else if (hunger.status === 'dizzy') {
+        this.audio.playSfx('tummyRumble');
+        this.hud.showToast('😵‍💫 ¡Susana se marea de hambre! Come algo antes de desmayarte.');
+        this.hud.setLog('😵‍💫 ¡A Susana le empieza a dar un bajón por no comer! Come cualquier platillo pronto.');
+      } else if (hunger.status === 'faint') {
+        this.resetVelocity();
+        this.onHungerFaint?.();
+        return false;
       }
     }
 
