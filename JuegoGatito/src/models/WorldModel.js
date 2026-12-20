@@ -1,6 +1,6 @@
 import { TILE_SIZE, TILE_TYPES } from '../data/mapData.js';
 import { createEnemyInstance } from '../data/enemiesData.js';
-import { getEquipmentForLevel } from '../data/equipmentData.js';
+import { getEquipmentForLevel, getScammerRareReward } from '../data/equipmentData.js';
 import {
   BIOME_META,
   createCampaignLevels,
@@ -1079,6 +1079,29 @@ export class WorldModel {
       targetType: target.type,
       targetName: target.type === 'fountain' ? 'la Fuente de los Recuerdos ⛲' : 'un Cofre del Tesoro 🎁',
     };
+  }
+
+  /**
+   * Resuelve el trato del Gato Estafador:
+   * - ~10% (probabilidad baja): te entrega un objeto raro (Raro / Épico / Legendario) de su saco
+   * - ~12%: cumple y te teletransporta junto a un cofre o fuente
+   * - ~36%: te teletransporta a una trampa cerca de enemigos
+   * - ~42%: estafa pura (se queda el pago y huye)
+   */
+  resolveScammerDeal({ levelIndex = this.levelIndex, ownedEquipment = [], rng = Math.random } = {}) {
+    const roll = rng();
+    if (roll >= 0.9) {
+      const item = getScammerRareReward(levelIndex, rng, ownedEquipment);
+      if (item) return { outcome: 'rare_item', item, dest: null };
+    }
+    if (roll >= 0.78) {
+      const dest = this.findScammerTeleportTarget('treasure', rng);
+      if (dest) return { outcome: 'treasure', item: null, dest };
+    } else if (roll >= 0.42) {
+      const dest = this.findScammerTeleportTarget('enemy', rng);
+      if (dest) return { outcome: 'enemy', item: null, dest };
+    }
+    return { outcome: 'scam', item: null, dest: null };
   }
 
   /**

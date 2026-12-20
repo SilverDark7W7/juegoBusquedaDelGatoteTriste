@@ -791,10 +791,10 @@ export class GameController {
         ? '❤️ Entregar 1 vida'
         : '💗 Dar un poco de energía (-15 HP)';
     const pitchText = askFood
-      ? '“¡Pssst, gatita de moño! ¡Te vi pasar! Dame solo <strong>1 platillo</strong> de tu mochila y te llevo por un <em>atajo VIP directo a cofres o fuentes mágicas</em>… ¡palabra de michi empresario!”'
+      ? '“¡Pssst, gatita de moño! ¡Te vi pasar! Dame solo <strong>1 platillo</strong> de tu mochila y te doy un <em>atajo VIP</em> o tal vez una <em>reliquia rara de mi saco secreto</em>… ¡palabra de michi empresario!”'
       : askLife
-        ? '“¡Oye guapa, ven acá! Préstame <strong>1 vidita ❤️</strong> y te llevo por un atajo secreto hacia tesoros y fuentes escondidas… ¡es un negociazo, confía en mí!”'
-        : '“¡Pssst, te vi! Dame un poquito de tu energía vital (<strong>-15 HP</strong>) y te llevo derechito a un cofre o una fuente legendaria… ¡trato hecho!”';
+        ? '“¡Oye guapa, ven acá! Préstame <strong>1 vidita ❤️</strong> y te llevo por un atajo secreto —o te suelto una <em>reliquia rara</em> de mi saco—… ¡es un negociazo, confía en mí!”'
+        : '“¡Pssst, te vi! Dame un poquito de tu energía vital (<strong>-15 HP</strong>) y te doy un atajo a tesoros o una <em>reliquia rara</em> de contrabando… ¡trato hecho!”';
 
     this.modals.openNpcEvent({
       badge: '🕶️ TRATO SOSPECHOSO 🕶️',
@@ -819,24 +819,39 @@ export class GameController {
               stolenMsg = '15 HP de energía';
             }
 
-            // 3 posibles resultados:
-            // - ~48%: estafa pura (se roba el pago y huye)
-            // - ~37%: te lleva por "atajo" directo hacia donde hay enemigos
-            // - ~15%: rara vez cumple y te lleva junto a un cofre o la fuente
-            const roll = Math.random();
-            let outcome = 'scam';
-            let dest = null;
-            if (roll >= 0.85) {
-              dest = this.world.findScammerTeleportTarget('treasure');
-              if (dest) outcome = 'treasure';
-            } else if (roll >= 0.48) {
-              dest = this.world.findScammerTeleportTarget('enemy');
-              if (dest) outcome = 'enemy';
-            }
+            // 4 posibles resultados (ver WorldModel.resolveScammerDeal):
+            // - ~10% (probabilidad baja): te suelta una reliquia rara (Raro/Épico/Legendario)
+            // - ~12%: cumple y te lleva junto a un cofre o la fuente
+            // - ~36%: te lleva por "atajo" directo hacia enemigos
+            // - ~42%: estafa pura (se roba el pago y huye)
+            const { outcome, item: rareItem, dest } = this.world.resolveScammerDeal({
+              ownedEquipment: this.player.ownedEquipment,
+            });
 
             this.world.triggerScammerFlee(catObj.id, this.player.x, this.player.z);
 
-            if (outcome === 'treasure' && dest) {
+            if (outcome === 'rare_item' && rareItem) {
+              const rm = RARITY_META[rareItem.rarity] || RARITY_META.rare;
+              const statsStr = formatEquipmentStats(rareItem);
+              const res = this.player.acquireEquipment(rareItem.id, { autoEquip: true });
+              this.scene3D.syncSusanaEquipment?.(this.player.equipped);
+              this.scene3D.spawnMagicBurst3D(this.player.x, 1.1, this.player.z, rm.glowHex, 30);
+              this.scene3D.spawnShockwaveRing3D(this.player.x, 0.08, this.player.z, rm.glowHex);
+              this.hud.showToast(
+                `💎😼 ¡BOTÍN RARO! El Gato Estafador te soltó [${rm.label}] ${rareItem.name} (${statsStr}).`
+              );
+              this.hud.setLog(
+                `💎😼 <strong>¡Golpe de suerte!</strong> El Gato Estafador cobró <strong>${stolenMsg}</strong>, pero esta vez te entregó <strong>[${rm.label}] ${rareItem.name}</strong> (${statsStr}) antes de salir corriendo.`
+              );
+              this.showZeldaItemGet({
+                badge: `BOTÍN DEL ESTAFADOR · ${rm.label.toUpperCase()}`,
+                icon: rareItem.slot === 'weapon' ? '⚔️' : rareItem.slot === 'armor' ? '🛡️' : '👑',
+                title: rareItem.name,
+                desc: `¡Milagro! Esta vez el Gato Estafador sacó una reliquia real de su saco: ${rareItem.desc}`,
+                effect: `[${rm.label}] ${statsStr} · ${res?.equippedNow ? 'Equipado en 3D' : 'En tu colección'}`,
+                buttonLabel: '¡Qué suerte!',
+              });
+            } else if (outcome === 'treasure' && dest) {
               this.player.x = dest.x;
               this.player.z = dest.z;
               this.exploration.resetVelocity();

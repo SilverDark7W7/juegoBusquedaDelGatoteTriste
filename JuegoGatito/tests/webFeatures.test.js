@@ -189,6 +189,25 @@ describe('Mejoras Web: 3 Ranuras, Ajustes, Bestiario, Logros y Enemigos', () => 
     });
     expect(npcRes.triggeredScammer?.id).toBe('scammer-sight-test');
 
+    // Probar que el Gato Estafador a veces da un objeto raro (Raro/Épico/Legendario) con probabilidad baja (~10%)
+    const scamRes = world.resolveScammerDeal({ rng: () => 0.2 });
+    expect(scamRes.outcome).toBe('scam');
+    expect(scamRes.item).toBeNull();
+
+    const rareSeq = [0.95, 0.5, 0.2];
+    let rareIdx = 0;
+    const rareRes = world.resolveScammerDeal({ rng: () => rareSeq[rareIdx++] ?? 0.5 });
+    expect(rareRes.outcome).toBe('rare_item');
+    expect(rareRes.item).toBeTruthy();
+    expect(['rare', 'epic', 'legendary']).toContain(rareRes.item.rarity);
+
+    let rareWins = 0;
+    for (let i = 0; i < 100; i++) {
+      const r = world.resolveScammerDeal({ rng: () => i / 100 });
+      if (r.outcome === 'rare_item') rareWins++;
+    }
+    expect(rareWins).toBe(10);
+
     // Probar 40 equipos visuales (10 por rareza: común, raro, épico, legendario)
     expect(EQUIPMENT_IDS).toHaveLength(40);
     for (const r of RARITY_KEYS) {

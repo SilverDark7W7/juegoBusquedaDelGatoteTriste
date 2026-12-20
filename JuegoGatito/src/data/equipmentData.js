@@ -179,6 +179,34 @@ export function getMerchantInventory(levelIndex = 0, rng = Math.random) {
   return picks;
 }
 
+/**
+ * Selecciona una reliquia rara (Raro, Épico o Legendario) del saco del Gato Estafador.
+ * Nunca entrega objetos Comunes.
+ */
+export function getScammerRareReward(levelIndex = 0, rng = Math.random, excludeIds = []) {
+  const depthBonus = Math.max(0, Math.min(14, levelIndex)) * 0.004;
+  const r = rng();
+  const forceRarity =
+    r < 0.08 + depthBonus * 0.5
+      ? 'legendary'
+      : r < 0.35 + depthBonus
+        ? 'epic'
+        : 'rare';
+  const exclude = new Set(excludeIds);
+  const preferred = EQUIPMENT_BY_RARITY[forceRarity]
+    .map((id) => EQUIPMENT_CATALOG[id])
+    .filter((it) => !exclude.has(it.id));
+  if (preferred.length > 0) {
+    return preferred[Math.floor(rng() * preferred.length)];
+  }
+  const highTierPool = ['legendary', 'epic', 'rare']
+    .flatMap((key) => EQUIPMENT_BY_RARITY[key])
+    .map((id) => EQUIPMENT_CATALOG[id]);
+  const unownedHigh = highTierPool.filter((it) => !exclude.has(it.id));
+  const pool = unownedHigh.length > 0 ? unownedHigh : highTierPool;
+  return pool[Math.floor(rng() * pool.length)];
+}
+
 export function formatEquipmentStats(item) {
   if (!item) return '';
   const parts = [];
