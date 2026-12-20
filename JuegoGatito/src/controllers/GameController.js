@@ -1,6 +1,8 @@
 import { GAME_PHASES } from '../models/GameStateModel.js';
 import { SettingsModel } from '../models/SettingsModel.js';
 import { ProgressModel } from '../models/ProgressModel.js';
+import { EQUIPMENT_CATALOG, RARITY_META, formatEquipmentStats } from '../data/equipmentData.js';
+import { refreshGameIcons } from '../views/ui/GameIcons.js';
 import { InputController } from './InputController.js';
 import { ExplorationController } from './ExplorationController.js';
 import { CombatController } from './CombatController.js';
@@ -173,6 +175,7 @@ export class GameController {
       },
       onScammerCatEvent: (catObj) => this.handleScammerCatEvent(catObj),
       onAddictCatEvent: (catObj) => this.handleAddictCatEvent(catObj),
+      onMerchantCatEvent: (catObj) => this.handleMerchantCatEvent(catObj),
       onAutoSave: () => this.saveGame({ silent: true }),
     });
 
@@ -220,6 +223,7 @@ export class GameController {
 
     this.bus.on('player:changed', () => {
       syncHud();
+      this.scene3D.syncSusanaEquipment?.(this.player.equipped);
       if (this.gameState.isStarted) {
         if (this.player.hasBackpack) this.unlockAchievement('backpack_hero');
         if (this.player.letters.length >= 10) this.unlockAchievement('letter_collector');
@@ -239,6 +243,9 @@ export class GameController {
     this.bus.on('world:objectRemoved', ({ id }) => {
       this.scene3D.removeObjectMesh(id);
       syncHud();
+    });
+    this.bus.on('world:objectAdded', ({ object }) => {
+      this.scene3D.addDynamicObjectMesh?.(object);
     });
     this.bus.on('world:magicActivated', ({ id, object }) => {
       this.scene3D.triggerMagicPropVisual(id, object);
@@ -330,8 +337,11 @@ export class GameController {
     const syncToolbarDrawer = () => {
       if (drawerEl) drawerEl.classList.toggle('is-collapsed', this._toolbarCollapsed);
       if (toggleToolbarBtn) {
-        toggleToolbarBtn.textContent = this._toolbarCollapsed ? '☰ Menú' : '✕ Menú';
+        toggleToolbarBtn.innerHTML = this._toolbarCollapsed
+          ? '<i data-lucide="menu" class="game-icon w-3.5 h-3.5"></i><span>Menú</span>'
+          : '<i data-lucide="x" class="game-icon w-3.5 h-3.5"></i><span>Cerrar</span>';
         toggleToolbarBtn.classList.toggle('active', !this._toolbarCollapsed);
+        refreshGameIcons(toggleToolbarBtn);
       }
     };
     this._setToolbarCollapsed = (collapsed) => {
@@ -356,6 +366,42 @@ export class GameController {
 
     document.getElementById('btn-toggle-hud-clean')?.addEventListener('click', () => {
       this.toggleHudCleanMode();
+    });
+
+    // Contraer/expandir panel de Susana (deja solo la vida y oculta todo lo de abajo)
+    const statsCardEl = document.getElementById('btn-open-stats');
+    const toggleStatsCardBtn = document.getElementById('btn-toggle-stats-card');
+    let savedStatsCompact = false;
+    try {
+      savedStatsCompact = localStorage.getItem('susana_stats_compact_v1') === '1';
+    } catch {
+      savedStatsCompact = false;
+    }
+    this._statsCardCompact = savedStatsCompact;
+    const syncStatsCardCompact = () => {
+      if (statsCardEl) statsCardEl.classList.toggle('is-compact', this._statsCardCompact);
+      if (toggleStatsCardBtn) {
+        toggleStatsCardBtn.innerHTML = this._statsCardCompact
+          ? '<i data-lucide="chevron-down" class="game-icon w-3 h-3"></i>'
+          : '<i data-lucide="chevron-up" class="game-icon w-3 h-3"></i>';
+        toggleStatsCardBtn.title = this._statsCardCompact
+          ? 'Expandir detalles de Susana'
+          : 'Dejar solo la vida';
+        toggleStatsCardBtn.classList.toggle('active', this._statsCardCompact);
+        refreshGameIcons(toggleStatsCardBtn);
+      }
+    };
+    syncStatsCardCompact();
+    toggleStatsCardBtn?.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      this._statsCardCompact = !this._statsCardCompact;
+      try {
+        localStorage.setItem('susana_stats_compact_v1', this._statsCardCompact ? '1' : '0');
+      } catch {
+        // Ignorar si storage está bloqueado
+      }
+      syncStatsCardCompact();
     });
 
     // Controles de Ajustes Web dentro del menú de Pausa
@@ -407,6 +453,43 @@ export class GameController {
       this.applySettings();
     });
 
+    // Editor de tamaño y posición de Joystick (mitad izquierda) y Botones Sigilo/Dash (mitad derecha)
+    const bindSettingSlider = (ids, key) => {
+      ids.forEach((id) => {
+        document.getElementById(id)?.addEventListener('input', (e) => {
+          this.settings.update({ [key]: Number(e.target.value) });
+          this.applyJoystickStyle();
+        });
+      });
+    };
+    bindSettingSlider(['set-joy-size', 'ctrl-joy-size', 'edit-joy-size'], 'joystickSize');
+    bindSettingSlider(['set-joy-x', 'ctrl-joy-x'], 'joystickOffsetX');
+    bindSettingSlider(['set-joy-y', 'ctrl-joy-y'], 'joystickOffsetY');
+    bindSettingSlider(['set-act-size', 'ctrl-act-size', 'edit-act-size'], 'actionBtnScale');
+
+    const resetHudLayout = () => {
+      this.settings.update({
+        joystickSize: 104,
+        joystickOffsetX: 0,
+        joystickOffsetY: 0,
+        actionBtnScale: 100,
+        actionOffsetX: 0,
+        actionOffsetY: 0,
+      });
+      this.applyJoystickStyle();
+      this.hud.showToast('🕹️ Joystick y botones restablecidos a su posición original.');
+    };
+    document.getElementById('btn-reset-joystick')?.addEventListener('click', resetHudLayout);
+    document.getElementById('btn-ctrl-reset-joystick')?.addEventListener('click', resetHudLayout);
+    document.getElementById('btn-edit-hud-reset')?.addEventListener('click', resetHudLayout);
+
+    // Modo interactivo de arrastre en pantalla (Izquierda = solo Joystick · Derecha = solo Sigilo/Dash)
+    this._editingHudLayout = false;
+    this.setupHudLayoutEditor();
+    document.getElementById('btn-pause-edit-hud')?.addEventListener('click', () => this.enterHudLayoutEditor());
+    document.getElementById('btn-ctrl-edit-hud')?.addEventListener('click', () => this.enterHudLayoutEditor());
+    document.getElementById('btn-edit-hud-done')?.addEventListener('click', () => this.exitHudLayoutEditor());
+
     // Importar guardado .json (desde Pantalla de Inicio o Pausa)
     const importInput = document.getElementById('import-save-input');
     const triggerImport = () => {
@@ -442,11 +525,7 @@ export class GameController {
       this.exploration.toggleCamera();
     });
 
-    document.getElementById('interact-prompt').addEventListener('click', () => {
-      this.exploration.interact();
-    });
-
-    document.getElementById('btn-interact-mobile').addEventListener('click', () => {
+    document.getElementById('interact-prompt')?.addEventListener('click', () => {
       this.exploration.interact();
     });
 
@@ -470,7 +549,8 @@ export class GameController {
       this.toggleBigMap();
     });
 
-    document.getElementById('btn-open-stats')?.addEventListener('click', () => {
+    document.getElementById('btn-open-stats')?.addEventListener('click', (e) => {
+      if (e.target.closest('#btn-toggle-stats-card')) return;
       this.toggleStats();
     });
 
@@ -596,6 +676,105 @@ export class GameController {
     });
   }
 
+  handleMerchantCatEvent(catObj) {
+    if (!catObj) return;
+    this.input.exitPointerLock();
+    this.input.clearInputs();
+    this.modals.closeOverlays();
+    this.gameState.setPhase(GAME_PHASES.REUNION);
+
+    const openShop = () => {
+      const totalFood = this.player.getTotalFoodCount();
+      const invIds = catObj.inventory || [];
+      const items = invIds.map((id) => EQUIPMENT_CATALOG[id]).filter(Boolean);
+
+      const eqSummary = ['weapon', 'armor', 'accessory']
+        .map((slot) => {
+          const it = this.player.equipped?.[slot] ? EQUIPMENT_CATALOG[this.player.equipped[slot]] : null;
+          if (!it) return `<span class="opacity-60">Vacío</span>`;
+          const rm = RARITY_META[it.rarity] || RARITY_META.common;
+          return `<span class="rarity-pill ${rm.badgeClass}">${rm.label}</span> <strong>${it.name}</strong>`;
+        })
+        .join(' · ');
+
+      const descHtml = `
+        <div class="space-y-1.5">
+          <p>“Joven viajera… llevo en mi mochila forastera reliquias <strong>Comunes, Raras, Épicas y Legendarias</strong>. Solo acepto comida casera.”</p>
+          <div class="text-[11px] text-amber-200 font-bold">Comidas disponibles: <strong>${totalFood}</strong></div>
+          <div class="text-[10px] text-emerald-200/95">Equipado: ${eqSummary}</div>
+        </div>
+      `;
+
+      const actions = items.map((item) => {
+        const rm = RARITY_META[item.rarity] || RARITY_META.common;
+        const owned = this.player.ownedEquipment.includes(item.id);
+        const equipped = this.player.equipped?.[item.slot] === item.id;
+        const canAfford = totalFood >= item.costFood;
+        const stats = formatEquipmentStats(item);
+        const label = equipped
+          ? `[${rm.label}] ${item.name} · Equipado`
+          : owned
+            ? `Equipar [${rm.label}] ${item.name} (${stats})`
+            : `[${rm.label}] ${item.name} (${stats}) · ${item.costFood} comida(s)`;
+
+        return {
+          label,
+          style: equipped
+            ? 'pad-btn opacity-75'
+            : canAfford || owned
+              ? item.rarity === 'legendary'
+                ? 'gold-btn ring-2 ring-yellow-200'
+                : 'gold-btn'
+              : 'pad-btn opacity-55',
+          onClick: () => {
+            if (equipped) {
+              this.gameState.setPhase(GAME_PHASES.EXPLORING);
+              return;
+            }
+            const res = this.player.buyEquipmentWithFood(item.id);
+            if (!res.ok) {
+              this.audio.playSfx('hit');
+              this.hud.showToast(`Necesitas ${res.need} comida(s) para ${item.name} (tienes ${res.have}).`);
+              setTimeout(() => openShop(), 50);
+              return;
+            }
+            this.scene3D.syncSusanaEquipment?.(this.player.equipped);
+            this.scene3D.spawnMagicBurst3D(this.player.x, 1.1, this.player.z, rm.glowHex, 24);
+            this.audio.playSfx('chest');
+            this.hud.showToast(
+              res.alreadyOwned
+                ? `Equipaste [${rm.label}] ${item.name} (${stats}).`
+                : `Compraste [${rm.label}] ${item.name} (${stats}).`
+            );
+            this.hud.setLog(
+              `Susana equipó <strong>[${rm.label}] ${item.name}</strong> (${stats}). ¡Visible en 3D!`
+            );
+            this.saveGame({ silent: true });
+            this.gameState.setPhase(GAME_PHASES.EXPLORING);
+          },
+        };
+      });
+
+      actions.push({
+        label: 'Seguir camino',
+        style: 'rose-btn',
+        onClick: () => {
+          this.gameState.setPhase(GAME_PHASES.EXPLORING);
+        },
+      });
+
+      this.modals.openNpcEvent({
+        badge: 'MERCADER FORASTERO · TRUEQUE POR COMIDA',
+        icon: '🧙‍♂️',
+        title: 'Gato Viejito Forastero',
+        desc: descHtml,
+        actions,
+      });
+    };
+
+    openShop();
+  }
+
   handleScammerCatEvent(catObj) {
     if (!catObj || catObj.resolved || catObj.fleeing) return;
     this.input.exitPointerLock();
@@ -612,10 +791,10 @@ export class GameController {
         ? '❤️ Entregar 1 vida'
         : '💗 Dar un poco de energía (-15 HP)';
     const pitchText = askFood
-      ? '“¡Pssst, gatita de moño! Dame solo <strong>1 platillo</strong> de tu mochila y te doy una <em>Reliquia Dorada Ultra Secreta</em>… ¡palabra de michi empresario!”'
+      ? '“¡Pssst, gatita de moño! ¡Te vi pasar! Dame solo <strong>1 platillo</strong> de tu mochila y te llevo por un <em>atajo VIP directo a cofres o fuentes mágicas</em>… ¡palabra de michi empresario!”'
       : askLife
-        ? '“¡Oye guapa! Préstame <strong>1 vidita ❤️</strong> y te entrego la llave maestra del Santuario… ¡es un negociazo, confía en mí!”'
-        : '“¡Pssst! Dame un poquito de tu energía vital (<strong>-15 HP</strong>) y te muestro un tesoro legendario… ¡trato hecho!”';
+        ? '“¡Oye guapa, ven acá! Préstame <strong>1 vidita ❤️</strong> y te llevo por un atajo secreto hacia tesoros y fuentes escondidas… ¡es un negociazo, confía en mí!”'
+        : '“¡Pssst, te vi! Dame un poquito de tu energía vital (<strong>-15 HP</strong>) y te llevo derechito a un cofre o una fuente legendaria… ¡trato hecho!”';
 
     this.modals.openNpcEvent({
       badge: '🕶️ TRATO SOSPECHOSO 🕶️',
@@ -628,7 +807,6 @@ export class GameController {
           style: 'gold-btn',
           onClick: () => {
             this.gameState.setPhase(GAME_PHASES.EXPLORING);
-            this.audio.playSfx('scamLaugh');
             let stolenMsg = '';
             if (askFood) {
               const rem = this.player.removeRandomFood(1);
@@ -640,12 +818,57 @@ export class GameController {
               this.player.takeDamage(Math.min(15, Math.max(1, this.player.hp - 1)));
               stolenMsg = '15 HP de energía';
             }
+
+            // 3 posibles resultados:
+            // - ~48%: estafa pura (se roba el pago y huye)
+            // - ~37%: te lleva por "atajo" directo hacia donde hay enemigos
+            // - ~15%: rara vez cumple y te lleva junto a un cofre o la fuente
+            const roll = Math.random();
+            let outcome = 'scam';
+            let dest = null;
+            if (roll >= 0.85) {
+              dest = this.world.findScammerTeleportTarget('treasure');
+              if (dest) outcome = 'treasure';
+            } else if (roll >= 0.48) {
+              dest = this.world.findScammerTeleportTarget('enemy');
+              if (dest) outcome = 'enemy';
+            }
+
             this.world.triggerScammerFlee(catObj.id, this.player.x, this.player.z);
-            this.scene3D.spawnMagicBurst3D(catObj.wx, 1.1, catObj.wz, 0xfacc15, 20);
-            this.hud.showToast(`🕶️💨 ¡TE ESTAFÓ! Huyó corriendo con ${stolenMsg} sin darte nada.`);
-            this.hud.setLog(
-              `😼💨 <strong>¡Estafa felina!</strong> El Gato Estafador se robó <strong>${stolenMsg}</strong> y salió corriendo riéndose por el pasillo.`
-            );
+
+            if (outcome === 'treasure' && dest) {
+              this.player.x = dest.x;
+              this.player.z = dest.z;
+              this.exploration.resetVelocity();
+              this.world.revealAt(dest.x, dest.z, 2);
+              this.audio.playSfx('discovery');
+              this.scene3D.spawnMagicBurst3D(dest.x, 1.1, dest.z, 0x7ef9ff, 26);
+              this.scene3D.spawnShockwaveRing3D(dest.x, 0.08, dest.z, 0xffe680);
+              this.hud.showToast(`✨😸 ¡MILAGRO! Por una vez cumplió: te llevó directo a ${dest.targetName}.`);
+              this.hud.setLog(
+                `✨😸 <strong>¡Suerte rara!</strong> El Gato Estafador cobró <strong>${stolenMsg}</strong>, pero esta vez sí te llevó directo junto a <strong>${dest.targetName}</strong>.`
+              );
+            } else if (outcome === 'enemy' && dest) {
+              this.player.x = dest.x;
+              this.player.z = dest.z;
+              this.exploration.resetVelocity();
+              this.world.revealAt(dest.x, dest.z, 1);
+              this.audio.playSfx('scamLaugh');
+              this.scene3D.spawnMagicBurst3D(dest.x, 1.1, dest.z, 0xff4d79, 24);
+              this.scene3D.spawnShockwaveRing3D(dest.x, 0.08, dest.z, 0xfacc15);
+              this.hud.showToast(`😈💨 ¡TRAMPA! Te quitó ${stolenMsg} y te dejó donde están los enemigos (${dest.targetName}).`);
+              this.hud.setLog(
+                `😈💨 <strong>¡Atajo trampa!</strong> El Gato Estafador cobró <strong>${stolenMsg}</strong> y te soltó cerca de <strong>${dest.targetName}</strong> mientras salía riéndose.`
+              );
+            } else {
+              this.audio.playSfx('scamLaugh');
+              this.scene3D.spawnMagicBurst3D(catObj.wx, 1.1, catObj.wz, 0xfacc15, 20);
+              this.hud.showToast(`🕶️💨 ¡TE ESTAFÓ! Huyó corriendo con ${stolenMsg} sin darte nada.`);
+              this.hud.setLog(
+                `😼💨 <strong>¡Estafa felina!</strong> El Gato Estafador se robó <strong>${stolenMsg}</strong> y salió corriendo riéndose por el pasillo.`
+              );
+            }
+
             this.saveGame({ silent: true });
           },
         },
@@ -826,8 +1049,11 @@ export class GameController {
     document.body.classList.toggle('hud-minimal', this._hudCleanMode);
     const btn = document.getElementById('btn-toggle-hud-clean');
     if (btn) {
-      btn.textContent = this._hudCleanMode ? '👁️ Mostrar' : '🙈 HUD';
+      btn.innerHTML = this._hudCleanMode
+        ? '<i data-lucide="eye" class="game-icon w-3.5 h-3.5"></i><span>Ver</span>'
+        : '<i data-lucide="eye-off" class="game-icon w-3.5 h-3.5"></i><span>HUD</span>';
       btn.classList.toggle('active', this._hudCleanMode);
+      refreshGameIcons(btn);
     }
     if (this._hudCleanMode) {
       this._setToolbarCollapsed?.(true);
@@ -874,6 +1100,129 @@ export class GameController {
     });
   }
 
+  applyJoystickStyle() {
+    const size = this.settings.get('joystickSize') ?? 104;
+    const ox = this.settings.get('joystickOffsetX') ?? 0;
+    const oy = this.settings.get('joystickOffsetY') ?? 0;
+    const actScale = this.settings.get('actionBtnScale') ?? 100;
+    const actX = this.settings.get('actionOffsetX') ?? 0;
+    const actY = this.settings.get('actionOffsetY') ?? 0;
+    const root = document.documentElement;
+    if (root) {
+      root.style.setProperty('--joy-size', `${size}px`);
+      root.style.setProperty('--joy-offset-x', `${ox}px`);
+      root.style.setProperty('--joy-offset-y', `${oy}px`);
+      root.style.setProperty('--action-scale', `${(actScale / 100).toFixed(2)}`);
+      root.style.setProperty('--action-offset-x', `${actX}px`);
+      root.style.setProperty('--action-offset-y', `${actY}px`);
+    }
+    const syncPair = (sliderIds, labelIds, val, unit = 'px') => {
+      sliderIds.forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.value = String(val);
+      });
+      labelIds.forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = `${val}${unit}`;
+      });
+    };
+    syncPair(['set-joy-size', 'ctrl-joy-size', 'edit-joy-size'], ['set-joy-size-val', 'ctrl-joy-size-val', 'edit-joy-size-val'], size);
+    syncPair(['set-joy-x', 'ctrl-joy-x'], ['set-joy-x-val', 'ctrl-joy-x-val'], ox);
+    syncPair(['set-joy-y', 'ctrl-joy-y'], ['set-joy-y-val', 'ctrl-joy-y-val'], oy);
+    syncPair(['set-act-size', 'ctrl-act-size', 'edit-act-size'], ['set-act-size-val', 'ctrl-act-size-val', 'edit-act-size-val'], actScale, '%');
+  }
+
+  enterHudLayoutEditor() {
+    this.modals.closeOverlays();
+    this._editingHudLayout = true;
+    document.body.classList.add('hud-editing-controls');
+    const overlay = document.getElementById('hud-layout-editor');
+    if (overlay) overlay.classList.remove('hidden');
+    this.applyJoystickStyle();
+  }
+
+  exitHudLayoutEditor() {
+    this._editingHudLayout = false;
+    document.body.classList.remove('hud-editing-controls');
+    const overlay = document.getElementById('hud-layout-editor');
+    if (overlay) overlay.classList.add('hidden');
+    this.hud.showToast('✅ Posición y tamaño de controles guardados.');
+  }
+
+  setupHudLayoutEditor() {
+    const joyWrap = document.getElementById('joystick-wrap');
+    const actWrap = document.getElementById('hud-action-buttons');
+
+    const attachDrag = (el, side) => {
+      if (!el) return;
+      let dragging = false;
+      let startX = 0;
+      let startY = 0;
+      let baseOx = 0;
+      let baseOy = 0;
+      let activePtr = null;
+
+      el.addEventListener(
+        'pointerdown',
+        (e) => {
+          if (!this._editingHudLayout) return;
+          e.preventDefault();
+          e.stopPropagation();
+          dragging = true;
+          activePtr = e.pointerId;
+          startX = e.clientX;
+          startY = e.clientY;
+          baseOx = side === 'left' ? this.settings.get('joystickOffsetX') || 0 : this.settings.get('actionOffsetX') || 0;
+          baseOy = side === 'left' ? this.settings.get('joystickOffsetY') || 0 : this.settings.get('actionOffsetY') || 0;
+          el.setPointerCapture?.(e.pointerId);
+        },
+        true
+      );
+
+      el.addEventListener(
+        'pointermove',
+        (e) => {
+          if (!dragging || !this._editingHudLayout || e.pointerId !== activePtr) return;
+          e.preventDefault();
+          e.stopPropagation();
+          const dx = e.clientX - startX;
+          const dy = startY - e.clientY; // arriba es positivo
+          const vw = window.innerWidth || 800;
+          const vh = window.innerHeight || 400;
+          const rect = el.getBoundingClientRect();
+          const maxVert = Math.max(40, Math.min(220, Math.round(vh - rect.height - 76)));
+
+          if (side === 'left') {
+            // Restringir estrictamente a la MITAD IZQUIERDA (0 .. 50% del ancho)
+            const maxLeftX = Math.max(0, Math.min(240, Math.round(vw * 0.5 - rect.width - 20)));
+            const nx = Math.max(0, Math.min(maxLeftX, Math.round(baseOx + dx)));
+            const ny = Math.max(0, Math.min(maxVert, Math.round(baseOy + dy)));
+            this.settings.update({ joystickOffsetX: nx, joystickOffsetY: ny });
+          } else {
+            // Restringir estrictamente a la MITAD DERECHA (50% .. 100% del ancho)
+            const maxRightInward = Math.max(0, Math.min(240, Math.round(vw * 0.5 - rect.width - 20)));
+            const nx = Math.max(-maxRightInward, Math.min(0, Math.round(baseOx + dx)));
+            const ny = Math.max(0, Math.min(maxVert, Math.round(baseOy + dy)));
+            this.settings.update({ actionOffsetX: nx, actionOffsetY: ny });
+          }
+          this.applyJoystickStyle();
+        },
+        true
+      );
+
+      const endDrag = (e) => {
+        if (!dragging || e.pointerId !== activePtr) return;
+        dragging = false;
+        activePtr = null;
+      };
+      el.addEventListener('pointerup', endDrag, true);
+      el.addEventListener('pointercancel', endDrag, true);
+    };
+
+    attachDrag(joyWrap, 'left');
+    attachDrag(actWrap, 'right');
+  }
+
   applySettings() {
     const s = this.settings.getAll();
     this.audio.setMusicVolume(s.musicVolume);
@@ -885,6 +1234,7 @@ export class GameController {
 
     document.body.classList.remove('touch-auto', 'touch-always', 'touch-hidden');
     document.body.classList.add(`touch-${s.showTouchControls || 'auto'}`);
+    this.applyJoystickStyle();
 
     this.scene3D.bloomEnabled = s.quality === 'low' ? false : Boolean(s.bloom);
     this.scene3D.setQuality(s.quality);
@@ -1024,6 +1374,7 @@ export class GameController {
   }
 
   init() {
+    refreshGameIcons();
     this.applySettings();
     this.world.reset();
     this.player.reset();

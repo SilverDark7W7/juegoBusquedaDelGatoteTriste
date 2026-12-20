@@ -14,6 +14,18 @@ const SUPER_EFFECTIVE_MAP = {
     'sobrepensar',
     'herida_pasado',
     'gata_salvaje',
+    'melancolia',
+    'susurro',
+    'impaciencia',
+    'olvido',
+    'tristeza',
+    'comparacion',
+    'abandono',
+    'caos_mental',
+    'gata_celosa',
+    'gata_reina',
+    'gata_siamesa',
+    'gata_rockera',
   ]),
   trust: new Set([
     'miedo',
@@ -29,6 +41,19 @@ const SUPER_EFFECTIVE_MAP = {
     'apego_ansioso',
     'miedo_fallar',
     'autosabotaje',
+    'ansiedad',
+    'frialdad',
+    'pesadilla',
+    'egoismo',
+    'enojo_sordo',
+    'desilusion',
+    'orgullo_herido',
+    'vacio_nocturno',
+    'temor_silente',
+    'gata_sombra',
+    'gata_bruja',
+    'gata_pirata',
+    'gata_fantasma',
   ]),
 };
 
@@ -41,6 +66,12 @@ const CHARGER_ENEMIES = new Set([
   'herida_pasado',
   'autosabotaje',
   'gata_salvaje',
+  'pesadilla',
+  'egoismo',
+  'enojo_sordo',
+  'orgullo_herido',
+  'gata_pirata',
+  'gata_rockera',
 ]);
 const SILENCER_ENEMIES = new Set([
   'silencio',
@@ -49,6 +80,11 @@ const SILENCER_ENEMIES = new Set([
   'luz_mafiosa',
   'apego_ansioso',
   'miedo_fallar',
+  'susurro',
+  'comparacion',
+  'vacio_nocturno',
+  'temor_silente',
+  'gata_bruja',
 ]);
 const DRAINER_ENEMIES = new Set([
   'desvelo',
@@ -56,6 +92,12 @@ const DRAINER_ENEMIES = new Set([
   'culpa',
   'celos_retrospectivos',
   'sobrepensar',
+  'ansiedad',
+  'olvido',
+  'abandono',
+  'caos_mental',
+  'gata_siamesa',
+  'gata_fantasma',
 ]);
 
 /**
@@ -422,7 +464,8 @@ export class CombatModel {
       };
     }
 
-    const critChance = player.critChance + (this.susanaCritBuffTurns > 0 ? 0.35 : 0);
+    const baseCrit = player.getEffectiveCritChance ? player.getEffectiveCritChance() : player.critChance;
+    const critChance = baseCrit + (this.susanaCritBuffTurns > 0 ? 0.35 : 0);
 
     if (action === 'struggle') {
       const accuracy = 95;
@@ -797,8 +840,9 @@ export class CombatModel {
           logHtml: `${prefixHtml} ${enemyLogHtml}`,
         };
       }
+      const pDef = player.getEffectiveDef ? player.getEffectiveDef() : player.def;
       const heavyRaw = Math.round(
-        (baseAtk * 1.65 - Math.floor(player.def * 0.42) + variance) *
+        (baseAtk * 1.65 - Math.floor(pDef * 0.42) + variance) *
           (hadShield ? 0.55 : 1) *
           parryMult
       );
@@ -844,8 +888,9 @@ export class CombatModel {
       }
 
       if (SILENCER_ENEMIES.has(this.enemy.key)) {
+        const pDef = player.getEffectiveDef ? player.getEffectiveDef() : player.def;
         const raw = Math.round(
-          (baseAtk * 0.85 - Math.floor(player.def * 0.42) + variance) *
+          (baseAtk * 0.85 - Math.floor(pDef * 0.42) + variance) *
             (hadShield ? 0.6 : 1) *
             parryMult
         );
@@ -876,8 +921,9 @@ export class CombatModel {
       }
 
       if (DRAINER_ENEMIES.has(this.enemy.key)) {
+        const pDef = player.getEffectiveDef ? player.getEffectiveDef() : player.def;
         const raw = Math.round(
-          (baseAtk * 0.9 - Math.floor(player.def * 0.42) + variance) *
+          (baseAtk * 0.9 - Math.floor(pDef * 0.42) + variance) *
             (hadShield ? 0.6 : 1) *
             parryMult
         );
@@ -926,7 +972,8 @@ export class CombatModel {
       };
     }
 
-    let rawDamage = baseAtk - Math.floor(player.def * 0.42) + variance;
+    const pDef = player.getEffectiveDef ? player.getEffectiveDef() : player.def;
+    let rawDamage = baseAtk - Math.floor(pDef * 0.42) + variance;
     if (hadShield) rawDamage = Math.round(rawDamage * 0.58);
     rawDamage = Math.round(rawDamage * parryMult);
 

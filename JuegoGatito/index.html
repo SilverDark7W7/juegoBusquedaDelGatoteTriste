@@ -35,50 +35,53 @@
     <div id="poison-vignette" class="poison-vignette fixed inset-0 z-[5] pointer-events-none opacity-0 transition-opacity duration-300"></div>
     <div id="dash-flash" class="dash-flash fixed inset-0 z-[6] pointer-events-none opacity-0 transition-opacity duration-200"></div>
 
-    <!-- Banner grande superior al descubrir un lugar / bioma nuevo (estilo Zelda) -->
-    <div id="area-discovery-banner" class="fixed top-12 sm:top-14 left-1/2 -translate-x-1/2 z-[45] pointer-events-none hidden flex-col items-center text-center w-[92%] max-w-2xl px-4">
-        <div id="area-banner-eyebrow" class="text-[10px] sm:text-xs uppercase tracking-[0.28em] text-amber-200/90 font-bold mb-1 drop-shadow-[0_2px_6px_rgba(0,0,0,0.9)]">
+    <!-- Banner grande superior al descubrir un lugar / bioma nuevo (centrado perfecto en PC y móvil) -->
+    <div id="area-discovery-banner" class="fixed top-12 sm:top-14 inset-x-0 mx-auto z-[45] pointer-events-none hidden flex-col items-center text-center w-[92vw] max-w-xl px-3">
+        <div id="area-banner-eyebrow" class="text-[9px] sm:text-xs uppercase tracking-[0.22em] text-amber-200 font-extrabold mb-1 px-2.5 py-0.5 rounded-full bg-[#120826]/75 border border-amber-300/35 drop-shadow-[0_2px_6px_rgba(0,0,0,0.9)]">
             ✦ ZONA DESCUBIERTA ✦
         </div>
-        <div class="flex items-center justify-center gap-3 w-full">
-            <span class="area-rule flex-1 max-w-[110px]"></span>
-            <h2 id="area-banner-title" class="font-display text-2xl sm:text-4xl font-black text-amber-100 tracking-wide drop-shadow-[0_4px_16px_rgba(0,0,0,0.95)]">
+        <div class="flex items-center justify-center gap-2 sm:gap-3 w-full">
+            <span class="area-rule flex-1 max-w-[70px] sm:max-w-[110px]"></span>
+            <h2 id="area-banner-title" class="font-display text-xl sm:text-4xl font-black text-amber-100 tracking-wide leading-tight drop-shadow-[0_4px_16px_rgba(0,0,0,0.95)]">
                 Jardín Lunar
             </h2>
-            <span class="area-rule flex-1 max-w-[110px]"></span>
+            <span class="area-rule flex-1 max-w-[70px] sm:max-w-[110px]"></span>
         </div>
-        <p id="area-banner-subtitle" class="text-xs sm:text-sm font-semibold text-pink-100/95 mt-1 px-3.5 py-0.5 rounded-full bg-[#120826]/75 border border-amber-300/40 drop-shadow-[0_2px_8px_rgba(0,0,0,0.85)]">
+        <p id="area-banner-subtitle" class="text-[11px] sm:text-sm font-semibold text-pink-100 mt-1 px-3 py-1 rounded-xl bg-[#120826]/88 border border-amber-300/50 drop-shadow-[0_2px_8px_rgba(0,0,0,0.85)] max-w-full leading-snug">
             Brisa equilibrada bajo la luna
         </p>
     </div>
 
-    <!-- Notificaciones Toast -->
-    <div id="toast-container" class="fixed top-3 left-1/2 -translate-x-1/2 z-50 pointer-events-none flex flex-col items-center gap-1.5 w-[90%] max-w-md"></div>
+    <!-- Notificaciones Toast (centradas matemáticamente en PC y móvil) -->
+    <div id="toast-container" class="fixed top-2.5 sm:top-3 inset-x-0 mx-auto z-50 pointer-events-none flex flex-col items-center gap-1.5 w-[92vw] max-w-md px-1"></div>
 
     <!-- HUD Principal -->
     <div id="hud" class="hud-safe fixed inset-0 pointer-events-none z-10 hidden flex-col justify-between p-2 sm:p-3.5">
         <!-- Fila Superior -->
         <div class="flex justify-between items-start gap-2">
-            <!-- Panel de Susana (clic para abrir perfil completo) -->
+            <!-- Panel de Susana (clic para abrir perfil completo; botón ▴/▾ para contraer y dejar solo la vida) -->
             <div id="btn-open-stats" role="button" tabindex="0" title="Toca para ver perfil, estadísticas, PP y mochila de Susana (P)" class="hud-hideable hud-stats-card glass-panel p-2.5 sm:p-3 w-52 sm:w-72 pointer-events-auto cursor-pointer hover:brightness-110 hover:border-amber-200/90 transition-all group">
-                <div class="flex items-center gap-2 mb-1.5">
+                <div class="hud-stats-header flex items-center gap-2 mb-1.5">
                     <div id="hud-susana-portrait" class="w-10 h-10 rounded-full bg-indigo-950/90 border-2 border-pink-300/85 shadow-[0_0_12px_rgba(244,114,182,0.35)] flex items-center justify-center shrink-0 overflow-hidden"></div>
                     <div class="min-w-0 flex-1">
                         <div class="flex items-center justify-between gap-1">
-                            <span class="font-title font-bold text-amber-200 text-xs sm:text-sm leading-none tracking-wide">Susana</span>
-                            <span class="text-[9px] font-extrabold text-rose-100 bg-rose-950/80 border border-rose-400/55 px-1.5 py-0.5 rounded-full shadow-inner">❤️<span id="ui-lives">7</span>/7</span>
+                            <span class="font-title font-bold text-amber-200 text-xs sm:text-sm leading-none tracking-wide truncate">Susana</span>
+                            <div class="flex items-center gap-1 shrink-0">
+                                <span class="inline-flex items-center gap-0.5 text-[9px] font-extrabold text-rose-100 bg-rose-950/80 border border-rose-400/55 px-1.5 py-0.5 rounded-full shadow-inner"><i data-lucide="heart" class="game-icon w-2.5 h-2.5 text-rose-400 fill-rose-400"></i><span id="ui-lives">7</span>/7</span>
+                                <button id="btn-toggle-stats-card" type="button" title="Contraer / expandir panel" aria-label="Contraer panel de Susana" class="pad-btn px-1 py-0.5 text-[10px] leading-none font-extrabold text-amber-200 border-amber-300/65 inline-flex items-center"><i data-lucide="chevron-up" class="game-icon w-3 h-3"></i></button>
+                            </div>
                         </div>
-                        <div class="text-[10px] text-pink-200/95 mt-0.5 flex items-center justify-between gap-1">
-                            <span class="font-bold">Nv.<span id="ui-level">1</span> · ⚔️<span id="ui-atk">11</span> · 🛡️<span id="ui-def">3</span></span>
+                        <div class="hud-stats-subrow text-[10px] text-pink-200/95 mt-0.5 flex items-center justify-between gap-1">
+                            <span class="font-bold inline-flex items-center gap-1">Nv.<span id="ui-level">1</span> · <i data-lucide="swords" class="game-icon w-2.5 h-2.5 text-amber-300"></i><span id="ui-atk">11</span> · <i data-lucide="shield" class="game-icon w-2.5 h-2.5 text-sky-300"></i><span id="ui-def">3</span></span>
                             <span class="hud-mobile-extra text-[9px] text-amber-300/90 bg-amber-400/10 border border-amber-300/30 rounded px-1 group-hover:bg-amber-400/20">Perfil [P]</span>
                         </div>
                     </div>
                 </div>
 
-                <!-- Corazón (HP) -->
-                <div class="mb-1">
-                    <div class="flex justify-between text-[10px] font-bold text-rose-200 mb-0.5">
-                        <span>💗 Corazón</span>
+                <!-- Vida (HP) — siempre visible incluso cuando se contrae el panel -->
+                <div class="hud-hp-row mb-1">
+                    <div class="flex justify-between items-center text-[10px] font-bold text-rose-200 mb-0.5">
+                        <span class="inline-flex items-center gap-1"><i data-lucide="heart-pulse" class="game-icon w-3 h-3 text-rose-400"></i> Vida</span>
                         <span class="tabular-nums"><span id="ui-hp">65</span>/<span id="ui-maxhp">65</span></span>
                     </div>
                     <div class="bar-bg h-2">
@@ -86,10 +89,12 @@
                     </div>
                 </div>
 
+                <!-- Detalles colapsables de Susana (ocultables para dejar solo la vida) -->
+                <div id="hud-stats-details" class="hud-stats-details">
                 <!-- Calma (MP) -->
                 <div class="mb-1">
-                    <div class="flex justify-between text-[10px] font-bold text-violet-200 mb-0.5">
-                        <span>✨ Calma</span>
+                    <div class="flex justify-between items-center text-[10px] font-bold text-violet-200 mb-0.5">
+                        <span class="inline-flex items-center gap-1"><i data-lucide="sparkles" class="game-icon w-3 h-3 text-violet-300"></i> Calma</span>
                         <span class="tabular-nums"><span id="ui-mp">35</span>/<span id="ui-maxmp">35</span></span>
                     </div>
                     <div class="bar-bg h-1.5">
@@ -97,11 +102,11 @@
                     </div>
                 </div>
 
-                <!-- Barras de Estado: Saciedad (Hambre) y Estreñimiento (siempre visibles en PC y móvil) -->
+                <!-- Barras de Estado: Hambre y Estreñimiento -->
                 <div class="grid grid-cols-2 gap-1.5 mb-1">
                     <div>
-                        <div class="flex justify-between text-[9px] font-bold text-emerald-200 mb-0.5">
-                            <span>🍽️ Panza</span>
+                        <div class="flex justify-between items-center text-[9px] font-bold text-emerald-200 mb-0.5">
+                            <span class="inline-flex items-center gap-0.5"><i data-lucide="utensils" class="game-icon w-2.5 h-2.5 text-emerald-300"></i> Panza</span>
                             <span id="ui-hunger" class="tabular-nums">100%</span>
                         </div>
                         <div class="bar-bg h-1.5">
@@ -109,8 +114,8 @@
                         </div>
                     </div>
                     <div>
-                        <div class="flex justify-between text-[9px] font-bold text-amber-200 mb-0.5">
-                            <span>🚽 Estreñ.</span>
+                        <div class="flex justify-between items-center text-[9px] font-bold text-amber-200 mb-0.5">
+                            <span class="inline-flex items-center gap-0.5"><i data-lucide="alert-triangle" class="game-icon w-2.5 h-2.5 text-amber-300"></i> Estreñ.</span>
                             <span id="ui-constipation" class="tabular-nums">0%</span>
                         </div>
                         <div class="bar-bg h-1.5">
@@ -118,14 +123,14 @@
                         </div>
                     </div>
                 </div>
-                <div id="ui-constipation-tag" class="hidden text-[9px] font-extrabold text-amber-100 bg-rose-700/80 border border-amber-300/70 rounded-md px-1.5 py-0.5 mb-1 text-center animate-pulse">
-                    😖 ¡ESTREÑIDA! Lenta · Busca Arenero 🪣
+                <div id="ui-constipation-tag" class="hidden text-[9px] font-extrabold text-amber-100 bg-rose-700/85 border border-amber-300/70 rounded-md px-1.5 py-0.5 mb-1 text-center animate-pulse">
+                    ¡Estreñida! (-50% vel.) · Busca un Arenero
                 </div>
 
                 <!-- XP -->
                 <div class="hud-xp-row mb-1.5">
-                    <div class="flex justify-between text-[9px] font-bold text-amber-200/85 mb-0.5">
-                        <span>🌟 XP</span>
+                    <div class="flex justify-between items-center text-[9px] font-bold text-amber-200/85 mb-0.5">
+                        <span class="inline-flex items-center gap-0.5"><i data-lucide="star" class="game-icon w-2.5 h-2.5 text-yellow-300"></i> XP</span>
                         <span class="tabular-nums"><span id="ui-xp">0</span>/<span id="ui-nextxp">35</span></span>
                     </div>
                     <div class="bar-bg h-1">
@@ -134,8 +139,9 @@
                 </div>
 
                 <!-- Nivel / Mapa actual + efecto de bioma -->
-                <div class="text-[10px] font-extrabold text-amber-200 bg-purple-950/70 rounded-lg px-2 py-0.5 mb-0.5 border border-amber-400/35 truncate">
-                    🗺️ <span id="ui-stage">Mapa 1/15 · 🌸 Jardín Lunar</span>
+                <div class="text-[10px] font-extrabold text-amber-200 bg-purple-950/70 rounded-lg px-2 py-0.5 mb-0.5 border border-amber-400/35 truncate flex items-center gap-1">
+                    <i data-lucide="map" class="game-icon w-3 h-3 text-amber-300 shrink-0"></i>
+                    <span id="ui-stage" class="truncate">Mapa 1/15 · Jardín Lunar</span>
                 </div>
                 <div id="ui-biome-effect" class="hud-mobile-extra text-[9px] font-bold text-cyan-200/90 px-1 mb-1 truncate">
                     🌸 Brisa equilibrada
@@ -161,62 +167,66 @@
                         <span id="icon-thread" title="Hilo Rojo del Corazón (+6 ATQ)" class="opacity-25 grayscale text-xs">🧵</span>
                     </div>
                 </div>
+                </div>
             </div>
 
             <!-- Barra de Menús Colapsable, Botón Ocultar HUD y Minimapa -->
             <div class="flex items-start gap-1.5 sm:gap-2 pointer-events-auto ml-auto">
                 <div class="flex flex-col items-end gap-1.5">
-                    <!-- Controles ultracompactos siempre accesibles (PC y móvil) -->
+                    <!-- Controles ultracompactos siempre accesibles con iconos vectoriales -->
                     <div id="hud-quick-controls" class="hud-dock-strip">
-                        <button id="btn-toggle-toolbar" title="Mostrar u ocultar barra de menús" class="hud-hideable pad-btn px-2 py-1 text-[10px] sm:text-[11px] font-bold border-amber-300/75 text-amber-100">☰ Menú</button>
-                        <button id="btn-toggle-hud-clean" title="Ocultar / Mostrar HUD en pantalla (U)" class="pad-btn px-2 py-1 text-[10px] sm:text-[11px] font-bold border-cyan-300/65 text-cyan-100">🙈 HUD</button>
-                        <button id="btn-pause" title="Menú de Pausa, Ajustes y Ranuras (Esc)" class="hud-hideable pad-btn px-2 py-1 text-[10px] sm:text-[11px] font-bold border-amber-300/80 text-amber-100">⚙️</button>
+                        <button id="btn-toggle-toolbar" title="Mostrar u ocultar barra de menús" class="hud-hideable pad-btn px-2 py-1 text-[10px] sm:text-[11px] font-bold border-amber-300/75 text-amber-100 inline-flex items-center gap-1"><i data-lucide="menu" class="game-icon w-3.5 h-3.5"></i><span>Menú</span></button>
+                        <button id="btn-toggle-hud-clean" title="Ocultar / Mostrar HUD (U)" class="pad-btn px-2 py-1 text-[10px] sm:text-[11px] font-bold border-cyan-300/65 text-cyan-100 inline-flex items-center gap-1"><i data-lucide="eye-off" class="game-icon w-3.5 h-3.5"></i><span>HUD</span></button>
+                        <button id="btn-pause" title="Pausa y Ajustes (Esc)" class="hud-hideable pad-btn px-2 py-1 text-[10px] sm:text-[11px] font-bold border-amber-300/80 text-amber-100 inline-flex items-center"><i data-lucide="settings" class="game-icon w-3.5 h-3.5"></i></button>
                     </div>
 
-                    <!-- Cajón colapsable de menús y utilidades (oculto por defecto en móvil, plegable en PC) -->
-                    <div id="hud-toolbar-drawer" class="hud-hideable hud-toolbar flex flex-col items-end gap-1.5 max-w-[380px]">
-                        <!-- Fila 1: Menús principales y Guardado -->
+                    <!-- Cajón colapsable de menús y utilidades -->
+                    <div id="hud-toolbar-drawer" class="hud-hideable hud-toolbar flex flex-col items-end gap-1.5 max-w-[400px]">
                         <div class="hud-dock-strip">
-                            <button id="btn-backpack" title="Abrir Mochila / Cesta (B)" class="pad-btn px-2 py-1 text-[10px] sm:text-[11px] font-bold border-pink-300/65">🧺 0/2</button>
-                            <button id="btn-cookbook" title="Recetario de Amor (C)" class="pad-btn px-2 py-1 text-[10px] sm:text-[11px] font-bold">🍳 Recetas</button>
-                            <button id="btn-journal" title="Diario de Cartitas (J)" class="pad-btn px-2 py-1 text-[10px] sm:text-[11px] font-bold">💌 Cartitas</button>
-                            <button id="btn-bestiary" title="Bestiario y Logros" class="pad-btn px-2 py-1 text-[10px] sm:text-[11px] font-bold border-purple-300/65 text-purple-100">📖 Bestiario</button>
-                            <button id="btn-controls" title="Guía y Controles (H)" class="pad-btn px-2 py-1 text-[10px] sm:text-[11px] font-bold border-sky-300/60 text-sky-100">🎮 Guía</button>
-                            <button id="btn-save" title="Guardar partida (G)" class="pad-btn px-2 py-1 text-[10px] sm:text-[11px] font-bold border-emerald-300/60 text-emerald-100">💾 Guardar</button>
+                            <button id="btn-backpack" title="Mochila (B)" class="pad-btn px-2 py-1 text-[10px] sm:text-[11px] font-bold border-pink-300/65 inline-flex items-center gap-1"><i data-lucide="backpack" class="game-icon w-3.5 h-3.5 text-pink-300"></i><span>0/2</span></button>
+                            <button id="btn-cookbook" title="Recetas (C)" class="pad-btn px-2 py-1 text-[10px] sm:text-[11px] font-bold inline-flex items-center gap-1"><i data-lucide="utensils" class="game-icon w-3.5 h-3.5 text-amber-300"></i><span>Recetas</span></button>
+                            <button id="btn-journal" title="Cartitas (J)" class="pad-btn px-2 py-1 text-[10px] sm:text-[11px] font-bold inline-flex items-center gap-1"><i data-lucide="mail" class="game-icon w-3.5 h-3.5 text-pink-300"></i><span>Cartitas</span></button>
+                            <button id="btn-bestiary" title="Bestiario y Logros" class="pad-btn px-2 py-1 text-[10px] sm:text-[11px] font-bold border-purple-300/65 text-purple-100 inline-flex items-center gap-1"><i data-lucide="book-open" class="game-icon w-3.5 h-3.5 text-purple-300"></i><span>Bestiario</span></button>
+                            <button id="btn-controls" title="Controles y Guía (H)" class="pad-btn px-2 py-1 text-[10px] sm:text-[11px] font-bold border-sky-300/60 text-sky-100 inline-flex items-center gap-1"><i data-lucide="gamepad-2" class="game-icon w-3.5 h-3.5 text-sky-300"></i><span>Controles</span></button>
+                            <button id="btn-save" title="Guardar (G)" class="pad-btn px-2 py-1 text-[10px] sm:text-[11px] font-bold border-emerald-300/60 text-emerald-100 inline-flex items-center gap-1"><i data-lucide="save" class="game-icon w-3.5 h-3.5 text-emerald-300"></i><span>Guardar</span></button>
                         </div>
-                        <!-- Fila 2: Cámara, Audio y Ajustes rápidos -->
                         <div class="hud-dock-strip">
-                            <button id="btn-cam-mode" title="Cambiar 1ª / 3ª Persona (V)" class="pad-btn px-2 py-1 text-[10px] sm:text-[11px] font-bold">👁️ 1ª [V]</button>
-                            <button id="btn-pointer-lock" title="Mirar moviendo el mouse (ESC para salir)" class="pc-only pad-btn px-2 py-1 text-[10px] sm:text-[11px] font-bold">🖱️ Ratón</button>
-                            <button id="btn-music" title="Cajita de música" class="pad-btn px-1.5 py-1 text-xs font-bold">🎵</button>
-                            <button id="btn-sfx" title="Sonidos" class="pad-btn px-1.5 py-1 text-xs font-bold">🔊</button>
-                            <button id="btn-bloom" title="Activar o desactivar resplandor mágico" class="pad-btn px-1.5 py-1 text-xs font-bold">✨</button>
-                            <button id="btn-quality" title="Ajustar nivel visual (Alto / Medio / Ligero)" class="pad-btn px-2 py-1 text-[10px] font-bold">⚡ Alto</button>
-                            <button id="btn-fullscreen" title="Pantalla completa" class="pad-btn px-1.5 py-1 text-xs font-bold">⛶</button>
+                            <button id="btn-cam-mode" title="Cambiar 1ª / 3ª Persona (V)" class="pad-btn px-2 py-1 text-[10px] sm:text-[11px] font-bold inline-flex items-center gap-1"><i data-lucide="eye" class="game-icon w-3.5 h-3.5"></i><span>1ª [V]</span></button>
+                            <button id="btn-pointer-lock" title="Mirar con mouse (ESC para salir)" class="pc-only pad-btn px-2 py-1 text-[10px] sm:text-[11px] font-bold inline-flex items-center gap-1"><i data-lucide="mouse-pointer-2" class="game-icon w-3.5 h-3.5"></i><span>Ratón</span></button>
+                            <button id="btn-music" title="Música" class="pad-btn px-1.5 py-1 font-bold inline-flex items-center"><i data-lucide="music" class="game-icon w-3.5 h-3.5"></i></button>
+                            <button id="btn-sfx" title="Efectos" class="pad-btn px-1.5 py-1 font-bold inline-flex items-center"><i data-lucide="volume-2" class="game-icon w-3.5 h-3.5"></i></button>
+                            <button id="btn-bloom" title="Resplandor mágico" class="pad-btn px-1.5 py-1 font-bold inline-flex items-center"><i data-lucide="sparkles" class="game-icon w-3.5 h-3.5 text-yellow-300"></i></button>
+                            <button id="btn-quality" title="Calidad gráfica" class="pad-btn px-2 py-1 text-[10px] font-bold inline-flex items-center gap-1"><i data-lucide="zap" class="game-icon w-3 h-3 text-amber-300"></i><span>Alto</span></button>
+                            <button id="btn-fullscreen" title="Pantalla completa" class="pad-btn px-1.5 py-1 font-bold inline-flex items-center"><i data-lucide="maximize-2" class="game-icon w-3.5 h-3.5"></i></button>
                         </div>
                     </div>
                 </div>
 
                 <!-- Minimapa interactivo -->
-                <div id="btn-open-map" role="button" tabindex="0" title="Toca para abrir el mapa completo (M)" class="hud-hideable hud-minimap-card glass-panel p-1.5 flex flex-col items-center shrink-0 cursor-pointer hover:brightness-110 hover:border-amber-200/90 transition-all">
+                <div id="btn-open-map" role="button" tabindex="0" title="Abrir mapa completo (M)" class="hud-hideable hud-minimap-card glass-panel p-1.5 flex flex-col items-center shrink-0 cursor-pointer hover:brightness-110 hover:border-amber-200/90 transition-all">
                     <canvas id="minimap-canvas" width="150" height="150" class="hud-minimap-canvas rounded-xl border border-amber-400/50 bg-[#0f0818] w-20 h-20 sm:w-28 sm:h-28 shadow-inner"></canvas>
                     <div class="hud-minimap-label flex items-center justify-between w-full px-1 text-[9px] text-amber-200/95 mt-1 font-bold tracking-wider">
-                        <span>🗺️ MAPA</span>
+                        <span class="inline-flex items-center gap-0.5"><i data-lucide="compass" class="game-icon w-2.5 h-2.5"></i> MAPA</span>
                         <span id="ui-compass" class="px-1.5 rounded bg-amber-400/20 border border-amber-300/40 text-amber-100">E</span>
                     </div>
                 </div>
             </div>
         </div>
 
-        <!-- Centro: Mira sutil e indicador interactivo -->
-        <div class="self-center flex flex-col items-center gap-1.5 pointer-events-none my-auto">
-            <div class="w-1.5 h-1.5 rounded-full bg-pink-200/85 shadow-[0_0_10px_#f7a8d8]"></div>
-            <div id="interact-prompt" class="hidden glass-panel px-4 py-1.5 text-xs sm:text-sm font-bold text-amber-100 border-amber-300/85 pointer-events-auto cursor-pointer animate-bounce shadow-[0_0_24px_rgba(245,206,125,0.3)]">
-                ✨ [E] / Tocar para interactuar
+        <!-- Centro: Mira sutil e indicador interactivo + Riel lateral derecho de Bufos y Nerfeos -->
+        <div class="relative flex-1 flex items-center justify-center pointer-events-none my-auto">
+            <div class="flex flex-col items-center gap-1.5">
+                <div class="w-1.5 h-1.5 rounded-full bg-pink-200/85 shadow-[0_0_10px_#f7a8d8]"></div>
+                <div id="interact-prompt" class="hidden glass-panel px-3.5 py-1.5 text-xs sm:text-sm font-bold text-amber-100 border-amber-300/85 pointer-events-auto cursor-pointer animate-bounce shadow-[0_0_24px_rgba(245,206,125,0.3)] text-center">
+                    ✨ [E] / Tocar para interactuar
+                </div>
             </div>
+
+            <!-- Iconos de Bufos (verde/dorado) y Nerfeos (rojo/morado) en el lado derecho -->
+            <div id="hud-effects-rail" class="hud-effects-rail absolute right-0 top-1/2 -translate-y-1/2 flex flex-col items-end gap-1.5 pointer-events-none z-20"></div>
         </div>
 
-        <!-- Parte Inferior: Joystick virtual (solo táctil por defecto) + Registro + Botones de acción -->
+        <!-- Parte Inferior: Joystick virtual (editable en tamaño/posición) + Registro + Acciones rápidas -->
         <div class="flex items-end justify-between gap-2 w-full">
             <!-- Izquierda: Joystick analógico virtual (oculto automáticamente en PC con mouse) -->
             <div id="joystick-wrap" class="touch-only-control flex items-end gap-2 pointer-events-auto">
@@ -233,164 +243,245 @@
                 </p>
             </div>
 
-            <!-- Derecha: Acciones rápidas (sin botones redundantes de giro) -->
-            <div class="flex flex-col items-end gap-1.5 pointer-events-auto shrink-0">
+            <!-- Derecha: Acciones rápidas con iconos vectoriales (editables en mitad derecha) -->
+            <div id="hud-action-buttons" class="flex flex-col items-end gap-1.5 pointer-events-auto shrink-0">
                 <div class="flex gap-1.5">
-                    <button id="btn-stealth" title="Alternar Sigilo Felino (X / Ctrl)" class="pad-btn px-2.5 py-1.5 text-[11px] font-bold">🤫 Sigilo</button>
-                    <button id="btn-dash" title="Dash Felino esquiva enemigos (Shift)" class="pad-btn px-2.5 py-1.5 text-[11px] font-bold border-cyan-300/70 text-cyan-200">⚡ Dash</button>
+                    <button id="btn-stealth" title="Sigilo Felino (X / Ctrl)" class="pad-btn px-2.5 py-1.5 text-[11px] font-bold inline-flex items-center gap-1"><i data-lucide="eye-off" class="game-icon w-3.5 h-3.5 text-purple-200"></i><span>Sigilo</span></button>
+                    <button id="btn-dash" title="Dash Felino (Shift)" class="pad-btn px-2.5 py-1.5 text-[11px] font-bold border-cyan-300/70 text-cyan-200 inline-flex items-center gap-1"><i data-lucide="zap" class="game-icon w-3.5 h-3.5 text-cyan-300"></i><span>Dash</span></button>
                 </div>
                 <div class="flex gap-1.5">
-                    <button id="btn-meow" class="rose-btn px-3.5 py-2 text-xs flex items-center gap-1.5">
-                        <span>🐾</span> <span class="hidden sm:inline">Maullar</span>
-                    </button>
-                    <button id="btn-interact-mobile" class="gold-btn px-4 py-2 text-xs flex items-center gap-1.5">
-                        <span>✨</span> <span>Acción</span>
+                    <button id="btn-meow" class="rose-btn px-3.5 py-2 text-xs inline-flex items-center gap-1.5">
+                        <i data-lucide="sparkles" class="game-icon w-3.5 h-3.5"></i> <span>Maullar</span>
                     </button>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- Overlay de Cocina 3D (vista abierta a la cocina 3D y Susana Chef + controles abajo) -->
-    <div id="cooking-modal" class="hud-safe fixed inset-0 z-30 hidden flex-col justify-between p-2 sm:p-4 pointer-events-none">
+    <!-- Editor interactivo de controles en pantalla (Izquierda = solo Joystick · Derecha = solo Sigilo/Dash) -->
+    <div id="hud-layout-editor" class="fixed inset-0 z-[58] hidden pointer-events-none">
+        <div class="absolute inset-y-0 left-0 w-1/2 border-r-2 border-dashed border-amber-300/70 bg-emerald-500/8 flex items-start justify-center pt-16 sm:pt-20">
+            <span class="px-2.5 py-1 rounded-full bg-[#120826]/90 border border-emerald-300/65 text-[10px] sm:text-xs font-extrabold text-emerald-200 shadow">
+                🕹️ Mitad Izquierda · Arrastra el Joystick
+            </span>
+        </div>
+        <div class="absolute inset-y-0 right-0 w-1/2 bg-sky-500/8 flex items-start justify-center pt-16 sm:pt-20">
+            <span class="px-2.5 py-1 rounded-full bg-[#120826]/90 border border-sky-300/65 text-[10px] sm:text-xs font-extrabold text-sky-200 shadow">
+                ⚡ Mitad Derecha · Arrastra Sigilo y Dash
+            </span>
+        </div>
+
+        <div class="fixed top-2 inset-x-0 mx-auto w-[95vw] max-w-2xl glass-panel pointer-events-auto p-2 sm:p-2.5 border-amber-300/90 flex flex-wrap items-center justify-between gap-2 shadow-2xl">
+            <div class="flex items-center gap-2 flex-1 min-w-[130px]">
+                <span class="text-[10px] font-extrabold text-emerald-200 shrink-0">🕹️ <span id="edit-joy-size-val">104px</span></span>
+                <input id="edit-joy-size" type="range" min="76" max="152" value="104" class="rpg-range flex-1">
+            </div>
+            <div class="flex items-center gap-2 flex-1 min-w-[130px]">
+                <span class="text-[10px] font-extrabold text-sky-200 shrink-0">⚡ <span id="edit-act-size-val">100%</span></span>
+                <input id="edit-act-size" type="range" min="75" max="145" value="100" class="rpg-range flex-1">
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+                <button id="btn-edit-hud-reset" type="button" class="pad-btn px-2.5 py-1 text-[10px] font-bold">↺ Restablecer</button>
+                <button id="btn-edit-hud-done" type="button" class="gold-btn px-3.5 py-1 text-[11px]">✅ Guardar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Overlay de Cocina 3D (estación culinaria multi-zona: Ingredientes Izq · Susana Chef 3D Centro · Utensilios/Fuego Der) -->
+    <div id="cooking-modal" class="hud-safe fixed inset-0 z-30 hidden flex-col justify-between p-1.5 sm:p-3.5 pointer-events-none h-[100dvh] max-h-[100dvh] overflow-hidden gap-1.5 sm:gap-2.5">
         <!-- Barra superior compacta -->
-        <div class="cooking-dock glass-panel pointer-events-auto w-full max-w-2xl mx-auto px-3.5 py-2.5 sm:px-4 sm:py-3">
-            <div class="flex items-center justify-between gap-2">
-                <div class="flex items-center gap-2 min-w-0">
-                    <span class="text-[10px] sm:text-[11px] uppercase tracking-widest text-amber-300 font-extrabold bg-amber-500/15 border border-amber-400/40 px-2 py-0.5 rounded-full shrink-0">🔥 Fogón</span>
+        <div class="cooking-dock cooking-header-dock glass-panel pointer-events-auto w-full max-w-5xl mx-auto px-2.5 py-1.5 sm:px-4 sm:py-2 shrink-0">
+            <div class="flex items-center justify-between gap-1.5 sm:gap-2">
+                <div class="flex items-center gap-1.5 sm:gap-2 min-w-0">
+                    <span class="hidden sm:inline text-[10px] uppercase tracking-widest text-amber-300 font-extrabold bg-amber-500/15 border border-amber-400/40 px-2 py-0.5 rounded-full shrink-0">🔥 Cocina 3D</span>
                     <div id="cook-steps-badge" class="flex items-center gap-1 shrink-0"></div>
-                    <h2 id="cook-title" class="font-title text-sm sm:text-lg font-bold text-amber-100 truncate">Chocolate con Queso</h2>
+                    <h2 id="cook-title" class="font-title text-xs sm:text-base font-bold text-amber-100 truncate">Chocolate con Queso</h2>
                 </div>
                 <div class="flex items-center gap-1.5 shrink-0">
-                    <span id="cook-quality-badge" class="text-[10px] sm:text-xs font-extrabold text-amber-200 bg-black/50 px-2.5 py-0.5 rounded-full border border-amber-400/45">⭐⭐⭐ 100%</span>
+                    <span id="cook-quality-badge" class="text-[9px] sm:text-xs font-extrabold text-amber-200 bg-black/50 px-2 py-0.5 rounded-full border border-amber-400/45">⭐⭐⭐ 100%</span>
                     <button id="btn-close-cooking" class="menu-close-btn">✕ Salir</button>
                 </div>
             </div>
-            <p id="cook-subtitle" class="text-[10px] sm:text-xs text-pink-200/95 mt-1 truncate"></p>
-            <div class="mt-2">
-                <div class="flex justify-between text-[10px] font-bold text-amber-200 mb-0.5">
-                    <span id="cook-progress-label">Progreso del platillo</span>
-                    <span id="cook-progress-pct" class="tabular-nums">0%</span>
+            <p id="cook-subtitle" class="text-[10px] sm:text-xs text-pink-200/95 mt-0.5 truncate"></p>
+            <div class="mt-1">
+                <div class="flex justify-between text-[9px] sm:text-[10px] font-bold text-amber-200 mb-0.5">
+                    <span id="cook-progress-label" class="truncate">Progreso del platillo</span>
+                    <span id="cook-progress-pct" class="tabular-nums shrink-0 ml-2">0%</span>
                 </div>
-                <div class="bar-bg h-2">
+                <div class="bar-bg h-1.5 sm:h-2">
                     <div id="cook-progress-bar" class="h-full bg-gradient-to-r from-amber-500 via-orange-400 to-yellow-300 transition-all duration-150" style="width:0%"></div>
                 </div>
             </div>
         </div>
 
-        <!-- Centro libre para admirar la cocina 3D y a Susana Chef preparando los ingredientes -->
-        <div class="flex-1 pointer-events-none"></div>
-
-        <!-- Dock inferior interactivo de cocina -->
-        <div class="cooking-dock glass-panel pointer-events-auto w-full max-w-2xl mx-auto p-2.5 sm:p-3.5 text-center relative">
-            <div id="cook-stage" class="bg-[#150c25]/78 border border-amber-400/35 rounded-xl p-2.5 sm:p-3.5 flex flex-col items-center justify-center relative overflow-hidden"></div>
-        </div>
+        <!-- Espacio de trabajo culinario completo (usa izquierda, centro 3D libre y derecha) -->
+        <div id="cook-stage" class="cook-workspace flex-1 min-h-0 w-full max-w-6xl mx-auto pointer-events-none relative"></div>
     </div>
 
-    <!-- Overlay de Combate 3D Estilo Pokémon (sin modal oscuro, personajes 3D de cuerpo completo visibles) -->
-    <div id="combat-modal" class="hud-safe fixed inset-0 z-30 hidden flex-col justify-between p-2 sm:p-4 pointer-events-none">
+    <!-- Overlay de Combate 3D Estilo Pokémon (cuadros informativos de ambos oponentes + dock anti-recorte) -->
+    <div id="combat-modal" class="hud-safe fixed inset-0 z-30 hidden flex-col justify-between p-1.5 sm:p-3.5 pointer-events-none h-[100dvh] max-h-[100dvh] overflow-hidden">
         <div id="combat-flash" class="pointer-events-none fixed inset-0 opacity-0 transition-opacity duration-200 z-10"></div>
         <div id="combat-fx-layer" class="pointer-events-none fixed inset-0 overflow-hidden z-20"></div>
 
-        <!-- Fila Superior: Placa Rival estilo Pokémon (esquina superior izquierda) -->
-        <div class="relative z-30 flex items-start justify-between gap-2 w-full">
-            <div class="poke-plate glass-panel pointer-events-auto w-60 sm:w-80 p-2.5 sm:p-3.5 text-left border-amber-300/80">
-                <div class="flex items-center justify-between gap-1 mb-0.5">
-                    <span id="enemy-tag" class="text-[9px] uppercase tracking-wider text-pink-300 font-extrabold truncate">Sombra Salvaje</span>
-                    <span id="enemy-level" class="text-[10px] font-black text-amber-200 bg-amber-950/80 border border-amber-400/55 px-2 py-0.5 rounded-full">Nv. 1</span>
+        <!-- Fila Superior: Cuadros Informativos de Ambos Oponentes (Rival a la izquierda, Susana a la derecha) -->
+        <div class="combat-top-row relative z-30 flex items-start justify-between gap-1.5 sm:gap-3 w-full max-w-6xl mx-auto shrink-0">
+            <!-- Cuadro Informativo del Rival -->
+            <div class="relative flex flex-col items-start min-w-0 flex-1 max-w-[49%] sm:max-w-[335px]">
+                <div id="combat-enemy-plate" class="poke-plate combat-plate-enemy glass-panel pointer-events-auto w-full p-2 sm:p-3 text-left border-amber-300/80 cursor-pointer" title="Toca para ver la ficha táctica del rival">
+                    <div class="flex items-center gap-2">
+                        <div id="enemy-portrait" class="combat-avatar w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-[#1a0d30]/90 border border-amber-300/65 flex items-center justify-center shrink-0 overflow-hidden shadow-inner"></div>
+                        <div class="min-w-0 flex-1">
+                            <div class="flex items-center justify-between gap-1">
+                                <span id="enemy-tag" class="text-[8px] sm:text-[9px] uppercase tracking-wider text-pink-300 font-extrabold truncate">Sombra Salvaje</span>
+                                <div class="flex items-center gap-1 shrink-0">
+                                    <span id="enemy-level" class="text-[9px] sm:text-[10px] font-black text-amber-200 bg-amber-950/85 border border-amber-400/55 px-1.5 py-0.5 rounded-full leading-none">Nv. 1</span>
+                                    <button id="btn-enemy-intel" type="button" title="Ver ficha táctica del rival" class="pad-btn px-1.5 py-0.5 text-[9px] leading-none font-extrabold text-sky-200 border-sky-300/60">ℹ️</button>
+                                </div>
+                            </div>
+                            <div class="flex items-baseline justify-between gap-1.5 mt-0.5">
+                                <h2 id="enemy-name" class="font-title text-xs sm:text-base font-bold text-amber-100 leading-tight truncate">Los Celos</h2>
+                                <span id="enemy-stats-mini" class="text-[8px] sm:text-[9px] font-bold text-purple-100 shrink-0 bg-black/40 px-1.5 py-0.5 rounded-full border border-purple-400/30">⚔️10 · 🛡️3</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mt-1.5">
+                        <div class="flex justify-between items-center text-[9px] sm:text-[10px] font-extrabold text-amber-200 mb-0.5">
+                            <span>❤️ HP</span>
+                            <span class="tabular-nums"><span id="enemy-hp">58</span>/<span id="enemy-maxhp">58</span></span>
+                        </div>
+                        <div class="bar-bg h-2 sm:h-2.5">
+                            <div id="enemy-hp-bar" class="h-full transition-all duration-300" style="width:100%"></div>
+                        </div>
+                    </div>
+
+                    <!-- Chips informativos del oponente: debilidad y estilo de combate -->
+                    <div class="combat-intel-chips flex flex-wrap items-center gap-1 mt-1.5">
+                        <span id="enemy-weakness" class="combat-chip text-[8px] sm:text-[9px] font-extrabold text-yellow-200 bg-amber-500/18 border border-amber-300/45 px-1.5 py-0.5 rounded-md truncate">⚡ Débil: Confianza</span>
+                        <span id="enemy-trait" class="combat-chip combat-trait-chip text-[8px] sm:text-[9px] font-bold text-purple-100/90 bg-purple-950/65 border border-purple-300/30 px-1.5 py-0.5 rounded-md truncate">Rápido y rencoroso</span>
+                    </div>
+
+                    <div id="enemy-status" class="flex flex-wrap gap-1 text-[8px] sm:text-[9px] font-extrabold text-fuchsia-200 mt-1 empty:hidden"></div>
                 </div>
-                <div class="flex items-baseline justify-between gap-2">
-                    <h2 id="enemy-name" class="font-title text-sm sm:text-base font-bold text-amber-100 leading-tight truncate">Los Celos</h2>
-                    <span id="enemy-stats-mini" class="text-[9px] font-bold text-purple-200/90 shrink-0 bg-black/35 px-1.5 py-0.5 rounded-full border border-purple-400/25">⚔️10 · 🛡️3</span>
+
+                <!-- Ficha táctica desplegable del rival (al tocar el cuadro o el botón ℹ️) -->
+                <div id="enemy-intel-popover" class="hidden glass-panel pointer-events-auto mt-1.5 p-2.5 w-full max-w-[320px] border-sky-300/75 bg-[#120826]/95 text-left shadow-xl">
+                    <div class="flex items-center justify-between gap-2 mb-1">
+                        <span class="text-[10px] font-extrabold uppercase tracking-wider text-sky-200">📋 Ficha Táctica del Rival</span>
+                        <button id="btn-close-enemy-intel" type="button" class="text-[10px] font-bold text-amber-200 px-1.5 py-0.5 rounded bg-white/10">✕</button>
+                    </div>
+                    <p id="enemy-intel-detail" class="text-[10px] text-purple-100 leading-snug"></p>
+                    <p id="enemy-intel-tip" class="text-[10px] text-amber-200 font-semibold mt-1 leading-snug"></p>
                 </div>
-                <div class="flex justify-between text-[10px] font-extrabold text-amber-200 mt-1.5 mb-0.5">
-                    <span>HP</span>
-                    <span class="tabular-nums"><span id="enemy-hp">58</span>/<span id="enemy-maxhp">58</span></span>
+
+                <!-- Frase flotante del rival (escritorio / móvil) -->
+                <div id="enemy-quote-wrap" class="hidden sm:block glass-panel pointer-events-none mt-1.5 max-w-[320px] px-2.5 py-1.5 text-left border-pink-300/45 bg-[#160b29]/75">
+                    <div id="enemy-quote" class="text-[10px] italic text-pink-100/95 leading-snug"></div>
                 </div>
-                <div class="bar-bg h-2.5">
-                    <div id="enemy-hp-bar" class="h-full transition-all duration-300" style="width:100%"></div>
-                </div>
-                <div id="enemy-status" class="text-[9px] font-extrabold text-fuchsia-200 mt-1 min-h-[12px]"></div>
             </div>
 
-            <!-- Frase / diálogo flotante del rival -->
-            <div id="enemy-quote-wrap" class="hidden sm:block glass-panel pointer-events-none max-w-xs px-3.5 py-2.5 text-right border-pink-300/50 bg-[#160b29]/80">
-                <div id="enemy-quote" class="text-[11px] italic text-pink-100/95 leading-snug"></div>
+            <!-- Insignia central VS (solo en pantallas medianas/grandes) -->
+            <div class="hidden md:flex flex-col items-center justify-center pt-3 shrink-0 pointer-events-none">
+                <span class="font-display text-sm font-black text-amber-200 px-2.5 py-1 rounded-full bg-[#1a0d30]/85 border border-amber-300/60 shadow-[0_0_16px_rgba(245,206,125,0.28)]">VS</span>
+            </div>
+
+            <!-- Cuadro Informativo de Susana -->
+            <div class="relative flex flex-col items-end min-w-0 flex-1 max-w-[49%] sm:max-w-[335px]">
+                <div id="combat-susana-plate" class="poke-plate combat-plate-susana glass-panel pointer-events-auto w-full p-2 sm:p-3 text-left border-pink-300/80">
+                    <div class="flex items-center gap-2">
+                        <div id="combat-susana-portrait" class="combat-avatar w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-indigo-950/90 border border-pink-300/75 flex items-center justify-center shrink-0 overflow-hidden shadow-inner"></div>
+                        <div class="min-w-0 flex-1">
+                            <div class="flex items-center justify-between gap-1">
+                                <span class="font-title text-xs sm:text-sm font-bold text-pink-100 truncate">Susana 🤍 <span id="combat-susana-lvl" class="text-[9px] sm:text-[10px] text-amber-200 font-sans font-extrabold">Nv.1</span></span>
+                                <span id="combat-susana-lives" class="text-[9px] sm:text-[10px] font-extrabold text-rose-100 bg-rose-950/80 border border-rose-400/55 px-1.5 py-0.5 rounded-full leading-none shrink-0">❤️ 7/7</span>
+                            </div>
+                            <div class="flex items-center justify-between gap-1 text-[8px] sm:text-[9px] font-bold mt-0.5">
+                                <span id="combat-susana-atk" class="text-amber-200 bg-black/35 px-1.5 py-0.5 rounded-full border border-amber-300/30">⚔️ ATQ 11</span>
+                                <span id="combat-susana-def" class="text-sky-200 bg-black/35 px-1.5 py-0.5 rounded-full border border-sky-300/30">🛡️ DEF 3</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Barra de Vida (HP) de Susana -->
+                    <div class="mt-1.5">
+                        <div class="flex justify-between text-[9px] sm:text-[10px] font-extrabold text-emerald-200 mb-0.5 tabular-nums">
+                            <span>💗 HP</span>
+                            <strong id="combat-susana-hp">65/65</strong>
+                        </div>
+                        <div class="bar-bg h-2">
+                            <div id="combat-susana-hp-bar" class="h-full transition-all duration-300" style="width:100%"></div>
+                        </div>
+                    </div>
+
+                    <!-- MP (Calma) y Vínculo lado a lado (compacto para no ocupar altura extra) -->
+                    <div class="grid grid-cols-2 gap-1.5 mt-1.5">
+                        <div>
+                            <div class="flex justify-between text-[8px] sm:text-[9px] font-bold text-violet-200 mb-0.5 tabular-nums">
+                                <span>✨ MP</span>
+                                <span id="combat-susana-mp">35/35</span>
+                            </div>
+                            <div class="bar-bg h-1.5">
+                                <div id="combat-susana-mp-bar" class="h-full bg-gradient-to-r from-indigo-500 via-purple-400 to-pink-300 transition-all duration-300" style="width:100%"></div>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-[8px] sm:text-[9px] font-extrabold text-yellow-200 mb-0.5 tabular-nums">
+                                <span id="combat-susana-bond" class="truncate">🌟 0%</span>
+                            </div>
+                            <div class="bar-bg h-1.5">
+                                <div id="combat-susana-bond-bar" class="h-full bg-gradient-to-r from-amber-400 via-yellow-200 to-pink-300 transition-all duration-300" style="width:0%"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="susana-buff-tag" class="flex flex-wrap gap-1 text-[8px] sm:text-[9px] font-extrabold text-amber-300 mt-1 empty:hidden"></div>
+                </div>
+                <div id="enemy-quote-mobile" class="sm:hidden glass-panel pointer-events-none mt-1 px-2 py-0.5 text-[9px] italic text-pink-100/95 max-w-full truncate"></div>
             </div>
         </div>
 
-        <!-- Centro libre + Barra Interactiva de Ritmo / Bloqueo estilo Paper Mario -->
-        <div class="flex-1 flex flex-col items-center justify-end pb-3 pointer-events-none relative z-30">
-            <div id="combat-timing-wrap" class="hidden flex-col items-center gap-1.5 glass-panel pointer-events-auto px-4 py-3 w-[92%] max-w-md border-yellow-300/90 cursor-pointer shadow-[0_0_28px_rgba(253,224,71,0.3)]">
-                <div id="combat-timing-label" class="text-[11px] sm:text-xs font-extrabold text-amber-200 tracking-wide text-center">
+        <!-- Centro libre para admirar a los luchadores 3D + Barra Interactiva de Ritmo / Bloqueo -->
+        <div class="combat-arena-spacer flex-1 min-h-0 flex flex-col items-center justify-end pb-1.5 sm:pb-3 pointer-events-none relative z-30">
+            <div id="combat-timing-wrap" class="hidden flex-col items-center gap-1.5 glass-panel pointer-events-auto px-3 py-2 sm:px-4 sm:py-3 w-[92%] max-w-md border-yellow-300/90 cursor-pointer shadow-[0_0_28px_rgba(253,224,71,0.3)]">
+                <div id="combat-timing-label" class="text-[10px] sm:text-xs font-extrabold text-amber-200 tracking-wide text-center leading-tight">
                     ⚡ ¡GOLPE CON RITMO! Pulsa [ESPACIO] o toca en la zona dorada
                 </div>
-                <div class="relative w-full h-5 rounded-full bg-[#130a24] border border-amber-300/60 overflow-hidden shadow-inner">
+                <div class="relative w-full h-4 sm:h-5 rounded-full bg-[#130a24] border border-amber-300/60 overflow-hidden shadow-inner">
                     <div id="combat-timing-good" class="absolute top-0 bottom-0 bg-sky-400/35 border-x border-sky-300/60" style="left:42%;width:40%"></div>
                     <div id="combat-timing-perfect" class="absolute top-0 bottom-0 bg-gradient-to-r from-amber-300 via-yellow-200 to-amber-300 shadow-[0_0_12px_#fde047]" style="left:53.5%;width:17%"></div>
                     <div id="combat-timing-needle" class="timing-needle" style="left:0%"></div>
                 </div>
-                <button id="combat-timing-btn" type="button" class="gold-btn px-5 py-1 text-xs">⚡ ¡IMPACTO!</button>
+                <button id="combat-timing-btn" type="button" class="gold-btn px-5 py-1 text-[11px] sm:text-xs">⚡ ¡IMPACTO!</button>
             </div>
         </div>
 
-        <!-- Zona Inferior: Placa de Susana + Dock de Comandos Pokémon -->
-        <div class="relative z-30 flex flex-col gap-1.5 w-full max-w-5xl mx-auto">
-            <!-- Placa de Susana (derecha sobre la barra, estilo Pokémon) -->
-            <div class="flex items-end justify-between gap-2">
-                <div id="enemy-quote-mobile" class="sm:hidden glass-panel pointer-events-none px-2.5 py-1 text-[10px] italic text-pink-100/95 max-w-[46%] truncate"></div>
-                <div class="poke-plate glass-panel pointer-events-auto ml-auto w-60 sm:w-80 p-2.5 sm:p-3 text-left border-pink-300/80">
-                    <div class="flex items-center justify-between gap-1">
-                        <span class="font-title text-xs sm:text-sm font-bold text-pink-100">Susana 🤍🎀 <span id="combat-susana-lvl" class="text-[10px] text-amber-200 font-sans">Nv.1</span></span>
-                        <span id="combat-susana-lives" class="text-[10px] font-extrabold text-rose-100 bg-rose-950/75 border border-rose-400/50 px-1.5 py-0.5 rounded-full">❤️ 7/7</span>
-                    </div>
-                    <div class="flex justify-between text-[10px] font-bold text-emerald-200 mt-1 mb-0.5 tabular-nums">
-                        <span>HP <strong id="combat-susana-hp">65/65</strong></span>
-                        <span id="combat-susana-atk" class="text-amber-200">⚔️ ATQ 11</span>
-                        <span id="combat-susana-mp" class="text-violet-200">MP 35/35</span>
-                    </div>
-                    <div class="bar-bg h-2">
-                        <div id="combat-susana-hp-bar" class="h-full transition-all duration-300" style="width:100%"></div>
-                    </div>
-                    <div class="bar-bg h-1 mt-1">
-                        <div id="combat-susana-mp-bar" class="h-full bg-gradient-to-r from-indigo-500 via-purple-400 to-pink-300 transition-all duration-300" style="width:100%"></div>
-                    </div>
-                    <div class="flex items-center justify-between text-[9px] font-extrabold text-yellow-200 mt-1">
-                        <span id="combat-susana-bond">🌟 Vínculo 0%</span>
-                        <span class="text-[8px] text-amber-200/80">100% = Definitiva</span>
-                    </div>
-                    <div class="bar-bg h-1.5 mt-0.5">
-                        <div id="combat-susana-bond-bar" class="h-full bg-gradient-to-r from-amber-400 via-yellow-200 to-pink-300 transition-all duration-300" style="width:0%"></div>
-                    </div>
-                    <div id="susana-buff-tag" class="text-[9px] font-extrabold text-amber-300 mt-0.5 min-h-[12px]"></div>
-                </div>
-            </div>
+        <!-- Zona Inferior: Comidas desplegables + Dock de Comandos (acomodado para jamás cortarse en móvil) -->
+        <div class="combat-bottom-zone relative z-30 flex flex-col gap-1 sm:gap-1.5 w-full max-w-5xl mx-auto shrink-0">
+            <!-- Panel desplegable de comidas (encima del dock, con scroll seguro si hace falta) -->
+            <div id="combat-food-panel" class="hidden grid-cols-2 sm:grid-cols-4 gap-1.5 glass-panel pointer-events-auto p-2 border-amber-400/65 max-h-[26dvh] overflow-y-auto"></div>
 
-            <!-- Panel desplegable de comidas (encima del dock, sin tapar a los luchadores) -->
-            <div id="combat-food-panel" class="hidden grid-cols-2 sm:grid-cols-4 gap-1.5 glass-panel pointer-events-auto p-2.5 border-amber-400/65"></div>
-
-            <!-- Dock Inferior Estilo Pokémon: Diálogo a la izquierda + 4 Ataques a la derecha -->
-            <div class="combat-dock glass-panel pointer-events-auto p-2.5 sm:p-3 grid grid-cols-1 md:grid-cols-12 gap-2.5 items-stretch border-amber-300/75">
-                <div class="md:col-span-5 flex flex-col justify-between gap-2 bg-black/48 rounded-xl p-2.5 sm:p-3 border border-pink-400/35 text-left">
-                    <p id="combat-log" class="text-[11px] sm:text-xs text-purple-50 leading-relaxed min-h-[2.4rem]">
+            <!-- Dock Inferior: Diálogo + Comida/Huir a la izquierda | 4 Ataques + Especial a la derecha -->
+            <div class="combat-dock combat-dock-grid glass-panel pointer-events-auto p-2 sm:p-3 grid gap-1.5 sm:gap-2.5 items-stretch border-amber-300/75">
+                <div class="combat-log-col flex flex-col justify-between gap-1.5 bg-black/50 rounded-xl p-2 sm:p-2.5 border border-pink-400/35 text-left min-w-0">
+                    <p id="combat-log" class="text-[10px] sm:text-xs text-purple-50 leading-snug line-clamp-3 overflow-y-auto">
                         ¿Qué hará Susana?
                     </p>
-                    <div class="flex items-center gap-1.5 pt-1.5 border-t border-purple-500/25">
-                        <button id="btn-toggle-food" class="gold-btn px-3 py-1.5 text-[11px] font-extrabold flex-1">🧺 Comida (0/2)</button>
-                        <button id="cmd-flee" class="pad-btn px-3 py-1.5 text-[11px] font-bold text-purple-100">💨 Huir</button>
+                    <div class="flex items-center gap-1.5 pt-1 border-t border-purple-500/25 shrink-0">
+                        <button id="btn-toggle-food" class="gold-btn px-2.5 py-1 sm:py-1.5 text-[10px] sm:text-[11px] font-extrabold flex-1 truncate inline-flex items-center justify-center gap-1"><i data-lucide="backpack" class="game-icon w-3.5 h-3.5"></i><span>Comida (0/2)</span></button>
+                        <button id="cmd-flee" class="pad-btn px-2.5 py-1 sm:py-1.5 text-[10px] sm:text-[11px] font-bold text-purple-100 shrink-0 inline-flex items-center gap-1"><i data-lucide="wind" class="game-icon w-3.5 h-3.5"></i><span>Huir</span></button>
                     </div>
                 </div>
 
-                <div class="md:col-span-7 flex flex-col gap-1.5">
-                    <div class="grid grid-cols-2 gap-1.5">
-                        <button id="cmd-hug" class="poke-move-btn pad-btn px-2.5 py-2 text-left text-[11px] border-amber-300/70 hover:brightness-115 disabled:opacity-35"></button>
-                        <button id="cmd-words" class="poke-move-btn pad-btn px-2.5 py-2 text-left text-[11px] border-pink-300/70 hover:brightness-115 disabled:opacity-35"></button>
-                        <button id="cmd-purr" class="poke-move-btn pad-btn px-2.5 py-2 text-left text-[11px] border-emerald-300/70 hover:brightness-115 disabled:opacity-35"></button>
-                        <button id="cmd-trust" class="poke-move-btn pad-btn px-2.5 py-2 text-left text-[11px] border-yellow-300/70 hover:brightness-115 disabled:opacity-35"></button>
+                <div class="combat-moves-col flex flex-col gap-1 sm:gap-1.5 min-w-0">
+                    <div class="grid grid-cols-2 gap-1 sm:gap-1.5">
+                        <button id="cmd-hug" class="poke-move-btn pad-btn px-2 py-1.5 sm:px-2.5 sm:py-2 text-left text-[10px] sm:text-[11px] border-amber-300/70 hover:brightness-115 disabled:opacity-35"></button>
+                        <button id="cmd-words" class="poke-move-btn pad-btn px-2 py-1.5 sm:px-2.5 sm:py-2 text-left text-[10px] sm:text-[11px] border-pink-300/70 hover:brightness-115 disabled:opacity-35"></button>
+                        <button id="cmd-purr" class="poke-move-btn pad-btn px-2 py-1.5 sm:px-2.5 sm:py-2 text-left text-[10px] sm:text-[11px] border-emerald-300/70 hover:brightness-115 disabled:opacity-35"></button>
+                        <button id="cmd-trust" class="poke-move-btn pad-btn px-2 py-1.5 sm:px-2.5 sm:py-2 text-left text-[10px] sm:text-[11px] border-yellow-300/70 hover:brightness-115 disabled:opacity-35"></button>
                     </div>
-                    <button id="cmd-ultimate" class="hidden w-full gold-btn py-1.5 text-xs glow-pulse">🌟 Serenata de Luna Llena (DEFINITIVA · 265% ATQ + Sana 25% HP)</button>
-                    <button id="cmd-ak47" class="hidden w-full rose-btn py-1.5 text-xs border-amber-300/90 glow-pulse">🔫 Ráfaga AK-47 (3/3 usos · 310% ATQ · Ignora defensa)</button>
-                    <button id="cmd-struggle" class="hidden w-full rose-btn py-1.5 text-xs">⚡ Forcejeo (75% ATQ · 🎯 95% — ataque de emergencia)</button>
+                    <button id="cmd-ultimate" class="hidden w-full gold-btn py-1 sm:py-1.5 text-[10px] sm:text-xs glow-pulse">🌟 Serenata de Luna Llena (DEFINITIVA · 265% ATQ + Sana 25% HP)</button>
+                    <button id="cmd-ak47" class="hidden w-full rose-btn py-1 sm:py-1.5 text-[10px] sm:text-xs border-amber-300/90 glow-pulse">🔫 Ráfaga AK-47 (3/3 usos · 310% ATQ · Ignora defensa)</button>
+                    <button id="cmd-struggle" class="hidden w-full rose-btn py-1 sm:py-1.5 text-[10px] sm:text-xs">⚡ Forcejeo (75% ATQ · 🎯 95% — ataque de emergencia)</button>
                 </div>
             </div>
         </div>
@@ -689,6 +780,31 @@
                         </select>
                     </div>
 
+                    <!-- Editor rápido de tamaño y posición de Joystick y Botones -->
+                    <div class="bg-black/30 rounded-xl p-2 border border-amber-400/25 space-y-1.5">
+                        <div class="flex items-center justify-between text-[10px] font-bold text-amber-200">
+                            <span>🕹️ Joystick: <strong id="set-joy-size-val">104px</strong> · ⚡ Botones: <strong id="set-act-size-val">100%</strong></span>
+                            <button id="btn-reset-joystick" type="button" class="pad-btn px-1.5 py-0.5 text-[9px] font-bold">↺</button>
+                        </div>
+                        <input id="set-joy-size" type="range" min="76" max="152" value="104" class="rpg-range">
+                        <input id="set-act-size" type="range" min="75" max="145" value="100" class="rpg-range">
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <div class="flex justify-between text-[9px] font-semibold text-purple-200">
+                                    <span>🕹️ X</span><span id="set-joy-x-val">0px</span>
+                                </div>
+                                <input id="set-joy-x" type="range" min="0" max="240" value="0" class="rpg-range">
+                            </div>
+                            <div>
+                                <div class="flex justify-between text-[9px] font-semibold text-purple-200">
+                                    <span>🕹️ Y</span><span id="set-joy-y-val">0px</span>
+                                </div>
+                                <input id="set-joy-y" type="range" min="0" max="220" value="0" class="rpg-range">
+                            </div>
+                        </div>
+                        <button id="btn-pause-edit-hud" type="button" class="gold-btn w-full py-1.5 text-[10px]">🎛️ Mover Joystick y Botones en Pantalla</button>
+                    </div>
+
                     <label class="flex items-center justify-between gap-2 cursor-pointer">
                         <span class="text-[11px] font-semibold text-purple-100">Resplandor mágico (Bloom)</span>
                         <input id="set-bloom" type="checkbox" checked class="accent-amber-400 w-4 h-4 cursor-pointer">
@@ -730,26 +846,26 @@
         </div>
     </div>
 
-    <!-- Modal Obtención de Objeto estilo Zelda (rayos dorados + fanfarria) -->
-    <div id="item-get-modal" class="modal-backdrop fixed inset-0 z-[55] hidden items-center justify-center p-4">
-        <div class="item-get-card glass-panel rpg-modal-card modal-animate relative max-w-md w-full p-5 sm:p-7 text-center border-amber-300/95 overflow-hidden">
+    <!-- Modal Obtención de Objeto estilo Zelda (proporcionado en PC y móvil) -->
+    <div id="item-get-modal" class="modal-backdrop fixed inset-0 z-[55] hidden items-center justify-center p-2.5 sm:p-4">
+        <div class="item-get-card modal-scroll glass-panel rpg-modal-card modal-animate relative max-w-md w-full p-3.5 sm:p-6 text-center border-amber-300/95">
             <div class="zelda-sunburst pointer-events-none"></div>
             <div class="relative z-10 flex flex-col items-center">
-                <div id="item-get-badge" class="text-[10px] sm:text-xs uppercase tracking-[0.26em] text-amber-300 font-extrabold mb-2.5 px-3 py-0.5 rounded-full bg-amber-400/10 border border-amber-300/35">
+                <div id="item-get-badge" class="text-[9px] sm:text-xs uppercase tracking-[0.22em] text-amber-300 font-extrabold mb-1.5 sm:mb-2 px-2.5 py-0.5 rounded-full bg-amber-400/10 border border-amber-300/35">
                     ✦ ¡OBJETO OBTENIDO! ✦
                 </div>
-                <div id="item-get-icon-wrap" class="item-get-pop w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-gradient-to-b from-amber-200/35 via-pink-400/20 to-indigo-950/85 border-2 border-amber-200/95 shadow-[0_0_40px_rgba(255,215,120,0.65)] flex items-center justify-center text-5xl sm:text-6xl mb-3">
+                <div id="item-get-icon-wrap" class="item-get-pop w-16 h-16 sm:w-24 sm:h-24 rounded-full bg-gradient-to-b from-amber-200/35 via-pink-400/20 to-indigo-950/85 border-2 border-amber-200/95 shadow-[0_0_32px_rgba(255,215,120,0.6)] flex items-center justify-center text-3xl sm:text-5xl mb-2">
                     <span id="item-get-icon">🎁</span>
                 </div>
-                <h2 id="item-get-title" class="font-display text-xl sm:text-2xl font-black text-amber-100 tracking-wide mb-1.5 drop-shadow-[0_2px_10px_rgba(0,0,0,0.8)]">
+                <h2 id="item-get-title" class="font-display text-base sm:text-2xl font-black text-amber-100 tracking-wide mb-1 drop-shadow-[0_2px_10px_rgba(0,0,0,0.8)]">
                     Reliquia Mágica
                 </h2>
-                <p id="item-get-desc" class="text-xs sm:text-sm text-purple-100/95 leading-relaxed mb-3 max-w-sm">
+                <p id="item-get-desc" class="text-[11px] sm:text-sm text-purple-100/95 leading-snug sm:leading-relaxed mb-2 max-w-sm">
                     Descripción del tesoro encontrado.
                 </p>
-                <div id="item-get-effect" class="hidden text-[11px] sm:text-xs font-extrabold text-emerald-200 bg-emerald-950/65 border border-emerald-400/55 rounded-full px-3.5 py-1 mb-4"></div>
-                <button id="btn-item-get-ok" class="gold-btn px-8 py-2.5 text-sm glow-pulse">✨ ¡Guardar!</button>
-                <div class="text-[10px] text-purple-200/70 mt-2.5">Pulsa <kbd class="kbd-cap">E</kbd> o <kbd class="kbd-cap">Espacio</kbd> para continuar</div>
+                <div id="item-get-effect" class="hidden text-[10px] sm:text-xs font-extrabold text-emerald-200 bg-emerald-950/70 border border-emerald-400/55 rounded-xl px-3 py-1 mb-2.5"></div>
+                <button id="btn-item-get-ok" class="gold-btn px-7 py-2 text-xs sm:text-sm glow-pulse">✨ ¡Guardar!</button>
+                <div class="pc-only text-[10px] text-purple-200/70 mt-2">Pulsa <kbd class="kbd-cap">E</kbd> o <kbd class="kbd-cap">Espacio</kbd> para continuar</div>
             </div>
         </div>
     </div>
@@ -826,13 +942,37 @@
                 </div>
 
                 <div data-ctrl-card="touch" class="menu-surface p-3.5 border-emerald-400/35 space-y-2">
-                    <div class="font-title font-bold text-emerald-200 text-xs uppercase tracking-wider pb-1 border-b border-emerald-400/20">📱 Pantalla Táctil y Consejos</div>
+                    <div class="font-title font-bold text-emerald-200 text-xs uppercase tracking-wider pb-1 border-b border-emerald-400/20">📱 Pantalla Táctil y Ajuste de Joystick</div>
                     <p class="text-[11px] text-purple-100/90 leading-relaxed">
                         • Usa el <strong>joystick izquierdo</strong> para caminar y desliza en el resto de la pantalla para mirar alrededor.
                     </p>
                     <p class="text-[11px] text-purple-100/90 leading-relaxed">
-                        • Puedes <strong>tocar directamente</strong> cofres, cristales, braseros, especias y fogones para interactuar.
+                        • Puedes <strong>tocar directamente</strong> cofres, cristales, fogones y el cartel central para interactuar (o <strong>[E]</strong> en PC).
                     </p>
+                    <!-- Editor directo del Joystick y Botones (Sigilo/Dash) desde Controles -->
+                    <div class="bg-black/35 rounded-xl p-2.5 border border-emerald-300/35 space-y-1.5">
+                        <div class="flex items-center justify-between text-[10px] font-extrabold text-amber-200">
+                            <span>🕹️ Joystick (<span id="ctrl-joy-size-val">104px</span>) · ⚡ Botones (<span id="ctrl-act-size-val">100%</span>)</span>
+                            <button id="btn-ctrl-reset-joystick" type="button" class="pad-btn px-2 py-0.5 text-[9px] font-bold">↺ Restablecer</button>
+                        </div>
+                        <input id="ctrl-joy-size" type="range" min="76" max="152" value="104" class="rpg-range">
+                        <input id="ctrl-act-size" type="range" min="75" max="145" value="100" class="rpg-range">
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <div class="flex justify-between text-[9px] font-semibold text-purple-200">
+                                    <span>🕹️ Pos. X</span><span id="ctrl-joy-x-val">0px</span>
+                                </div>
+                                <input id="ctrl-joy-x" type="range" min="0" max="240" value="0" class="rpg-range">
+                            </div>
+                            <div>
+                                <div class="flex justify-between text-[9px] font-semibold text-purple-200">
+                                    <span>🕹️ Altura Y</span><span id="ctrl-joy-y-val">0px</span>
+                                </div>
+                                <input id="ctrl-joy-y" type="range" min="0" max="220" value="0" class="rpg-range">
+                            </div>
+                        </div>
+                        <button id="btn-ctrl-edit-hud" type="button" class="gold-btn w-full py-1.5 text-[11px]">🎛️ Arrastrar Joystick (Izq) y Sigilo/Dash (Der) en Pantalla</button>
+                    </div>
                     <p class="text-[11px] text-amber-200/95 leading-relaxed">
                         • Recoge <strong>✨ Especias Mágicas</strong> antes de cocinar para crear platillos <strong>Dorados</strong> con bonos extra.
                     </p>
@@ -1042,20 +1182,20 @@
 
             <div class="start-feature-grid grid grid-cols-2 sm:grid-cols-4 gap-2 text-[10px] sm:text-[11px] mb-4 text-left">
                 <div class="menu-surface p-2.5 border-amber-400/25">
-                    <div class="font-bold text-amber-200 mb-0.5">🕹️ Explorar</div>
-                    <div class="text-purple-100/80 leading-snug">WASD + Mouse o joystick 3D</div>
+                    <div class="font-bold text-amber-200 mb-0.5 inline-flex items-center gap-1"><i data-lucide="compass" class="game-icon w-3.5 h-3.5"></i> Explorar</div>
+                    <div class="text-purple-100/80 leading-snug">15 reinos 3D y equipo visual</div>
                 </div>
                 <div class="menu-surface p-2.5 border-cyan-400/25">
-                    <div class="font-bold text-cyan-200 mb-0.5">⚡ Agilidad</div>
+                    <div class="font-bold text-cyan-200 mb-0.5 inline-flex items-center gap-1"><i data-lucide="zap" class="game-icon w-3.5 h-3.5"></i> Agilidad</div>
                     <div class="text-purple-100/80 leading-snug">Dash [Shift] y Sigilo [X]</div>
                 </div>
                 <div class="menu-surface p-2.5 border-pink-400/25">
-                    <div class="font-bold text-pink-200 mb-0.5">⚔️ Combate</div>
-                    <div class="text-purple-100/80 leading-snug">Ritmo, Parry y Combos</div>
+                    <div class="font-bold text-pink-200 mb-0.5 inline-flex items-center gap-1"><i data-lucide="swords" class="game-icon w-3.5 h-3.5"></i> Combate</div>
+                    <div class="text-purple-100/80 leading-snug">50 rivales, ritmo y combos</div>
                 </div>
                 <div class="menu-surface p-2.5 border-emerald-400/25">
-                    <div class="font-bold text-emerald-200 mb-0.5">🍳 Cocina</div>
-                    <div class="text-purple-100/80 leading-snug">Platillos y especias mágicas</div>
+                    <div class="font-bold text-emerald-200 mb-0.5 inline-flex items-center gap-1"><i data-lucide="utensils" class="game-icon w-3.5 h-3.5"></i> Cocina</div>
+                    <div class="text-purple-100/80 leading-snug">Platillos y trueque forastero</div>
                 </div>
             </div>
 
@@ -1063,29 +1203,29 @@
             <div id="save-resume-box" class="hidden menu-surface border-amber-400/60 bg-gradient-to-b from-amber-950/45 to-purple-950/55 p-3.5 mb-3.5 text-xs text-amber-100">
                 <div id="save-summary-text" class="mb-2.5"></div>
                 <div class="flex flex-wrap justify-center gap-2.5">
-                    <button id="btn-continue" class="gold-btn px-7 py-2.5 text-sm glow-pulse flex-1 sm:flex-none">▶️ Continuar Partida</button>
-                    <button id="btn-start-new" class="rose-btn px-5 py-2.5 text-xs sm:text-sm flex-1 sm:flex-none">✨ Nueva Aventura</button>
+                    <button id="btn-continue" class="gold-btn px-7 py-2.5 text-sm glow-pulse flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5"><i data-lucide="play" class="game-icon w-4 h-4"></i><span>Continuar</span></button>
+                    <button id="btn-start-new" class="rose-btn px-5 py-2.5 text-xs sm:text-sm flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5"><i data-lucide="sparkles" class="game-icon w-4 h-4"></i><span>Nueva Aventura</span></button>
                 </div>
             </div>
 
             <!-- Selector rápido de las 3 ranuras en pantalla de inicio -->
             <div id="start-slots-wrap" class="menu-surface p-3 mb-3.5 text-left">
                 <div class="flex items-center justify-between gap-2 mb-2">
-                    <span class="font-title font-bold text-amber-200 text-xs">💾 Tus 3 Ranuras de Guardado</span>
-                    <button id="btn-start-import" type="button" class="pad-btn px-2.5 py-1 text-[10px] font-bold border-cyan-300/60 text-cyan-100">📥 Importar .json</button>
+                    <span class="font-title font-bold text-amber-200 text-xs inline-flex items-center gap-1.5"><i data-lucide="save" class="game-icon w-3.5 h-3.5"></i> Ranuras de Guardado</span>
+                    <button id="btn-start-import" type="button" class="pad-btn px-2.5 py-1 text-[10px] font-bold border-cyan-300/60 text-cyan-100">Importar .json</button>
                 </div>
                 <div id="start-slots-list" class="grid grid-cols-1 sm:grid-cols-3 gap-2"></div>
             </div>
 
             <div class="flex flex-wrap items-center justify-center gap-2.5">
-                <button id="btn-start" class="gold-btn px-10 py-2.5 text-sm sm:text-base w-full sm:w-auto glow-pulse">
-                    ✨ Comenzar Aventura
+                <button id="btn-start" class="gold-btn px-10 py-2.5 text-sm sm:text-base w-full sm:w-auto glow-pulse inline-flex items-center justify-center gap-2">
+                    <i data-lucide="sparkles" class="game-icon w-4 h-4"></i><span>Comenzar Aventura</span>
                 </button>
-                <button id="btn-start-fullscreen" class="pad-btn px-4 py-2.5 text-xs sm:text-sm font-bold border-amber-300/75 text-amber-100">
-                    ⛶ Pantalla Completa
+                <button id="btn-start-fullscreen" class="pad-btn px-4 py-2.5 text-xs sm:text-sm font-bold border-amber-300/75 text-amber-100 inline-flex items-center justify-center gap-1.5">
+                    <i data-lucide="maximize-2" class="game-icon w-4 h-4"></i><span>Pantalla Completa</span>
                 </button>
-                <button id="btn-start-controls" class="pad-btn px-4 py-2.5 text-xs sm:text-sm font-bold border-sky-300/65 text-sky-100">
-                    🎮 Ver Controles y Guía
+                <button id="btn-start-controls" class="pad-btn px-4 py-2.5 text-xs sm:text-sm font-bold border-sky-300/65 text-sky-100 inline-flex items-center justify-center gap-1.5">
+                    <i data-lucide="gamepad-2" class="game-icon w-4 h-4"></i><span>Controles</span>
                 </button>
             </div>
         </div>

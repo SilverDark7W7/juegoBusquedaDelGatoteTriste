@@ -94,7 +94,7 @@ describe('WorldModel & 5-Level Random Procedural Campaign', () => {
           }
         });
       }
-      expect(allEnemyTypes.size).toBe(25);
+      expect(allEnemyTypes.size).toBe(50);
       expect(allEnemyTypes.has('robinson')).toBe(true);
       expect(allEnemyTypes.has('luz_mafiosa')).toBe(true);
       expect(allEnemyTypes.has('gata_salvaje')).toBe(true);

@@ -1,4 +1,5 @@
 import { SUSANA_PORTRAIT_SVG } from './PortraitsSvg.js';
+import { iconTag, refreshGameIcons } from './GameIcons.js';
 
 export class HudView {
   constructor() {
@@ -55,6 +56,7 @@ export class HudView {
     this.btnQuality = document.getElementById('btn-quality');
     this.btnDash = document.getElementById('btn-dash');
     this.btnStealth = document.getElementById('btn-stealth');
+    this.effectsRailEl = document.getElementById('hud-effects-rail');
     this.fpsBadge = document.getElementById('hud-fps-badge');
 
     this.stealthVignette = document.getElementById('stealth-vignette');
@@ -85,8 +87,9 @@ export class HudView {
     this.levelEl.textContent = player.level;
     if (this.livesEl) this.livesEl.textContent = player.lives;
     const effAtk = player.getEffectiveAtk ? player.getEffectiveAtk() : player.atk;
+    const effDef = player.getEffectiveDef ? player.getEffectiveDef() : player.def;
     this.atkEl.textContent = effAtk;
-    this.defEl.textContent = player.def;
+    this.defEl.textContent = effDef;
 
     this.hpEl.textContent = player.hp;
     this.maxHpEl.textContent = player.maxHp;
@@ -104,7 +107,8 @@ export class HudView {
     if (this.foodCountEl) this.foodCountEl.textContent = player.getTotalFoodCount();
     if (this.foodCapEl) this.foodCapEl.textContent = player.getMaxFoodCapacity();
     if (this.btnBackpack) {
-      this.btnBackpack.textContent = `${player.hasBackpack ? '🎒' : '🧺'} ${player.getTotalFoodCount()}/${player.getMaxFoodCapacity()}`;
+      this.btnBackpack.innerHTML = `${iconTag('backpack', 'w-3.5 h-3.5 text-pink-300')}<span>${player.getTotalFoodCount()}/${player.getMaxFoodCapacity()}</span>`;
+      refreshGameIcons(this.btnBackpack);
     }
 
     this.recipesEl.textContent = player.getCookedCount();
@@ -199,11 +203,12 @@ export class HudView {
     const cache = this._lastStatusCache;
     if (this.btnDash) {
       const cd = player.dashCooldown || 0;
-      const dashLabel = cd > 0.05 ? `⚡ ${cd.toFixed(1)}s` : '⚡ Dash';
+      const dashLabel = cd > 0.05 ? `${cd.toFixed(1)}s` : 'Dash';
       if (cache.dashLabel !== dashLabel) {
         cache.dashLabel = dashLabel;
-        this.btnDash.textContent = dashLabel;
+        this.btnDash.innerHTML = `${iconTag('zap', 'w-3.5 h-3.5 text-cyan-300')}<span>${dashLabel}</span>`;
         this.btnDash.classList.toggle('opacity-55', cd > 0.05);
+        refreshGameIcons(this.btnDash);
       }
     }
     const crouching = Boolean(player.isCrouching);
@@ -211,7 +216,8 @@ export class HudView {
       cache.crouching = crouching;
       if (this.btnStealth) {
         this.btnStealth.classList.toggle('active', crouching);
-        this.btnStealth.textContent = crouching ? '🤫 Sigilo ON' : '🤫 Sigilo';
+        this.btnStealth.innerHTML = `${iconTag('eye-off', 'w-3.5 h-3.5 text-purple-200')}<span>${crouching ? 'Sigilo ON' : 'Sigilo'}</span>`;
+        refreshGameIcons(this.btnStealth);
       }
       if (this.stealthVignette) {
         this.stealthVignette.style.opacity = crouching ? '1' : '0';
@@ -227,6 +233,53 @@ export class HudView {
         this.hpBar.style.filter = poisoned ? 'hue-rotate(95deg) saturate(1.4)' : '';
       }
     }
+    this.updateEffectsRail(player);
+  }
+
+  updateEffectsRail(player) {
+    if (!this.effectsRailEl || !player) return;
+    const pills = [];
+    if (player.isCrouching) {
+      pills.push({ icon: 'eye-off', label: 'Sigilo', cls: 'hud-effect-buff', title: 'Sigilo felino activo' });
+    }
+    if ((player.dashActiveTimer || 0) > 0) {
+      pills.push({ icon: 'zap', label: 'Dash', cls: 'hud-effect-buff', title: 'Esquiva activa' });
+    }
+    if (player.equipped?.weapon) {
+      pills.push({ icon: 'swords', label: 'Arma', cls: 'hud-effect-buff', title: 'Arma equipada' });
+    }
+    if (player.equipped?.armor) {
+      pills.push({ icon: 'shield', label: 'Armad.', cls: 'hud-effect-buff', title: 'Armadura equipada' });
+    }
+    if (player.equipped?.accessory) {
+      pills.push({ icon: 'crown', label: 'Acces.', cls: 'hud-effect-buff', title: 'Accesorio equipado' });
+    }
+    if ((player.ak47Ammo || 0) > 0) {
+      pills.push({ icon: 'crosshair', label: `AK x${player.ak47Ammo}`, cls: 'hud-effect-buff', title: 'Munición AK-47' });
+    }
+    if (player.isPoisoned) {
+      const sec = Math.max(1, Math.ceil(player.poisonTimer || 1));
+      pills.push({ icon: 'skull', label: `${sec}s`, cls: 'hud-effect-debuff animate-pulse', title: 'Envenenada y lenta' });
+    }
+    if (player.isConstipated) {
+      pills.push({ icon: 'alert-triangle', label: '-50% vel', cls: 'hud-effect-debuff animate-pulse', title: 'Estreñida · Busca un Arenero' });
+    }
+    const satiety = player.getSatietyPct ? player.getSatietyPct() : 100;
+    if (satiety <= 30) {
+      pills.push({ icon: 'utensils', label: `${satiety}%`, cls: 'hud-effect-warn animate-pulse', title: 'Hambre crítica' });
+    }
+
+    const sig = pills.map((p) => `${p.icon}:${p.label}:${p.cls}`).join('|');
+    if (this._lastStatusCache.effectsSig === sig) return;
+    this._lastStatusCache.effectsSig = sig;
+
+    this.effectsRailEl.innerHTML = pills
+      .map(
+        (p) =>
+          `<div class="hud-effect-pill ${p.cls}" title="${p.title}">${iconTag(p.icon, 'w-3 h-3')}<span>${p.label}</span></div>`
+      )
+      .join('');
+    refreshGameIcons(this.effectsRailEl);
   }
 
   flashDash() {
@@ -267,28 +320,36 @@ export class HudView {
   }
 
   updateCameraButton(thirdPerson) {
-    this.btnCamMode.textContent = thirdPerson ? '👁️ 3ª [V]' : '👁️ 1ª [V]';
+    if (!this.btnCamMode) return;
+    this.btnCamMode.innerHTML = `${iconTag('eye', 'w-3.5 h-3.5')}<span>${thirdPerson ? '3ª [V]' : '1ª [V]'}</span>`;
+    refreshGameIcons(this.btnCamMode);
   }
 
   updatePointerLockButton(locked) {
     if (this.btnPointerLock) {
-      this.btnPointerLock.textContent = locked ? '🔓 Salir' : '🖱️ Ratón';
+      this.btnPointerLock.innerHTML = `${iconTag('mouse-pointer-2', 'w-3.5 h-3.5')}<span>${locked ? 'Salir' : 'Ratón'}</span>`;
+      refreshGameIcons(this.btnPointerLock);
     }
   }
 
   updateAudioButtons({ musicOn, sfxOn }) {
     if (typeof musicOn === 'boolean' && this.btnMusic) {
-      this.btnMusic.textContent = musicOn ? '🎵' : '🔇';
+      this.btnMusic.innerHTML = iconTag(musicOn ? 'music' : 'volume-x', 'w-3.5 h-3.5');
+      this.btnMusic.classList.toggle('opacity-45', !musicOn);
+      refreshGameIcons(this.btnMusic);
     }
     if (typeof sfxOn === 'boolean' && this.btnSfx) {
-      this.btnSfx.textContent = sfxOn ? '🔊' : '🔈';
+      this.btnSfx.innerHTML = iconTag(sfxOn ? 'volume-2' : 'volume-x', 'w-3.5 h-3.5');
+      this.btnSfx.classList.toggle('opacity-45', !sfxOn);
+      refreshGameIcons(this.btnSfx);
     }
   }
 
   updateGraphicsButtons({ quality, bloom }) {
     if (this.btnQuality && quality) {
-      const labels = { high: '⚡ Alto', medium: '⚡ Medio', low: '⚡ Ligero' };
-      this.btnQuality.textContent = labels[quality] || '⚡ Alto';
+      const labels = { high: 'Alto', medium: 'Medio', low: 'Ligero' };
+      this.btnQuality.innerHTML = `${iconTag('zap', 'w-3 h-3 text-amber-300')}<span>${labels[quality] || 'Alto'}</span>`;
+      refreshGameIcons(this.btnQuality);
     }
     if (this.btnBloom && typeof bloom === 'boolean') {
       this.btnBloom.classList.toggle('opacity-45', !bloom);
@@ -339,6 +400,8 @@ export class HudView {
         : '💖 [E] Abrir el Cofre Secreto Rúnico (+1 ❤️ Vida y bendición)',
       backpack: '🎒 [E] Equipar Mochila Aventurera (guarda hasta 10 platillos)',
       ak47: '🔫 [E] Recoger hallazgo ultra raro: AK-47 de Susana (3 usos)',
+      equipment: `${interactable.emoji || '⚔️'} [E] Equipar hallazgo: ${interactable.name || 'Equipo'}`,
+      merchant_cat: '🛒 [E] Comerciar con el Gato Mercader Ambulante (paga con comida)',
       crystal: '🔮 [E] Tocar Cristal de Eco Lunar (+8 MP, +1 PP y despeja el mapa)',
       brazier: '🕯️ [E] Encender Brasero Lunar (ilumina el sendero, +10 HP y +6 XP)',
       rune_switch: '🪨 [E] Presionar Piedra Rúnica (despierta secretos del mapa)',

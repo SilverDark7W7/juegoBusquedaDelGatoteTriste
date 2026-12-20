@@ -10,11 +10,16 @@ export default defineConfig({
   },
   build: {
     outDir: 'dist',
-    sourcemap: true,
+    target: 'es2020',
+    sourcemap: false,
+    chunkSizeWarningLimit: 600,
     rollupOptions: {
       output: {
-        manualChunks: {
-          'three-vendor': ['three'],
+        manualChunks(id) {
+          if (id.includes('node_modules/three')) return 'three-vendor';
+          if (id.includes('node_modules/lucide')) return 'icons-vendor';
+          if (id.includes('/src/data/')) return 'game-data';
+          if (id.includes('/src/views/three/ModelFactory')) return 'game-models';
         },
       },
     },

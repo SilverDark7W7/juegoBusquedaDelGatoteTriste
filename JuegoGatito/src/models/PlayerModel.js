@@ -1,5 +1,6 @@
 import { PLAYER_SPAWN, TILE_SIZE } from '../data/mapData.js';
 import { RECIPES_DATA, RECIPE_KEYS } from '../data/recipesData.js';
+import { EQUIPMENT_CATALOG } from '../data/equipmentData.js';
 
 export const MAX_PITCH = (42 * Math.PI) / 180;
 export const MAX_LIVES = 7;
@@ -176,6 +177,8 @@ export class PlayerModel {
     this.hasBow = false;
     this.hasThread = false;
     this.hasBackpack = false;
+    this.equipped = { weapon: null, armor: null, accessory: null };
+    this.ownedEquipment = [];
     this.letters = [];
     this.defeated = 0;
     this.bossDefeated = false;
@@ -638,8 +641,92 @@ export class PlayerModel {
     return { status: 'ok', ratio };
   }
 
+  getEquipmentBonuses() {
+    const totals = { atk: 0, def: 0, maxHp: 0, maxMp: 0, crit: 0 };
+    if (!this.equipped) return totals;
+    for (const slot of ['weapon', 'armor', 'accessory']) {
+      const item = this.equipped[slot] ? EQUIPMENT_CATALOG[this.equipped[slot]] : null;
+      if (!item) continue;
+      totals.atk += item.atk || 0;
+      totals.def += item.def || 0;
+      totals.maxHp += item.maxHp || 0;
+      totals.maxMp += item.maxMp || 0;
+      totals.crit += item.crit || 0;
+    }
+    return totals;
+  }
+
   getEffectiveAtk() {
-    return this.atk + (this.brazierWarmthBonus || 0);
+    return this.atk + (this.brazierWarmthBonus || 0) + this.getEquipmentBonuses().atk;
+  }
+
+  getEffectiveDef() {
+    return this.def + this.getEquipmentBonuses().def;
+  }
+
+  getEffectiveCritChance() {
+    return Math.min(0.75, this.critChance + this.getEquipmentBonuses().crit);
+  }
+
+  equipItem(itemId) {
+    const item = EQUIPMENT_CATALOG[itemId];
+    if (!item) return null;
+    if (!this.ownedEquipment.includes(itemId)) {
+      this.ownedEquipment.push(itemId);
+    }
+    const prevId = this.equipped[item.slot];
+    if (prevId === itemId) return { item, changed: false };
+    const prevItem = prevId ? EQUIPMENT_CATALOG[prevId] : null;
+    const hpDelta = (item.maxHp || 0) - (prevItem?.maxHp || 0);
+    const mpDelta = (item.maxMp || 0) - (prevItem?.maxMp || 0);
+
+    this.equipped[item.slot] = itemId;
+    if (hpDelta !== 0) {
+      this.maxHp = Math.max(40, this.maxHp + hpDelta);
+      this.hp = Math.max(1, Math.min(this.maxHp, this.hp + Math.max(0, hpDelta)));
+    }
+    if (mpDelta !== 0) {
+      this.maxMp = Math.max(20, this.maxMp + mpDelta);
+      this.mp = Math.max(0, Math.min(this.maxMp, this.mp + Math.max(0, mpDelta)));
+    }
+    this.emitChange();
+    this.bus?.emit('player:equipmentChanged', { equipped: { ...this.equipped }, item });
+    return { item, prevItem, changed: true };
+  }
+
+  acquireEquipment(itemId, { autoEquip = true } = {}) {
+    const item = EQUIPMENT_CATALOG[itemId];
+    if (!item) return null;
+    const alreadyOwned = this.ownedEquipment.includes(itemId);
+    if (!alreadyOwned) this.ownedEquipment.push(itemId);
+
+    const curId = this.equipped[item.slot];
+    const curItem = curId ? EQUIPMENT_CATALOG[curId] : null;
+    const shouldEquip = autoEquip && (!curItem || item.tier >= curItem.tier);
+    let equippedNow = false;
+    if (shouldEquip) {
+      this.equipItem(itemId);
+      equippedNow = true;
+    } else {
+      this.emitChange();
+    }
+    return { item, alreadyOwned, equippedNow };
+  }
+
+  buyEquipmentWithFood(itemId) {
+    const item = EQUIPMENT_CATALOG[itemId];
+    if (!item) return { ok: false, reason: 'invalid' };
+    if (this.ownedEquipment.includes(itemId)) {
+      this.equipItem(itemId);
+      return { ok: true, alreadyOwned: true, item };
+    }
+    const cost = item.costFood || 1;
+    if (this.getTotalFoodCount() < cost) {
+      return { ok: false, reason: 'no_food', need: cost, have: this.getTotalFoodCount() };
+    }
+    const paid = this.removeRandomFood(cost);
+    const res = this.acquireEquipment(itemId, { autoEquip: true });
+    return { ok: true, item, paidNames: paid.removedNames, equippedNow: res.equippedNow };
   }
 
   completeRecipe(recipeKey, { bonusPortion = false, useSpice = false } = {}) {
@@ -815,6 +902,8 @@ export class PlayerModel {
       hasBow: this.hasBow,
       hasThread: this.hasThread,
       hasBackpack: this.hasBackpack,
+      equipped: { ...this.equipped },
+      ownedEquipment: [...this.ownedEquipment],
       letters: [...this.letters],
       defeated: this.defeated,
       bossDefeated: this.bossDefeated,
@@ -895,6 +984,14 @@ export class PlayerModel {
     this.hasBow = Boolean(data.hasBow);
     this.hasThread = Boolean(data.hasThread);
     this.hasBackpack = Boolean(data.hasBackpack);
+    this.equipped = {
+      weapon: data.equipped?.weapon && EQUIPMENT_CATALOG[data.equipped.weapon] ? data.equipped.weapon : null,
+      armor: data.equipped?.armor && EQUIPMENT_CATALOG[data.equipped.armor] ? data.equipped.armor : null,
+      accessory: data.equipped?.accessory && EQUIPMENT_CATALOG[data.equipped.accessory] ? data.equipped.accessory : null,
+    };
+    this.ownedEquipment = Array.isArray(data.ownedEquipment)
+      ? data.ownedEquipment.filter((id) => Boolean(EQUIPMENT_CATALOG[id]))
+      : Object.values(this.equipped).filter(Boolean);
     this.letters = Array.isArray(data.letters) ? [...data.letters] : [];
     this.defeated = data.defeated ?? 0;
     this.bossDefeated = Boolean(data.bossDefeated);

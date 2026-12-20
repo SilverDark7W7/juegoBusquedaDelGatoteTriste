@@ -1,5 +1,6 @@
 import { TILE_TYPES } from './mapData.js';
 import { createEnemyInstance } from './enemiesData.js';
+import { getEquipmentForLevel, getMerchantInventory } from './equipmentData.js';
 import { LETTERS_DATA } from './lettersData.js';
 
 export const TOTAL_LEVELS = 15;
@@ -405,7 +406,7 @@ const LEVEL_SPECS = [
     cookingRecipes: ['chocolate', 'huevos'],
     bonusChest: { id: 'chest-bow', reward: 'bow', label: '🎀 Moño de Promesa (+5 DEF)' },
     keyLabel: '🔑 Llave del Anochecer',
-    enemies: ['celos', 'duda', 'miedo', 'inseguridad', 'sobrepensar', 'gata_salvaje'],
+    enemies: ['celos', 'duda', 'miedo', 'inseguridad', 'ansiedad', 'gata_salvaje'],
     guardianKey: 'celos',
     isFinalLevel: false,
   },
@@ -435,7 +436,7 @@ const LEVEL_SPECS = [
     cookingRecipes: ['atun', 'chocolate'],
     bonusChest: { id: 'chest-thread', reward: 'thread', label: '🧵 Hilo Rojo del Corazón (+6 ATQ)' },
     keyLabel: '🔑 Llave de la Bruma',
-    enemies: ['vacio', 'celos_retrospectivos', 'silencio', 'nostalgia', 'apego_ansioso', 'distancia', 'desconfianza'],
+    enemies: ['vacio', 'celos_retrospectivos', 'silencio', 'melancolia', 'susurro', 'gata_celosa', 'gata_sombra'],
     guardianKey: 'nostalgia',
     isFinalLevel: false,
   },
@@ -465,7 +466,7 @@ const LEVEL_SPECS = [
     cookingRecipes: ['huevos', 'atun'],
     bonusChest: { id: 'chest-elixir-3', reward: 'elixir', label: '✨ Esencia de Valentía (+15 HP Máx, +4 ATQ)' },
     keyLabel: '🔑 Llave de la Biblioteca',
-    enemies: ['duda', 'nostalgia', 'rutina', 'desconfianza', 'sobrepensar', 'desvelo', 'miedo_fallar', 'gata_salvaje'],
+    enemies: ['duda', 'nostalgia', 'rutina', 'desconfianza', 'impaciencia', 'olvido', 'miedo_fallar', 'gata_siamesa'],
     guardianKey: 'desconfianza',
     isFinalLevel: false,
   },
@@ -495,7 +496,7 @@ const LEVEL_SPECS = [
     cookingRecipes: ['lasana'],
     bonusChest: { id: 'chest-charm-4', reward: 'charm', label: '🛡️ Amuleto del Bosque (+20 HP Máx, +4 DEF)' },
     keyLabel: '🔑 Llave del Bosque',
-    enemies: ['celos', 'rabia', 'miedo', 'culpa', 'rencor', 'apego_ansioso', 'herida_pasado', 'silencio', 'desvelo'],
+    enemies: ['celos', 'rabia', 'miedo', 'culpa', 'frialdad', 'tristeza', 'herida_pasado', 'gata_bruja', 'desvelo'],
     guardianKey: 'miedo',
     isFinalLevel: false,
   },
@@ -525,7 +526,7 @@ const LEVEL_SPECS = [
     cookingRecipes: ['chocolate'],
     bonusChest: { id: 'chest-elixir-5', reward: 'elixir', label: '💎 Prisma del Corazón (+15 HP Máx, +4 ATQ)' },
     keyLabel: '🔑 Llave de Amatista',
-    enemies: ['inseguridad', 'celos_retrospectivos', 'vacio', 'nostalgia', 'distancia', 'desconfianza', 'miedo_fallar', 'celos', 'gata_salvaje', 'sobrepensar'],
+    enemies: ['inseguridad', 'celos_retrospectivos', 'vacio', 'nostalgia', 'comparacion', 'desilusion', 'miedo_fallar', 'gata_reina', 'gata_salvaje', 'sobrepensar'],
     guardianKey: 'inseguridad',
     isFinalLevel: false,
   },
@@ -555,7 +556,7 @@ const LEVEL_SPECS = [
     cookingRecipes: ['atun'],
     bonusChest: { id: 'chest-charm-6', reward: 'charm', label: '❄️ Escudo Glacial (+20 HP Máx, +4 DEF)' },
     keyLabel: '🔑 Llave del Olvido',
-    enemies: ['silencio', 'orgullo', 'culpa', 'rabia', 'rencor', 'autosabotaje', 'rutina', 'desconfianza', 'inseguridad', 'nostalgia', 'desvelo'],
+    enemies: ['silencio', 'orgullo', 'culpa', 'rabia', 'egoismo', 'enojo_sordo', 'autosabotaje', 'rutina', 'gata_pirata', 'nostalgia', 'desvelo'],
     guardianKey: 'silencio',
     isFinalLevel: false,
   },
@@ -585,7 +586,7 @@ const LEVEL_SPECS = [
     cookingRecipes: ['huevos'],
     bonusChest: { id: 'chest-elixir-7', reward: 'elixir', label: '🔥 Chispa Indomable (+15 HP Máx, +4 ATQ)' },
     keyLabel: '🔑 Llave de Ceniza',
-    enemies: ['rabia', 'rencor', 'gata_salvaje', 'orgullo', 'culpa', 'apego_ansioso', 'desvelo', 'desconfianza', 'herida_pasado', 'silencio', 'rutina', 'distancia'],
+    enemies: ['rabia', 'rencor', 'gata_rockera', 'orgullo', 'pesadilla', 'apego_ansioso', 'desvelo', 'desconfianza', 'herida_pasado', 'silencio', 'caos_mental', 'distancia'],
     guardianKey: 'rabia',
     isFinalLevel: false,
   },
@@ -615,7 +616,7 @@ const LEVEL_SPECS = [
     cookingRecipes: ['lasana'],
     bonusChest: { id: 'chest-charm-8', reward: 'charm', label: '🌹 Rosetón de Perdón (+20 HP Máx, +4 DEF)' },
     keyLabel: '🔑 Llave del Perdón',
-    enemies: ['rencor', 'culpa', 'rabia', 'celos_retrospectivos', 'desconfianza', 'distancia', 'rutina', 'orgullo', 'silencio', 'herida_pasado', 'miedo', 'autosabotaje', 'gata_salvaje'],
+    enemies: ['rencor', 'culpa', 'rabia', 'celos_retrospectivos', 'abandono', 'orgullo_herido', 'rutina', 'orgullo', 'silencio', 'herida_pasado', 'miedo', 'autosabotaje', 'gata_fantasma'],
     guardianKey: 'rencor',
     isFinalLevel: false,
   },
@@ -645,7 +646,7 @@ const LEVEL_SPECS = [
     cookingRecipes: ['atun'],
     bonusChest: { id: 'chest-elixir-9', reward: 'elixir', label: '🌟 Estrella Guía (+15 HP Máx, +4 ATQ)' },
     keyLabel: '🔑 Llave de la Torre',
-    enemies: ['orgullo', 'silencio', 'rabia', 'rencor', 'culpa', 'distancia', 'rutina', 'desconfianza', 'miedo_fallar', 'nostalgia', 'autosabotaje', 'miedo', 'gata_salvaje', 'apego_ansioso'],
+    enemies: ['orgullo', 'silencio', 'rabia', 'vacio_nocturno', 'temor_silente', 'distancia', 'rutina', 'desconfianza', 'miedo_fallar', 'nostalgia', 'autosabotaje', 'gata_bruja', 'gata_sombra', 'apego_ansioso'],
     guardianKey: 'orgullo',
     isFinalLevel: false,
   },
@@ -675,7 +676,7 @@ const LEVEL_SPECS = [
     cookingRecipes: ['chocolate'],
     bonusChest: { id: 'chest-charm-10', reward: 'charm', label: '🪞 Espejo de Verdad (+20 HP Máx, +4 DEF)' },
     keyLabel: '🔑 Llave del Espejo',
-    enemies: ['autosabotaje', 'inseguridad', 'duda', 'celos_retrospectivos', 'sobrepensar', 'desconfianza', 'miedo_fallar', 'vacio', 'nostalgia', 'rutina', 'distancia', 'gata_salvaje', 'apego_ansioso', 'desvelo', 'culpa'],
+    enemies: ['autosabotaje', 'inseguridad', 'duda', 'celos_retrospectivos', 'ansiedad', 'comparacion', 'desilusion', 'vacio', 'nostalgia', 'rutina', 'distancia', 'gata_reina', 'gata_celosa', 'desvelo', 'culpa'],
     guardianKey: 'autosabotaje',
     isFinalLevel: false,
   },
@@ -705,7 +706,7 @@ const LEVEL_SPECS = [
     cookingRecipes: ['huevos'],
     bonusChest: { id: 'chest-elixir-11', reward: 'elixir', label: '🌿 Savia Lunar (+15 HP Máx, +4 ATQ)' },
     keyLabel: '🔑 Llave de la Selva',
-    enemies: ['nostalgia', 'celos_retrospectivos', 'herida_pasado', 'miedo', 'rabia', 'rencor', 'culpa', 'vacio', 'silencio', 'desvelo', 'apego_ansioso', 'gata_salvaje', 'orgullo', 'rutina', 'sobrepensar', 'distancia'],
+    enemies: ['nostalgia', 'celos_retrospectivos', 'herida_pasado', 'melancolia', 'tristeza', 'olvido', 'abandono', 'vacio', 'silencio', 'desvelo', 'apego_ansioso', 'gata_fantasma', 'gata_siamesa', 'rutina', 'sobrepensar', 'distancia'],
     guardianKey: 'herida_pasado',
     isFinalLevel: false,
   },
@@ -735,7 +736,7 @@ const LEVEL_SPECS = [
     cookingRecipes: ['atun'],
     bonusChest: { id: 'chest-charm-12', reward: 'charm', label: '🔮 Coraza de Cuarzo (+20 HP Máx, +4 DEF)' },
     keyLabel: '🔑 Llave del Abismo',
-    enemies: ['miedo_fallar', 'vacio', 'duda', 'inseguridad', 'sobrepensar', 'desconfianza', 'distancia', 'silencio', 'culpa', 'rencor', 'rabia', 'orgullo', 'autosabotaje', 'gata_salvaje', 'celos_retrospectivos', 'apego_ansioso', 'desvelo'],
+    enemies: ['miedo_fallar', 'frialdad', 'pesadilla', 'susurro', 'sobrepensar', 'desconfianza', 'distancia', 'silencio', 'culpa', 'rencor', 'rabia', 'orgullo', 'autosabotaje', 'gata_pirata', 'gata_bruja', 'apego_ansioso', 'temor_silente'],
     guardianKey: 'miedo_fallar',
     isFinalLevel: false,
   },
@@ -765,7 +766,7 @@ const LEVEL_SPECS = [
     cookingRecipes: ['lasana'],
     bonusChest: { id: 'chest-elixir-13', reward: 'elixir', label: '🔥 Llama Eterna (+15 HP Máx, +4 ATQ)' },
     keyLabel: '🔑 Llave de la Forja',
-    enemies: ['rabia', 'rencor', 'orgullo', 'herida_pasado', 'autosabotaje', 'culpa', 'celos', 'gata_salvaje', 'miedo', 'vacio', 'silencio', 'desvelo', 'desconfianza', 'distancia', 'rutina', 'nostalgia', 'celos_retrospectivos', 'sobrepensar'],
+    enemies: ['rabia', 'rencor', 'orgullo_herido', 'enojo_sordo', 'egoismo', 'impaciencia', 'herida_pasado', 'autosabotaje', 'gata_rockera', 'gata_salvaje', 'vacio_nocturno', 'silencio', 'desvelo', 'desconfianza', 'distancia', 'rutina', 'nostalgia', 'caos_mental'],
     guardianKey: 'celos_retrospectivos',
     isFinalLevel: false,
   },
@@ -795,7 +796,7 @@ const LEVEL_SPECS = [
     cookingRecipes: ['chocolate'],
     bonusChest: { id: 'chest-charm-14', reward: 'charm', label: '🌙 Manto del Eclipse (+20 HP Máx, +4 DEF)' },
     keyLabel: '🔑 Llave del Eclipse',
-    enemies: ['apego_ansioso', 'distancia', 'silencio', 'orgullo', 'rabia', 'rencor', 'culpa', 'herida_pasado', 'autosabotaje', 'miedo_fallar', 'desconfianza', 'inseguridad', 'duda', 'vacio', 'gata_salvaje', 'desvelo', 'rutina', 'nostalgia', 'sobrepensar'],
+    enemies: ['apego_ansioso', 'distancia', 'vacio_nocturno', 'abandono', 'pesadilla', 'frialdad', 'comparacion', 'desilusion', 'autosabotaje', 'miedo_fallar', 'temor_silente', 'caos_mental', 'gata_sombra', 'gata_fantasma', 'gata_reina', 'desvelo', 'rutina', 'nostalgia', 'sobrepensar'],
     guardianKey: 'apego_ansioso',
     isFinalLevel: false,
   },
@@ -827,25 +828,25 @@ const LEVEL_SPECS = [
     keyLabel: '🔑 Llave de la Confianza',
     enemies: [
       'celos_retrospectivos',
-      'vacio',
-      'duda',
-      'silencio',
-      'rabia',
+      'vacio_nocturno',
+      'pesadilla',
+      'abandono',
+      'orgullo_herido',
       'gata_salvaje',
-      'culpa',
-      'nostalgia',
-      'orgullo',
-      'desvelo',
-      'desconfianza',
-      'apego_ansioso',
-      'sobrepensar',
+      'gata_sombra',
+      'gata_bruja',
+      'gata_pirata',
+      'gata_rockera',
+      'gata_fantasma',
+      'gata_reina',
+      'gata_siamesa',
+      'gata_celosa',
+      'caos_mental',
       'herida_pasado',
       'miedo_fallar',
       'autosabotaje',
-      'rencor',
-      'distancia',
-      'inseguridad',
-      'rutina',
+      'temor_silente',
+      'enojo_sordo',
     ],
     guardianKey: 'soledad',
     isFinalLevel: true,
@@ -861,6 +862,8 @@ function buildLevelData(
     includeMonkey = false,
     includeScammerCat = false,
     includeAddictCat = false,
+    includeMerchantCat = false,
+    includeCrazyCat = false,
     roamingBossKey = null,
     letterTemplate = null,
   } = {}
@@ -1213,6 +1216,77 @@ function buildLevelData(
     }
   }
 
+  // Equipo desplazado por el mapa (1-2 piezas aleatorias de espada / armadura / accesorio)
+  const equipmentPickups = [];
+  const eqCount = spec.index >= 4 ? 2 : 1;
+  const pickedEqIds = [];
+  for (let ei = 0; ei < eqCount; ei++) {
+    const eqPos = pickFarthestCell(
+      safeCells,
+      [spawn, doorCoords, keyPos, fountainPos, ...equipmentPickups],
+      used,
+      rng
+    );
+    if (eqPos) {
+      const item = getEquipmentForLevel(spec.index, rng, pickedEqIds);
+      if (item) {
+        pickedEqIds.push(item.id);
+        equipmentPickups.push({
+          id: `equip-l${spec.number}-${ei}-${item.id}`,
+          type: 'equipment',
+          itemId: item.id,
+          name: item.name,
+          slot: item.slot,
+          emoji: item.emoji,
+          gx: eqPos.gx,
+          gz: eqPos.gz,
+          collected: false,
+        });
+      }
+    }
+  }
+
+  // Gato Viejito Vendedor Forastero (pequeña probabilidad por mapa, deambula con mochila gigante)
+  let merchantCat = null;
+  if (includeMerchantCat) {
+    const merchPos = pickFarthestCell(
+      safeCells,
+      [spawn, doorCoords, keyPos, fountainPos, ...equipmentPickups],
+      used,
+      rng
+    );
+    if (merchPos) {
+      merchantCat = {
+        id: `merchant-cat-l${spec.number}`,
+        type: 'merchant_cat',
+        name: 'Gato Viejito Forastero',
+        gx: merchPos.gx,
+        gz: merchPos.gz,
+        inventory: getMerchantInventory(spec.index, rng),
+      };
+    }
+  }
+
+  // Gato Loquito aleatorio: corre sin parar por los pasillos y a veces deja caer accesorios al pasar
+  let crazyCat = null;
+  if (includeCrazyCat) {
+    const crazyPos = pickFarthestCell(
+      safeCells,
+      [spawn, doorCoords, keyPos, fountainPos, ...(merchantCat ? [merchantCat] : [])],
+      used,
+      rng
+    );
+    if (crazyPos) {
+      crazyCat = {
+        id: `crazy-cat-l${spec.number}`,
+        type: 'crazy_cat',
+        name: 'Gato Loquito',
+        gx: crazyPos.gx,
+        gz: crazyPos.gz,
+      };
+    }
+  }
+
   const secretPos = pickFarthestCell(
     safeCells,
     [spawn, doorCoords, keyPos, ...propAvoid.slice(-2)],
@@ -1301,6 +1375,9 @@ function buildLevelData(
     litterbox,
     scammerCat,
     addictCat,
+    merchantCat,
+    crazyCat,
+    equipmentPickups,
     spices,
     magicProps,
     decorations,
@@ -1319,6 +1396,8 @@ export function createCampaignLevels(
     forceMonkeyLevels = undefined,
     forceScammerLevels = undefined,
     forceAddictLevels = undefined,
+    forceMerchantLevels = undefined,
+    forceCrazyCatLevels = undefined,
   } = {}
 ) {
   const seed = (Number(runSeed) >>> 0) || 1337;
@@ -1383,6 +1462,12 @@ export function createCampaignLevels(
     const includeAddictCat = Array.isArray(forceAddictLevels)
       ? forceAddictLevels.includes(spec.index)
       : campaignRng() < 0.55;
+    const includeMerchantCat = Array.isArray(forceMerchantLevels)
+      ? forceMerchantLevels.includes(spec.index)
+      : campaignRng() < 0.25;
+    const includeCrazyCat = Array.isArray(forceCrazyCatLevels)
+      ? forceCrazyCatLevels.includes(spec.index)
+      : campaignRng() < 0.26;
     return buildLevelData(spec, {
       runSeed: seed,
       includeBackpack: spec.index === backpackLevelIndex,
@@ -1390,6 +1475,8 @@ export function createCampaignLevels(
       includeMonkey,
       includeScammerCat,
       includeAddictCat,
+      includeMerchantCat,
+      includeCrazyCat,
       roamingBossKey: roamingBossByLevel[spec.index] || null,
       letterTemplate:
         spec.isFinalLevel

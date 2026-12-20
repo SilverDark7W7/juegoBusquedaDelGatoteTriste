@@ -46,7 +46,9 @@ export class CookingModel {
         milkLevel: 0,
         heat: 58,
         flameLevel: 'medium',
+        heatDriftPhase: 0,
         foam: 0,
+        combo: 0,
         cheeseMelted: 0,
         cheeseTarget: 4,
       };
@@ -61,11 +63,11 @@ export class CookingModel {
         salted: false,
         buttered: false,
         panSpots: [
-          { id: 0, cook: 25, folded: false, x: 28, y: 34 },
-          { id: 1, cook: 45, folded: false, x: 64, y: 32 },
-          { id: 2, cook: 15, folded: false, x: 48, y: 52 },
-          { id: 3, cook: 35, folded: false, x: 30, y: 68 },
-          { id: 4, cook: 20, folded: false, x: 68, y: 66 },
+          { id: 0, cook: 18, folded: false, x: 24, y: 34 },
+          { id: 1, cook: 46, folded: false, x: 64, y: 30 },
+          { id: 2, cook: 10, folded: false, x: 46, y: 54 },
+          { id: 3, cook: 34, folded: false, x: 26, y: 72 },
+          { id: 4, cook: 24, folded: false, x: 72, y: 68 },
         ],
         panHeat: 58,
         panMode: 'gentle',
@@ -198,9 +200,17 @@ export class CookingModel {
 
   whiskChocolate(intensity = 8) {
     if (this.activeRecipe !== 'chocolate' || this.phase !== 2 || this.completed) return null;
-    const inSweet = this.state.heat >= 38 && this.state.heat <= 78;
-    this.state.foam = Math.min(100, this.state.foam + (inSweet ? intensity : intensity * 0.65));
-    if (!inSweet) this.penalizeQuality(0.5);
+    const inSweet = this.state.heat >= 44 && this.state.heat <= 74;
+    if (inSweet) {
+      this.state.combo = Math.min(8, (this.state.combo || 0) + 1);
+    } else {
+      this.state.combo = 0;
+      this.penalizeQuality(1.2);
+    }
+    const comboMult = inSweet ? 1 + Math.min(0.35, this.state.combo * 0.06) : 0.52;
+    this.state.foam = Math.min(100, this.state.foam + intensity * comboMult);
+    // Batir vigorosamente sube un poco el calor de la olla (invita a regular la llama)
+    this.state.heat = Math.min(96, this.state.heat + 1.35);
 
     this.progress = 33 + Math.round((this.state.foam / 100) * 37);
     this.label = `Paso 2/3 · Espuma cremosa ${Math.round(this.state.foam)}%`;
@@ -209,22 +219,25 @@ export class CookingModel {
     if (this.state.foam >= 100) {
       this.phase = 3;
       this.progress = 70;
+      this.state.combo = 0;
       this.label = 'Paso 3/3 · Derritiendo queso fresco (0/4)';
       this.subtitle =
-        'Paso 3/3: ¡Toca los 4 cubitos de queso para derretirlos en el chocolate calientito!';
+        'Paso 3/3: ¡Mantén el calor en la zona verde (44–76°) y derrite los 4 cubitos de queso!';
       phaseChanged = true;
     }
-    return { sfx: 'bubble', inSweet, phaseChanged, snapshot: this.getSnapshot() };
+    return { sfx: 'bubble', inSweet, combo: this.state.combo, phaseChanged, snapshot: this.getSnapshot() };
   }
 
   dropCheeseCube() {
     if (this.activeRecipe !== 'chocolate' || this.phase !== 3 || this.completed) return null;
-    const inSweet = this.state.heat >= 38 && this.state.heat <= 80;
+    const inSweet = this.state.heat >= 44 && this.state.heat <= 76;
     if (!inSweet) {
-      this.penalizeQuality(5);
+      this.penalizeQuality(7);
       return { sfx: 'hit', melted: false, snapshot: this.getSnapshot() };
     }
     this.state.cheeseMelted += 1;
+    // Cada cubito de queso frío enfría un poquito el chocolate: te hace jugar con la llama
+    this.state.heat = Math.max(24, this.state.heat - 5);
     this.progress = 70 + Math.round((this.state.cheeseMelted / this.state.cheeseTarget) * 30);
     this.label = `Paso 3/3 · Queso derretido ${this.state.cheeseMelted}/${this.state.cheeseTarget}`;
     if (this.state.cheeseMelted >= this.state.cheeseTarget) {
@@ -236,11 +249,16 @@ export class CookingModel {
 
   tickChocolate() {
     if (this.activeRecipe !== 'chocolate' || this.phase < 2 || this.completed) return null;
-    const targets = { low: 28, medium: 58, high: 84 };
-    const target = targets[this.state.flameLevel || 'medium'] ?? 58;
-    // Transición suave y estable hacia la perilla elegida (sin tener que spamear clic)
-    this.state.heat += (target - this.state.heat) * 0.25;
-    if (this.state.heat > 86) this.penalizeQuality(0.25);
+    this.state.heatDriftPhase = (this.state.heatDriftPhase || 0) + 0.22;
+    // Perillas más dinámicas: el fuego oscila suavemente y exige ajustar entre Bajo / Medio / Alto
+    const flameDelta =
+      this.state.flameLevel === 'high'
+        ? 2.9
+        : this.state.flameLevel === 'low'
+          ? -2.8
+          : Math.sin(this.state.heatDriftPhase) * 1.65 + (this.phase === 3 ? 0.45 : 0.35);
+    this.state.heat = Math.max(15, Math.min(98, this.state.heat + flameDelta));
+    if (this.state.heat > 82 || this.state.heat < 26) this.penalizeQuality(0.45);
     return this.getSnapshot();
   }
 
@@ -250,7 +268,8 @@ export class CookingModel {
   tickHuevos() {
     if (this.activeRecipe !== 'huevos' || this.completed) return null;
     if (this.phase === 1) {
-      this.state.sweetPos += this.state.sweetDir * 2.6;
+      const speed = 3.5 + this.state.cracked * 0.45;
+      this.state.sweetPos += this.state.sweetDir * speed;
       if (this.state.sweetPos >= 94) {
         this.state.sweetPos = 94;
         this.state.sweetDir = -1;
@@ -262,14 +281,14 @@ export class CookingModel {
     }
 
     if (this.phase === 3) {
-      const targetHeat = this.state.panMode === 'fast' ? 78 : 58;
+      const targetHeat = this.state.panMode === 'fast' ? 84 : 58;
       this.state.panHeat += (targetHeat - this.state.panHeat) * 0.25;
-      const heatRate = this.state.panMode === 'fast' ? 2.25 : 1.35;
+      const heatRate = this.state.panMode === 'fast' ? 2.85 : 1.7;
       for (const spot of this.state.panSpots) {
         if (spot.folded) continue;
-        spot.cook = Math.min(115, spot.cook + heatRate);
-        if (spot.cook > 106) {
-          this.penalizeQuality(0.25);
+        spot.cook = Math.min(118, spot.cook + heatRate);
+        if (spot.cook > 104) {
+          this.penalizeQuality(0.45);
         }
       }
       return this.getSnapshot();
@@ -286,9 +305,9 @@ export class CookingModel {
     }
 
     const pos = this.state.sweetPos;
-    const perfect = pos >= 34 && pos <= 66;
+    const perfect = pos >= 38 && pos <= 62;
     if (!perfect) {
-      this.penalizeQuality(6);
+      this.penalizeQuality(8);
       this.state.shellPiece = true;
     }
 
@@ -460,7 +479,8 @@ export class CookingModel {
 
   tickAtunNeedle() {
     if (this.activeRecipe !== 'atun' || this.phase !== 3 || this.completed) return null;
-    this.state.mixPos += this.state.mixDir * 2.6;
+    const speed = 3.6 + this.state.sauteHits * 0.55;
+    this.state.mixPos += this.state.mixDir * speed;
     if (this.state.mixPos >= 94) {
       this.state.mixPos = 94;
       this.state.mixDir = -1;
@@ -474,13 +494,13 @@ export class CookingModel {
   attemptAtunSaute() {
     if (this.activeRecipe !== 'atun' || this.phase !== 3 || this.completed) return null;
     if (this.state.sauteHits >= 3) return null;
-    if (this.state.mixPos >= 34 && this.state.mixPos <= 66) {
+    if (this.state.mixPos >= 37 && this.state.mixPos <= 63) {
       this.state.sauteHits += 1;
       this.progress = 68 + Math.round((this.state.sauteHits / 3) * 24);
       this.label = `Paso 3/3 · Sofreído perfecto ${this.state.sauteHits}/3`;
       return { sfx: 'sizzle', hit: true, snapshot: this.getSnapshot() };
     }
-    this.penalizeQuality(7);
+    this.penalizeQuality(9);
     return { sfx: 'hit', hit: false, snapshot: this.getSnapshot() };
   }
 
@@ -573,25 +593,25 @@ export class CookingModel {
 
   tickLasanaOven() {
     if (this.activeRecipe !== 'lasana' || this.phase !== 3 || this.completed) return null;
-    const rate = this.state.ovenHigh ? 1.75 : 0.75;
+    const rate = this.state.ovenHigh ? 2.35 : 0.9;
     this.state.bake = Math.min(100, this.state.bake + rate);
     this.progress = 75 + Math.min(24, Math.round((this.state.bake / 80) * 24));
-    if (this.state.bake >= 98) {
+    if (this.state.bake >= 96) {
       // Auto-reset slightly if overbaked so player can try pulling cleanly, with quality penalty
-      this.penalizeQuality(12);
-      this.state.bake = 50;
+      this.penalizeQuality(14);
+      this.state.bake = 46;
     }
     return this.getSnapshot();
   }
 
   pullLasanaFromOven() {
     if (this.activeRecipe !== 'lasana' || this.phase !== 3 || this.completed) return null;
-    if (this.state.bake >= 62 && this.state.bake <= 86) {
+    if (this.state.bake >= 66 && this.state.bake <= 84) {
       this.progress = 100;
       this.completed = true;
       return { sfx: 'ding', hit: true, snapshot: this.getSnapshot() };
     }
-    this.penalizeQuality(9);
+    this.penalizeQuality(10);
     return { sfx: 'hit', hit: false, snapshot: this.getSnapshot() };
   }
 }

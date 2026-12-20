@@ -6,6 +6,7 @@ import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { TILE_SIZE, TILE_TYPES } from '../../data/mapData.js';
 import { BIOME_KEYS } from '../../data/levelsData.js';
+import { EQUIPMENT_CATALOG } from '../../data/equipmentData.js';
 import {
   createBiomeTextures,
   createGlowTexture,
@@ -17,7 +18,9 @@ import {
   buildBiomeDecorMesh,
   buildChestMesh,
   buildCookingStationMesh,
+  buildCrazyCatMesh,
   buildEnemyMesh,
+  buildEquipmentPickupMesh,
   buildFirstPersonPaws,
   buildFountainMesh,
   buildLanternPostMesh,
@@ -26,6 +29,7 @@ import {
   buildLitterboxMesh,
   buildMagicBrazierMesh,
   buildMagicCrystalMesh,
+  buildMerchantCatMesh,
   buildMonkeyMesh,
   buildPoopBallMesh,
   buildReunionHearts3D,
@@ -36,6 +40,7 @@ import {
   buildSpicePickupMesh,
   buildSusanaModel,
   getAlertTex,
+  syncSusanaEquipmentVisuals,
 } from './ModelFactory.js';
 import {
   attachCelRimLight,
@@ -605,6 +610,11 @@ export class Scene3DView {
   }
 
   // --- API de Combate 3D estilo Pokémon ---
+  syncSusanaEquipment(equipped) {
+    syncSusanaEquipmentVisuals(this.susana, equipped);
+    this.battleScene3D?.syncSusanaEquipment?.(equipped);
+  }
+
   startBattle(enemy, theme) {
     this.battleScene3D?.startBattle(enemy, theme);
   }
@@ -658,13 +668,13 @@ export class Scene3DView {
     const disposedGeos = new Set();
     const disposedMats = new Set();
     this.worldGroup.traverse((node) => {
-      if (node.geometry && !disposedGeos.has(node.geometry)) {
+      if (node.geometry && !node.geometry.userData?.shared && !disposedGeos.has(node.geometry)) {
         disposedGeos.add(node.geometry);
         node.geometry.dispose();
       }
       const mats = Array.isArray(node.material) ? node.material : node.material ? [node.material] : [];
       for (const m of mats) {
-        if (m && !sharedMats.has(m) && !disposedMats.has(m)) {
+        if (m && !m.userData?.shared && !sharedMats.has(m) && !disposedMats.has(m)) {
           disposedMats.add(m);
           m.dispose();
         }
@@ -1242,6 +1252,23 @@ export class Scene3DView {
         mesh.userData.interactType = 'ak47';
         this.worldGroup.add(mesh);
         this.objectMeshes.set(obj.id, mesh);
+      } else if (obj.type === 'equipment') {
+        const item = EQUIPMENT_CATALOG[obj.itemId];
+        const mesh = buildEquipmentPickupMesh(obj.gx, obj.gz, item);
+        mesh.userData.interactId = obj.id;
+        mesh.userData.interactType = 'equipment';
+        this.worldGroup.add(mesh);
+        this.objectMeshes.set(obj.id, mesh);
+      } else if (obj.type === 'merchant_cat') {
+        const mesh = buildMerchantCatMesh(obj.gx, obj.gz);
+        mesh.userData.interactId = obj.id;
+        mesh.userData.interactType = 'merchant_cat';
+        this.worldGroup.add(mesh);
+        this.objectMeshes.set(obj.id, mesh);
+      } else if (obj.type === 'crazy_cat') {
+        const mesh = buildCrazyCatMesh(obj.gx, obj.gz);
+        this.worldGroup.add(mesh);
+        this.objectMeshes.set(obj.id, mesh);
       } else if (obj.type === 'monkey') {
         const mesh = buildMonkeyMesh(obj.gx, obj.gz);
         this.worldGroup.add(mesh);
@@ -1352,6 +1379,19 @@ export class Scene3DView {
 
     // Convertir todas las PointLights estáticas del mapa a luces virtuales alimentadas por el pool fijo
     this._extractWorldPointLights();
+  }
+
+  addDynamicObjectMesh(obj) {
+    if (!obj || !this.worldGroup || this.objectMeshes.has(obj.id)) return;
+    if (obj.type === 'equipment') {
+      const item = EQUIPMENT_CATALOG[obj.itemId];
+      const mesh = buildEquipmentPickupMesh(obj.gx, obj.gz, item);
+      mesh.userData.interactId = obj.id;
+      mesh.userData.interactType = 'equipment';
+      this.worldGroup.add(mesh);
+      this.objectMeshes.set(obj.id, mesh);
+      this.spawnMagicBurst3D(obj.wx, 1.0, obj.wz, item?.accentHex || 0xfde047, 18);
+    }
   }
 
   removeObjectMesh(id) {
@@ -1812,6 +1852,37 @@ export class Scene3DView {
           mesh.userData.holder.rotation.y += dt * 1.9;
           mesh.userData.holder.position.y = 1.05 + Math.sin(now * 0.0045 + i) * 0.16;
         }
+      } else if (obj.type === 'equipment' && !obj.collected) {
+        if (mesh.userData?.holder) {
+          mesh.userData.holder.rotation.y += dt * 2.0;
+          mesh.userData.holder.position.y = 1.02 + Math.sin(now * 0.0042 + i) * 0.15;
+        }
+      } else if (obj.type === 'merchant_cat') {
+        const u = mesh.userData;
+        mesh.position.x = obj.wx;
+        mesh.position.z = obj.wz;
+        mesh.rotation.y = obj.yaw || 0;
+        if (u.root) {
+          u.root.position.y = Math.abs(Math.sin(now * 0.0045 + i)) * 0.06;
+        }
+        if (u.giantPack) {
+          u.giantPack.rotation.z = Math.sin(now * 0.0045 + i) * 0.05;
+        }
+        if (u.lantern) {
+          u.lantern.position.y = 1.48 + Math.sin(now * 0.008) * 0.05;
+        }
+      } else if (obj.type === 'crazy_cat') {
+        const u = mesh.userData;
+        mesh.position.x = obj.wx;
+        mesh.position.z = obj.wz;
+        mesh.rotation.y = obj.yaw || 0;
+        if (u.root) {
+          u.root.position.y = Math.abs(Math.sin(now * 0.026 + i)) * 0.28;
+          u.root.rotation.z = Math.sin(now * 0.026 + i) * 0.16;
+        }
+        if (u.propeller) {
+          u.propeller.rotation.y = now * 0.032;
+        }
       } else if (obj.type === 'backpack' && !obj.collected) {
         if (mesh.userData?.holder) {
           mesh.userData.holder.rotation.y += dt * 1.6;
@@ -1840,11 +1911,13 @@ export class Scene3DView {
         }
       } else if (obj.type === 'enemy' && !obj.defeated) {
         this.animateEnemyMesh(mesh, obj, now, dt, i);
-      } else if (obj.type === 'monkey') {
+      } else if (obj.type === 'monkey' && !obj.collected) {
         const u = mesh.userData;
+        mesh.position.x = obj.wx;
+        mesh.position.z = obj.wz;
         mesh.rotation.y = obj.yaw || 0;
         if (u.bodyRoot) {
-          u.bodyRoot.position.y = Math.abs(Math.sin(now * 0.006 + i)) * 0.14;
+          u.bodyRoot.position.y = Math.abs(Math.sin(now * (obj.fleeing ? 0.028 : 0.009) + i)) * (obj.fleeing ? 0.28 : 0.16);
         }
         if (u.tail) {
           u.tail.rotation.z = Math.sin(now * 0.008 + i) * 0.25;

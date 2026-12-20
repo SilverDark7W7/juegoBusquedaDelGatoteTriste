@@ -1,3 +1,5 @@
+import { EQUIPMENT_CATALOG, RARITY_META, formatEquipmentStats } from '../data/equipmentData.js';
+
 export class ExplorationController {
   constructor({
     gameState,
@@ -19,6 +21,7 @@ export class ExplorationController {
     onPoopHitFx,
     onScammerCatEvent,
     onAddictCatEvent,
+    onMerchantCatEvent,
     onLitterboxFx,
     onAutoSave,
   }) {
@@ -41,6 +44,7 @@ export class ExplorationController {
     this.onPoopHitFx = onPoopHitFx;
     this.onScammerCatEvent = onScammerCatEvent;
     this.onAddictCatEvent = onAddictCatEvent;
+    this.onMerchantCatEvent = onMerchantCatEvent;
     this.onLitterboxFx = onLitterboxFx;
     this.onAutoSave = onAutoSave;
 
@@ -189,12 +193,30 @@ export class ExplorationController {
       this.audio.playSfx('poopSplat');
       this.player.applyPoison(8.5);
       this.onPoopHitFx?.(this.player.x, this.player.z);
-      this.hud.showToast('💩🤢 ¡Te dio una bolita de popó! Quedas lenta y envenenada (8s).');
-      this.hud.setLog('💩🤢 ¡Guácala! La bolita de popó del mono <strong>ralentizó y envenenó</strong> a Susana por unos segundos (la Fuente ⛲ lo cura).');
+      if (monkeyRes.fledMonkeys?.length > 0) {
+        this.audio.playSfx('scamLaugh');
+        this.hud.showToast('🐒💨 ¡El Mono te dio 2 veces y salió disparado imposible de alcanzar!');
+        this.hud.setLog('🐒💩 ¡Te acertó 2 veces! El <strong>Mono Travieso</strong> huyó a toda velocidad y desapareció en el laberinto.');
+      } else {
+        this.hud.showToast('💩🤢 ¡Te dio una bolita de popó! Quedas lenta y envenenada (8s).');
+        this.hud.setLog('💩🤢 ¡Guácala! La bolita de popó del mono <strong>ralentizó y envenenó</strong> a Susana (la Fuente ⛲ lo cura).');
+      }
     }
 
-    // Actualizar gatos NPC (Estafador huyendo y Gato Mareado al acercarse)
+    // Actualizar gatos NPC (Estafador si te ve / huyendo, Mercader, Gato Loquito y Gato Mareado)
     const npcRes = this.world.updateNpcCats?.(dt, this.player);
+    if (npcRes?.droppedItems?.length > 0) {
+      const { item } = npcRes.droppedItems[0];
+      const rm = RARITY_META[item.rarity] || RARITY_META.common;
+      this.audio.playSfx('pop');
+      this.hud.showToast(`¡Un Gato Loquito pasó corriendo y soltó [${rm.label}] ${item.name}!`);
+      this.hud.setLog(`Un <strong>Gato Loquito</strong> corrió por el pasillo y dejó caer <strong>[${rm.label}] ${item.name}</strong> en el suelo.`);
+    }
+    if (npcRes?.triggeredScammer) {
+      this.resetVelocity();
+      this.onScammerCatEvent?.(npcRes.triggeredScammer);
+      return false;
+    }
     if (npcRes?.triggeredAddict) {
       this.resetVelocity();
       this.onAddictCatEvent?.(npcRes.triggeredAddict);
@@ -643,6 +665,32 @@ export class ExplorationController {
         this.hud.showToast('🪣 Arenero limpiecito. Susana ya se sentía bien (+10 HP, +6 MP).');
         this.hud.setLog('🪣 Susana revisó el <strong>Arenero</strong> del mapa por si lo necesita después.');
       }
+    } else if (obj.type === 'equipment' && !obj.collected) {
+      const res = this.player.acquireEquipment(obj.itemId, { autoEquip: true });
+      this.world.markObjectRemoved(obj.id);
+      this.audio.playSfx('chest');
+      this.onAutoSave?.();
+      this.nearbyInteractable = null;
+      this.hud.setInteractPrompt(null, this.player.hasKey);
+      const item = res?.item || EQUIPMENT_CATALOG[obj.itemId];
+      if (item) {
+        const rm = RARITY_META[item.rarity] || RARITY_META.common;
+        const statsStr = formatEquipmentStats(item);
+        this.hud.setLog(
+          `¡Susana encontró <strong>[${rm.label}] ${item.name}</strong> (${statsStr})! Visible en 3D.`
+        );
+        this.onItemGet?.({
+          badge: `EQUIPO · ${rm.label.toUpperCase()}`,
+          icon: item.slot === 'weapon' ? '⚔️' : item.slot === 'armor' ? '🛡️' : '👑',
+          title: item.name,
+          desc: item.desc,
+          effect: `[${rm.label}] ${statsStr} · ${res?.equippedNow ? 'Equipado en 3D' : 'En tu colección'}`,
+          buttonLabel: 'Equipar',
+        });
+      }
+    } else if (obj.type === 'merchant_cat') {
+      this.resetVelocity();
+      this.onMerchantCatEvent?.(obj);
     } else if (obj.type === 'scammer_cat' && !obj.resolved && !obj.fleeing) {
       this.resetVelocity();
       this.onScammerCatEvent?.(obj);

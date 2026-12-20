@@ -1,5 +1,7 @@
+import { ENEMY_BESTIARY_META, ENEMY_SVGS } from '../../data/enemiesData.js';
 import { RECIPES_DATA, RECIPE_KEYS } from '../../data/recipesData.js';
 import { MOVES_DATA } from '../../models/PlayerModel.js';
+import { SUSANA_PORTRAIT_SVG } from './PortraitsSvg.js';
 
 function hpBarGradient(ratio) {
   if (ratio > 0.5) return 'linear-gradient(90deg, #22c55e, #86efac)';
@@ -16,17 +18,27 @@ export class CombatView {
     this.enemyTag = document.getElementById('enemy-tag');
     this.enemyLevel = document.getElementById('enemy-level');
     this.enemyName = document.getElementById('enemy-name');
+    this.enemyPortrait = document.getElementById('enemy-portrait');
     this.enemyStatsMini = document.getElementById('enemy-stats-mini');
+    this.enemyWeakness = document.getElementById('enemy-weakness');
+    this.enemyTrait = document.getElementById('enemy-trait');
     this.enemyStatus = document.getElementById('enemy-status');
     this.enemyHp = document.getElementById('enemy-hp');
     this.enemyMaxHp = document.getElementById('enemy-maxhp');
     this.enemyHpBar = document.getElementById('enemy-hp-bar');
     this.enemyQuote = document.getElementById('enemy-quote');
     this.enemyQuoteMobile = document.getElementById('enemy-quote-mobile');
+    this.enemyIntelPopover = document.getElementById('enemy-intel-popover');
+    this.enemyIntelDetail = document.getElementById('enemy-intel-detail');
+    this.enemyIntelTip = document.getElementById('enemy-intel-tip');
+    this.btnEnemyIntel = document.getElementById('btn-enemy-intel');
+    this.btnCloseEnemyIntel = document.getElementById('btn-close-enemy-intel');
     this.combatLog = document.getElementById('combat-log');
 
+    this.susanaPortrait = document.getElementById('combat-susana-portrait');
     this.susanaLvlText = document.getElementById('combat-susana-lvl');
     this.susanaAtkText = document.getElementById('combat-susana-atk');
+    this.susanaDefText = document.getElementById('combat-susana-def');
     this.susanaBuffTag = document.getElementById('susana-buff-tag');
     this.susanaHpText = document.getElementById('combat-susana-hp');
     this.susanaHpBar = document.getElementById('combat-susana-hp-bar');
@@ -63,9 +75,28 @@ export class CombatView {
     this.bossIntroQuote = document.getElementById('boss-intro-quote');
     this._bossIntroCancel = null;
 
-    this.enemyPlate = this.enemyName?.closest('.poke-plate') || null;
-    this.susanaPlate = this.susanaHpText?.closest('.poke-plate') || null;
+    this.enemyPlate = document.getElementById('combat-enemy-plate') || this.enemyName?.closest('.poke-plate') || null;
+    this.susanaPlate = document.getElementById('combat-susana-plate') || this.susanaHpText?.closest('.poke-plate') || null;
     this.locked = false;
+
+    if (this.susanaPortrait) {
+      this.susanaPortrait.innerHTML = SUSANA_PORTRAIT_SVG('w-full h-full');
+    }
+
+    const toggleIntel = (e) => {
+      e?.stopPropagation?.();
+      if (!this.enemyIntelPopover) return;
+      this.enemyIntelPopover.classList.toggle('hidden');
+    };
+    this.btnEnemyIntel?.addEventListener('click', toggleIntel);
+    this.enemyPlate?.addEventListener('click', (e) => {
+      if (e.target.closest('#btn-enemy-intel')) return;
+      toggleIntel(e);
+    });
+    this.btnCloseEnemyIntel?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.enemyIntelPopover?.classList.add('hidden');
+    });
   }
 
   open(enemy, player, combatModel, onUseFood, { ambush = false, ambushDmg = 0 } = {}) {
@@ -84,6 +115,31 @@ export class CombatView {
       this.enemyLevel.textContent = `Nv. ${enemy.level ?? 1}`;
     }
     this.enemyName.textContent = enemy.name;
+    if (this.enemyPortrait) {
+      this.enemyPortrait.innerHTML = ENEMY_SVGS[enemy.key] || '<span class="text-lg">👾</span>';
+    }
+    const meta = ENEMY_BESTIARY_META[enemy.key] || {
+      weakTo: '✨ Luz de Confianza',
+      trait: 'Sombra emocional',
+      role: 'Sombra',
+    };
+    if (this.enemyWeakness) {
+      const shortWeak = meta.weakTo.includes('Palabras') ? '💌 Palabras' : '✨ Confianza';
+      this.enemyWeakness.textContent = `⚡ Débil: ${shortWeak}`;
+    }
+    if (this.enemyTrait) {
+      this.enemyTrait.textContent = meta.trait;
+    }
+    if (this.enemyIntelDetail) {
+      this.enemyIntelDetail.innerHTML = `<strong>${enemy.name}</strong> (${meta.role}) · <strong>HP ${enemy.maxHp}</strong> · ⚔️ ${enemy.atk} · 🛡️ ${enemy.def ?? 0} · ⭐ +${enemy.xp ?? 30} XP<br/><span class="text-pink-200/90">${meta.trait}.</span>`;
+    }
+    if (this.enemyIntelTip) {
+      const comboTip = meta.weakTo.includes('Palabras')
+        ? 'Tip: Aplica 🧡 Calidez con Abrazo y remata con 💌 Palabras Bonitas (+50% + combo).'
+        : 'Tip: Usa ✨ Luz de Confianza (+50% daño) y acierta el bloqueo 🛡️ en golpes cargados.';
+      this.enemyIntelTip.textContent = comboTip;
+    }
+    this.enemyIntelPopover?.classList.add('hidden');
     this.setQuote(enemy.quotes[0] || '');
     this.combatLog.innerHTML = ambush
       ? `🐾💥 <strong>¡EMBOSCADA FELINA!</strong> Sorprendiste a <strong>${enemy.name}</strong> (-${ambushDmg} HP, 💫 Aturdido, 🧡 Calidez y +10% Vínculo). ¡Aprovecha para lanzar <strong>Palabras Bonitas</strong>!`
@@ -103,6 +159,7 @@ export class CombatView {
   close() {
     this.cancelActiveTiming();
     this.cancelBossIntro();
+    this.enemyIntelPopover?.classList.add('hidden');
     this.locked = false;
     if (this.fxLayer) this.fxLayer.innerHTML = '';
     this.modal.classList.add('hidden');
@@ -279,46 +336,58 @@ export class CombatView {
     }
 
     const enemyFlags = [];
-    if (combatModel.bossPhase2) enemyFlags.push('🔥 FASE 2');
-    if ((combatModel.bossShieldCharges || 0) > 0) enemyFlags.push(`🔰 Escudo x${combatModel.bossShieldCharges}`);
-    if (combatModel.enemyCharging) enemyFlags.push('⚡ CARGANDO');
-    if (combatModel.enemyStunned) enemyFlags.push('💫 ATURDIDO');
-    if ((combatModel.enemyWarmTurns || 0) > 0) enemyFlags.push(`🧡 Calidez(${combatModel.enemyWarmTurns}t)`);
-    if ((combatModel.enemyVulnerableTurns || 0) > 0) enemyFlags.push(`🎯 Vulnerable(${combatModel.enemyVulnerableTurns}t)`);
-    if (combatModel.enemyAtkDebuff > 0) enemyFlags.push(`⬇️ATQ-${combatModel.enemyAtkDebuff}`);
-    if (combatModel.enemyAtkBuff > 0) enemyFlags.push(`⬆️ATQ+${combatModel.enemyAtkBuff}`);
-    this.enemyStatus.textContent = enemyFlags.join(' · ');
+    if (combatModel.bossPhase2) enemyFlags.push({ text: '🔥 FASE 2', cls: 'bg-rose-500/30 border-rose-300/60 text-rose-100' });
+    if ((combatModel.bossShieldCharges || 0) > 0) enemyFlags.push({ text: `🔰 Escudo x${combatModel.bossShieldCharges}`, cls: 'bg-sky-500/25 border-sky-300/55 text-sky-100' });
+    if (combatModel.enemyCharging) enemyFlags.push({ text: '⚡ CARGANDO', cls: 'bg-amber-500/30 border-amber-300/70 text-yellow-100 animate-pulse' });
+    if (combatModel.enemyStunned) enemyFlags.push({ text: '💫 ATURDIDO', cls: 'bg-yellow-400/25 border-yellow-200/65 text-yellow-100' });
+    if ((combatModel.enemyWarmTurns || 0) > 0) enemyFlags.push({ text: `🧡 Calidez ${combatModel.enemyWarmTurns}t`, cls: 'bg-orange-500/25 border-orange-300/55 text-orange-100' });
+    if ((combatModel.enemyVulnerableTurns || 0) > 0) enemyFlags.push({ text: `🎯 Vuln. ${combatModel.enemyVulnerableTurns}t`, cls: 'bg-fuchsia-500/25 border-fuchsia-300/55 text-fuchsia-100' });
+    if (combatModel.enemyAtkDebuff > 0) enemyFlags.push({ text: `⬇️ATQ-${combatModel.enemyAtkDebuff}`, cls: 'bg-indigo-500/25 border-indigo-300/50 text-indigo-100' });
+    if (combatModel.enemyAtkBuff > 0) enemyFlags.push({ text: `⬆️ATQ+${combatModel.enemyAtkBuff}`, cls: 'bg-rose-600/30 border-rose-300/60 text-rose-100' });
+    this.enemyStatus.innerHTML = enemyFlags
+      .map((f) => `<span class="px-1.5 py-0.5 rounded border leading-none ${f.cls}">${f.text}</span>`)
+      .join('');
 
     // Placa de estado de Susana estilo Pokémon
     const susanaRatio = Math.max(0, player.hp / player.maxHp);
     const effAtk = player.getEffectiveAtk ? player.getEffectiveAtk() : player.atk;
+    const effDef = player.getEffectiveDef ? player.getEffectiveDef() : (player.def ?? 3);
     if (this.susanaLvlText) this.susanaLvlText.textContent = `Nv.${player.level}`;
     if (this.susanaAtkText) {
       const atkDisp =
         combatModel.susanaAtkBuffTurns > 0 ? Math.round(effAtk * 1.45) : effAtk;
       this.susanaAtkText.textContent = `⚔️ ATQ ${atkDisp}`;
     }
+    if (this.susanaDefText) {
+      const defDisp =
+        combatModel.susanaDefBuffTurns > 0 ? Math.round(effDef * 1.4) : effDef;
+      this.susanaDefText.textContent = `🛡️ DEF ${defDisp}`;
+    }
     if (this.susanaHpText) this.susanaHpText.textContent = `${player.hp}/${player.maxHp}`;
     if (this.susanaHpBar) {
       this.susanaHpBar.style.width = `${susanaRatio * 100}%`;
       this.susanaHpBar.style.background = hpBarGradient(susanaRatio);
     }
-    if (this.susanaMpText) this.susanaMpText.textContent = `MP ${player.mp}/${player.maxMp}`;
+    if (this.susanaMpText) this.susanaMpText.textContent = `${player.mp}/${player.maxMp}`;
     if (this.susanaMpBar) {
       const mpRatio = Math.max(0, player.mp / Math.max(1, player.maxMp));
       this.susanaMpBar.style.width = `${mpRatio * 100}%`;
     }
     const bond = Math.max(0, Math.min(100, player.bondGauge || 0));
-    if (this.susanaBondText) this.susanaBondText.textContent = `🌟 Vínculo ${bond}%`;
+    if (this.susanaBondText) {
+      this.susanaBondText.textContent = bond >= 100 ? '🌟 100% ¡ULT!' : `🌟 Vínc. ${bond}%`;
+    }
     if (this.susanaBondBar) this.susanaBondBar.style.width = `${bond}%`;
     if (this.susanaLivesText) this.susanaLivesText.textContent = `❤️ ${player.lives}/${player.maxLives}`;
 
     const buffs = [];
-    if (combatModel.susanaAtkBuffTurns > 0) buffs.push(`⚔️+45% ATQ(${combatModel.susanaAtkBuffTurns}t)`);
-    if (combatModel.susanaDefBuffTurns > 0) buffs.push(`🛡️Escudo(${combatModel.susanaDefBuffTurns}t)`);
-    if (combatModel.susanaCritBuffTurns > 0) buffs.push(`⚡+CRIT(${combatModel.susanaCritBuffTurns}t)`);
-    if (combatModel.susanaSilencedTurns > 0) buffs.push('🔇Magia sellada');
-    this.susanaBuffTag.textContent = buffs.join(' · ');
+    if (combatModel.susanaAtkBuffTurns > 0) buffs.push({ text: `⚔️+45% (${combatModel.susanaAtkBuffTurns}t)`, cls: 'bg-amber-500/25 border-amber-300/60 text-amber-100' });
+    if (combatModel.susanaDefBuffTurns > 0) buffs.push({ text: `🛡️Escudo (${combatModel.susanaDefBuffTurns}t)`, cls: 'bg-sky-500/25 border-sky-300/60 text-sky-100' });
+    if (combatModel.susanaCritBuffTurns > 0) buffs.push({ text: `⚡+CRIT (${combatModel.susanaCritBuffTurns}t)`, cls: 'bg-yellow-500/25 border-yellow-300/60 text-yellow-100' });
+    if (combatModel.susanaSilencedTurns > 0) buffs.push({ text: '🔇Magia sellada', cls: 'bg-rose-500/30 border-rose-300/60 text-rose-100' });
+    this.susanaBuffTag.innerHTML = buffs
+      .map((b) => `<span class="px-1.5 py-0.5 rounded border leading-none ${b.cls}">${b.text}</span>`)
+      .join('');
 
     this.renderMoveButton(this.cmdHug, 'hug', player, combatModel);
     this.renderMoveButton(this.cmdWords, 'words', player, combatModel);
@@ -463,8 +532,8 @@ export class CombatView {
           durationMs >= 1150 ? 'Ritmo Suave' : durationMs >= 880 ? 'Ritmo Ágil' : 'Ritmo Intenso';
         this.timingLabel.textContent =
           mode === 'parry'
-            ? `🛡️ ¡BLOQUEO ACTIVO! (${pace}) Pulsa [ESPACIO] o toca en el centro`
-            : `⚡ ¡GOLPE CON RITMO! (${pace}) Pulsa [ESPACIO] o toca en la zona dorada`;
+            ? `🛡️ ¡BLOQUEO ACTIVO! (${pace}) Toca la pantalla o haz clic en la arena`
+            : `⚡ ¡GOLPE CON RITMO! (${pace}) Toca la pantalla o haz clic en la arena`;
       }
       if (this.timingBtn) {
         this.timingBtn.textContent = mode === 'parry' ? '🛡️ ¡BLOQUEAR!' : '⚡ ¡IMPACTO!';
@@ -491,7 +560,7 @@ export class CombatView {
         settled = true;
         if (rafId) cancelAnimationFrame(rafId);
         window.removeEventListener('keydown', onKey);
-        this.timingWrap.removeEventListener('pointerdown', onTap);
+        window.removeEventListener('pointerdown', onScreenTap, true);
         this._activeTimingCancel = null;
         this.timingWrap.classList.add('hidden');
         this.timingWrap.classList.remove('flex');
@@ -513,14 +582,28 @@ export class CombatView {
         }
       };
 
-      const onTap = (e) => {
+      // Permite tocar/clicar en cualquier parte de la pantalla/arena (sin contar los cuadros informativos ni botones de ataque)
+      const onScreenTap = (e) => {
+        if (performance.now() - startTime < 105) return;
+        const target = e.target;
+        const tappedTimingBar = Boolean(target?.closest?.('#combat-timing-wrap'));
+        if (!tappedTimingBar) {
+          const isTouch = e.pointerType === 'touch';
+          const isExcludedUi = Boolean(
+            target?.closest?.(
+              '.poke-plate, #enemy-intel-popover, .combat-dock, #combat-food-panel, .poke-move-btn, #btn-toggle-food, #cmd-flee, #cmd-ultimate, #cmd-ak47, #cmd-struggle'
+            )
+          );
+          if (isExcludedUi) return;
+          if (!isTouch && e.button !== 0) return;
+        }
         e.preventDefault();
         e.stopPropagation();
         evaluate();
       };
 
       window.addEventListener('keydown', onKey);
-      this.timingWrap.addEventListener('pointerdown', onTap);
+      window.addEventListener('pointerdown', onScreenTap, true);
       this._activeTimingCancel = () => cleanup('none');
 
       const tick = (now) => {

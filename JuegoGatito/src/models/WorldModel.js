@@ -1,5 +1,6 @@
 import { TILE_SIZE, TILE_TYPES } from '../data/mapData.js';
 import { createEnemyInstance } from '../data/enemiesData.js';
+import { getEquipmentForLevel } from '../data/equipmentData.js';
 import {
   BIOME_META,
   createCampaignLevels,
@@ -96,13 +97,49 @@ export class WorldModel {
             {
               ...data.monkey,
               yaw: 0,
-              throwCooldown: 1.5,
+              throwCooldown: 0.9,
               throwAnim: 0,
               announced: false,
+              hitsLanded: 0,
+              fleeing: false,
+              fleeTimer: 0,
+              fleeDirX: 0,
+              fleeDirZ: 0,
+              dirX: 0,
+              dirZ: 0,
+              moveTimer: 0,
+              collected: false,
             },
           ]
         : []),
       ...(data.litterbox ? [{ ...data.litterbox }] : []),
+      ...(data.merchantCat
+        ? [
+            {
+              ...data.merchantCat,
+              inventory: [...(data.merchantCat.inventory || [])],
+              yaw: 0,
+              dirX: 0,
+              dirZ: 0,
+              moveTimer: 0,
+              pauseTimer: 0.4,
+            },
+          ]
+        : []),
+      ...(data.crazyCat
+        ? [
+            {
+              ...data.crazyCat,
+              yaw: 0,
+              dirX: 1,
+              dirZ: 0,
+              moveTimer: 0,
+              dropsLeft: 2,
+              dropCooldown: 3.0,
+            },
+          ]
+        : []),
+      ...(data.equipmentPickups || []).map((eq) => ({ ...eq, collected: false })),
       ...(data.scammerCat
         ? [
             {
@@ -784,12 +821,33 @@ export class WorldModel {
    * Al impactar a Susana no inicia combate: solo la ralentiza y la envenena temporalmente.
    */
   updateMonkeysAndProjectiles(dt, player, rng = Math.random) {
-    if (!dt || dt <= 0) return { thrownBy: [], hitPlayer: false };
+    if (!dt || dt <= 0) return { thrownBy: [], hitPlayer: false, fledMonkeys: [] };
     const thrownBy = [];
+    const fledMonkeys = [];
     let hitPlayer = false;
 
     for (const obj of this.objects) {
-      if (obj.type !== 'monkey') continue;
+      if (obj.type !== 'monkey' || obj.collected) continue;
+
+      // Si el mono ya acertó 2 veces, sale disparado a velocidad inalcanzable y desaparece
+      if (obj.fleeing) {
+        obj.fleeTimer = (obj.fleeTimer || 0) - dt;
+        const fleeSpd = 15.2;
+        const nx = obj.wx + (obj.fleeDirX || 1) * fleeSpd * dt;
+        const nz = obj.wz + (obj.fleeDirZ || 0) * fleeSpd * dt;
+        if (!this.collidesAt(nx, obj.wz, 0.38)) obj.wx = nx;
+        else obj.fleeDirX = -(obj.fleeDirX || 1);
+        if (!this.collidesAt(obj.wx, nz, 0.38)) obj.wz = nz;
+        else obj.fleeDirZ = -(obj.fleeDirZ || 1);
+        obj.yaw = Math.atan2(obj.fleeDirX || 1, obj.fleeDirZ || 0);
+        if (obj.fleeTimer <= 0) {
+          obj.fleeing = false;
+          obj.collected = true;
+          this.bus?.emit('world:objectRemoved', { id: obj.id, object: obj });
+        }
+        continue;
+      }
+
       if ((obj.throwAnim || 0) > 0) {
         obj.throwAnim = Math.max(0, obj.throwAnim - dt);
       }
@@ -802,17 +860,41 @@ export class WorldModel {
       const dz = player.z - obj.wz;
       const dist = Math.hypot(dx, dz);
 
-      if (dist < 13.5 && dist > 0.45 && this.hasLineOfSight(obj.wx, obj.wz, player.x, player.z)) {
-        obj.yaw = Math.atan2(dx, dz);
-        if (obj.throwCooldown <= 0 && dist < 12.2) {
-          const speed = 7.4;
-          const tof = Math.max(0.28, Math.min(1.5, dist / speed));
+      if (dist < 14.5 && dist > 0.45 && this.hasLineOfSight(obj.wx, obj.wz, player.x, player.z)) {
+        // El mono se mueve/esquiva lateralmente mientras lanza bolitas de popó
+        obj.moveTimer = (obj.moveTimer || 0) - dt;
+        if (obj.moveTimer <= 0) {
+          obj.moveTimer = 0.65 + rng() * 0.75;
+          const perpSign = rng() < 0.5 ? -1 : 1;
+          const awayWeight = dist < 4.5 ? -0.65 : dist > 10 ? 0.3 : 0;
+          const rx = (-dz / dist) * perpSign + (dx / dist) * awayWeight;
+          const rz = (dx / dist) * perpSign + (dz / dist) * awayWeight;
+          const rLen = Math.max(0.01, Math.hypot(rx, rz));
+          obj.dirX = rx / rLen;
+          obj.dirZ = rz / rLen;
+        }
+        const moveSpd = 3.6;
+        const mx = obj.wx + (obj.dirX || 0) * moveSpd * dt;
+        const mz = obj.wz + (obj.dirZ || 0) * moveSpd * dt;
+        if (!this.collidesAt(mx, obj.wz, 0.42)) obj.wx = mx;
+        else obj.dirX = -(obj.dirX || 0);
+        if (!this.collidesAt(obj.wx, mz, 0.42)) obj.wz = mz;
+        else obj.dirZ = -(obj.dirZ || 0);
+
+        const aimDx = player.x - obj.wx;
+        const aimDz = player.z - obj.wz;
+        const aimDist = Math.max(0.01, Math.hypot(aimDx, aimDz));
+        obj.yaw = Math.atan2(aimDx, aimDz);
+        if (obj.throwCooldown <= 0 && aimDist < 13.0) {
+          const speed = 11.2;
+          const tof = Math.max(0.2, Math.min(1.25, aimDist / speed));
           const vy = 0.5 * 5.8 * tof + 0.12;
-          const nx = dx / dist;
-          const nz = dz / dist;
+          const nx = aimDx / aimDist;
+          const nz = aimDz / aimDist;
 
           this.projectiles.push({
             id: `poop-${this._nextProjectileId++}`,
+            monkeyId: obj.id,
             type: 'poop_ball',
             x: obj.wx + nx * 0.45,
             y: 1.38,
@@ -820,11 +902,11 @@ export class WorldModel {
             vx: nx * speed,
             vy,
             vz: nz * speed,
-            life: 2.8,
+            life: 2.6,
             spin: 0,
           });
-          obj.throwCooldown = 2.6 + rng() * 1.4;
-          obj.throwAnim = 0.48;
+          obj.throwCooldown = 1.15 + rng() * 0.55;
+          obj.throwAnim = 0.42;
           thrownBy.push(obj);
         }
       }
@@ -838,12 +920,9 @@ export class WorldModel {
       p.vy -= 5.8 * dt;
       p.y += p.vy * dt;
       p.life -= dt;
-      p.spin = (p.spin || 0) + dt * 11;
+      p.spin = (p.spin || 0) + dt * 15;
 
       if (p.life <= 0 || p.y <= 0.14) continue;
-      if (this.isSolid(Math.round(p.x / this.tileSize), Math.round(p.z / this.tileSize))) {
-        continue;
-      }
 
       if (
         player &&
@@ -852,6 +931,25 @@ export class WorldModel {
         p.y < 2.1
       ) {
         hitPlayer = true;
+        // Contar impactos del mono: al lograr 2 impactos huye a velocidad inalcanzable y desaparece
+        const shooter = p.monkeyId ? this.getObjectById(p.monkeyId) : null;
+        if (shooter && shooter.type === 'monkey' && !shooter.fleeing && !shooter.collected) {
+          shooter.hitsLanded = (shooter.hitsLanded || 0) + 1;
+          if (shooter.hitsLanded >= 2) {
+            shooter.fleeing = true;
+            shooter.fleeTimer = 2.4;
+            const fdx = shooter.wx - player.x;
+            const fdz = shooter.wz - player.z;
+            const fd = Math.max(0.01, Math.hypot(fdx, fdz));
+            shooter.fleeDirX = fdx / fd;
+            shooter.fleeDirZ = fdz / fd;
+            fledMonkeys.push(shooter);
+          }
+        }
+        continue;
+      }
+
+      if (this.isSolid(Math.round(p.x / this.tileSize), Math.round(p.z / this.tileSize))) {
         continue;
       }
 
@@ -859,7 +957,7 @@ export class WorldModel {
     }
     this.projectiles = remaining;
 
-    return { thrownBy, hitPlayer };
+    return { thrownBy, hitPlayer, fledMonkeys };
   }
 
   /**
@@ -899,16 +997,104 @@ export class WorldModel {
   }
 
   /**
-   * Actualiza los gatos NPC (huida del Gato Estafador y detección de cercanía del Gato Mareado).
+   * Busca una casilla segura adyacente para que el Gato Estafador teletransporte a Susana:
+   * - kind === 'enemy': cerca de un enemigo activo (trampa)
+   * - kind === 'treasure': junto a un cofre sin abrir o la fuente curativa (rara vez)
    */
-  updateNpcCats(dt, player) {
-    if (!dt || dt <= 0) return { triggeredAddict: null };
+  findScammerTeleportTarget(kind = 'enemy', rng = Math.random) {
+    const pickSafeNeighbor = (gx, gz, preferRing2 = false) => {
+      const rings = preferRing2
+        ? [
+            [
+              [2, 0], [-2, 0], [0, 2], [0, -2],
+              [1, 1], [1, -1], [-1, 1], [-1, -1],
+            ],
+            [
+              [1, 0], [-1, 0], [0, 1], [0, -1],
+            ],
+          ]
+        : [
+            [
+              [1, 0], [-1, 0], [0, 1], [0, -1],
+              [1, 1], [1, -1], [-1, 1], [-1, -1],
+            ],
+            [
+              [2, 0], [-2, 0], [0, 2], [0, -2],
+            ],
+          ];
+      for (const ring of rings) {
+        const valid = [];
+        for (const [dx, dz] of ring) {
+          const nx = gx + dx;
+          const nz = gz + dz;
+          if (!this.isSolid(nx, nz)) {
+            const wx = nx * this.tileSize;
+            const wz = nz * this.tileSize;
+            if (!this.collidesAt(wx, wz, 0.55)) {
+              valid.push({ gx: nx, gz: nz, x: wx, z: wz });
+            }
+          }
+        }
+        if (valid.length > 0) {
+          return valid[Math.floor(rng() * valid.length)];
+        }
+      }
+      return null;
+    };
+
+    if (kind === 'enemy') {
+      const regularEnemies = this.objects.filter(
+        (o) => o.type === 'enemy' && !o.defeated && !o.isFinalBoss && !o.isGuardian
+      );
+      const candidates =
+        regularEnemies.length > 0
+          ? regularEnemies
+          : this.objects.filter((o) => o.type === 'enemy' && !o.defeated);
+      if (candidates.length === 0) return null;
+      const target = candidates[Math.floor(rng() * candidates.length)];
+      const gx = Math.round((target.wx ?? target.gx * this.tileSize) / this.tileSize);
+      const gz = Math.round((target.wz ?? target.gz * this.tileSize) / this.tileSize);
+      const spot = pickSafeNeighbor(gx, gz, true);
+      if (!spot) return null;
+      return {
+        ...spot,
+        kind: 'enemy',
+        targetName: target.name || 'enemigos',
+        targetType: 'enemy',
+      };
+    }
+
+    const chests = this.objects.filter(
+      (o) => (o.type === 'chest' || (o.type === 'secret_chest' && !o.sealed)) && !o.opened
+    );
+    const fountains = this.objects.filter((o) => o.type === 'fountain');
+    const pool = [...chests, ...fountains];
+    if (pool.length === 0) return null;
+    const target = pool[Math.floor(rng() * pool.length)];
+    const spot = pickSafeNeighbor(target.gx, target.gz, false);
+    if (!spot) return null;
+    return {
+      ...spot,
+      kind: 'treasure',
+      targetType: target.type,
+      targetName: target.type === 'fountain' ? 'la Fuente de los Recuerdos ⛲' : 'un Cofre del Tesoro 🎁',
+    };
+  }
+
+  /**
+   * Actualiza los gatos NPC (detección visual y huida del Gato Estafador + cercanía del Gato Mareado).
+   */
+  updateNpcCats(dt, player, rng = Math.random) {
+    if (!dt || dt <= 0) return { triggeredAddict: null, triggeredScammer: null, droppedItems: [] };
     let triggeredAddict = null;
+    let triggeredScammer = null;
+    const droppedItems = [];
 
     for (const obj of this.objects) {
       if (obj.collected) continue;
 
       if (obj.type === 'scammer_cat') {
+        if ((obj.cooldown || 0) > 0) obj.cooldown = Math.max(0, obj.cooldown - dt);
         if (obj.fleeing) {
           obj.fleeTimer -= dt;
           const spd = 8.4;
@@ -924,10 +1110,21 @@ export class WorldModel {
             obj.collected = true;
             this.bus?.emit('world:objectRemoved', { id: obj.id, object: obj });
           }
-        } else if (player) {
+        } else if (player && !obj.resolved) {
           const dx = player.x - obj.wx;
           const dz = player.z - obj.wz;
-          if (Math.hypot(dx, dz) < 10) obj.yaw = Math.atan2(dx, dz);
+          const dist = Math.hypot(dx, dz);
+          if (dist < 11) obj.yaw = Math.atan2(dx, dz);
+          // Si el Gato Estafador ve a Susana en su línea de visión, la llama para ofrecerle su trato
+          if (
+            dist < 6.8 &&
+            (obj.cooldown || 0) <= 0 &&
+            !triggeredScammer &&
+            this.hasLineOfSight(obj.wx, obj.wz, player.x, player.z)
+          ) {
+            obj.cooldown = 6.0;
+            triggeredScammer = obj;
+          }
         }
       } else if (obj.type === 'addict_cat') {
         if ((obj.cooldown || 0) > 0) obj.cooldown = Math.max(0, obj.cooldown - dt);
@@ -941,10 +1138,116 @@ export class WorldModel {
             triggeredAddict = obj;
           }
         }
+      } else if (obj.type === 'merchant_cat') {
+        // El Gato Mercader deambula tranquilamente por los pasillos (se detiene y mira a Susana al acercarse)
+        const dxP = player ? player.x - obj.wx : 999;
+        const dzP = player ? player.z - obj.wz : 999;
+        const distP = Math.hypot(dxP, dzP);
+        if (player && distP < 4.8) {
+          obj.yaw = Math.atan2(dxP, dzP);
+        } else {
+          if ((obj.pauseTimer || 0) > 0) {
+            obj.pauseTimer -= dt;
+          } else {
+            obj.moveTimer = (obj.moveTimer || 0) - dt;
+            if (obj.moveTimer <= 0) {
+              const dirs = [
+                [1, 0], [-1, 0], [0, 1], [0, -1],
+              ];
+              const open = dirs.filter(([dx, dz]) => {
+                const ngx = Math.round(obj.wx / this.tileSize) + dx;
+                const ngz = Math.round(obj.wz / this.tileSize) + dz;
+                return !this.isSolid(ngx, ngz);
+              });
+              if (open.length > 0) {
+                const pick = open[Math.floor(Math.random() * open.length)];
+                obj.dirX = pick[0];
+                obj.dirZ = pick[1];
+                obj.moveTimer = 1.4 + Math.random() * 1.8;
+              } else {
+                obj.pauseTimer = 0.8;
+              }
+            }
+            const spd = 2.25;
+            const nx = obj.wx + (obj.dirX || 0) * spd * dt;
+            const nz = obj.wz + (obj.dirZ || 0) * spd * dt;
+            if (!this.collidesAt(nx, obj.wz, 0.45)) obj.wx = nx;
+            else obj.moveTimer = 0;
+            if (!this.collidesAt(obj.wx, nz, 0.45)) obj.wz = nz;
+            else obj.moveTimer = 0;
+            if (obj.dirX || obj.dirZ) {
+              obj.yaw = Math.atan2(obj.dirX, obj.dirZ);
+            }
+          }
+        }
+      } else if (obj.type === 'crazy_cat') {
+        // El Gato Loquito corre frenéticamente por los pasillos y a veces deja caer accesorios aleatorios
+        obj.moveTimer = (obj.moveTimer || 0) - dt;
+        if (obj.moveTimer <= 0) {
+          const dirs = [
+            [1, 0], [-1, 0], [0, 1], [0, -1],
+          ];
+          const open = dirs.filter(([dx, dz]) => {
+            const ngx = Math.round(obj.wx / this.tileSize) + dx;
+            const ngz = Math.round(obj.wz / this.tileSize) + dz;
+            return !this.isSolid(ngx, ngz);
+          });
+          if (open.length > 0) {
+            const pick = open[Math.floor(rng() * open.length)];
+            obj.dirX = pick[0];
+            obj.dirZ = pick[1];
+            obj.moveTimer = 0.65 + rng() * 0.95;
+          }
+        }
+        const runSpd = 8.8;
+        const nx = obj.wx + (obj.dirX || 1) * runSpd * dt;
+        const nz = obj.wz + (obj.dirZ || 0) * runSpd * dt;
+        if (!this.collidesAt(nx, obj.wz, 0.4)) obj.wx = nx;
+        else obj.moveTimer = 0;
+        if (!this.collidesAt(obj.wx, nz, 0.4)) obj.wz = nz;
+        else obj.moveTimer = 0;
+        if (obj.dirX || obj.dirZ) {
+          obj.yaw = Math.atan2(obj.dirX, obj.dirZ);
+        }
+
+        // Posibilidad de dejar caer un accesorio/equipo aleatorio al correr
+        if ((obj.dropsLeft || 0) > 0) {
+          obj.dropCooldown = Math.max(0, (obj.dropCooldown || 0) - dt);
+          const nearEnough = !player || Math.hypot(player.x - obj.wx, player.z - obj.wz) < 22;
+          if (obj.dropCooldown <= 0 && nearEnough) {
+            obj.dropCooldown = 5.5 + rng() * 4.5;
+            if (rng() < 0.45) {
+              const gx = Math.round(obj.wx / this.tileSize);
+              const gz = Math.round(obj.wz / this.tileSize);
+              if (!this.isSolid(gx, gz)) {
+                const item = getEquipmentForLevel(this.levelIndex, rng, [], { bonusLuck: 0.35 });
+                if (item) {
+                  obj.dropsLeft -= 1;
+                  const dropObj = {
+                    id: `crazy-drop-l${this.levelNumber}-${Date.now()}-${Math.floor(rng() * 9999)}`,
+                    type: 'equipment',
+                    itemId: item.id,
+                    name: item.name,
+                    rarity: item.rarity,
+                    slot: item.slot,
+                    gx,
+                    gz,
+                    wx: gx * this.tileSize,
+                    wz: gz * this.tileSize,
+                    collected: false,
+                  };
+                  this.objects.push(dropObj);
+                  droppedItems.push({ dropObj, item });
+                  this.bus?.emit('world:objectAdded', { object: dropObj });
+                }
+              }
+            }
+          }
+        }
       }
     }
 
-    return { triggeredAddict };
+    return { triggeredAddict, triggeredScammer, droppedItems };
   }
 
   findNearby(px, pz, rescued = false, player = null) {
@@ -988,6 +1291,8 @@ export class WorldModel {
         obj.type === 'secret_chest' ||
         obj.type === 'backpack' ||
         obj.type === 'ak47' ||
+        obj.type === 'equipment' ||
+        obj.type === 'merchant_cat' ||
         obj.type === 'litterbox' ||
         (obj.type === 'scammer_cat' && !obj.resolved && !obj.fleeing) ||
         (obj.type === 'addict_cat' && !obj.resolved) ||

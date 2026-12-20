@@ -255,7 +255,253 @@ export const ENEMY_ARCHETYPES = {
       '“¡Vamos a ver quién tiene las garras más rápidas!”',
     ],
   },
+  // ===== 17 NUEVAS VARIANTES DE SOMBRAS (Total: 40 enemigos no-gata) =====
+  ansiedad: {
+    key: 'ansiedad',
+    name: 'La Ansiedad Eléctrica',
+    baseHp: 64,
+    baseAtk: 14,
+    baseDef: 3,
+    baseXp: 42,
+    quotes: ['“¡Algo va a salir mal en cualquier segundo!”', '“¡Rápido, corre, no puedes respirar!”'],
+  },
+  melancolia: {
+    key: 'melancolia',
+    name: 'La Melancolía Lluviosa',
+    baseHp: 82,
+    baseAtk: 12,
+    baseDef: 6,
+    baseXp: 46,
+    quotes: ['“Llueve tan despacio que nunca deja de doler…”', '“Mejor quédate bajo la nube gris.”'],
+  },
+  frialdad: {
+    key: 'frialdad',
+    name: 'La Frialdad Glacial',
+    baseHp: 92,
+    baseAtk: 14,
+    baseDef: 8,
+    baseXp: 52,
+    quotes: ['“Si congelas tu corazón, nada volverá a herirte.”', '“Contesta seco, no muestres ternura.”'],
+  },
+  pesadilla: {
+    key: 'pesadilla',
+    name: 'La Pesadilla Lunar',
+    baseHp: 86,
+    baseAtk: 16,
+    baseDef: 5,
+    baseXp: 54,
+    quotes: ['“Despierta asustada… la noche aún no termina.”', '“Los peores escenarios están aquí contigo.”'],
+  },
+  susurro: {
+    key: 'susurro',
+    name: 'El Susurro Malicioso',
+    baseHp: 66,
+    baseAtk: 13,
+    baseDef: 4,
+    baseXp: 43,
+    quotes: ['“Pssst… ¿escuchaste lo que dijeron de ti?”', '“Guarda silencio, nadie te va a creer.”'],
+  },
+  egoismo: {
+    key: 'egoismo',
+    name: 'El Egoísmo Dorado',
+    baseHp: 96,
+    baseAtk: 15,
+    baseDef: 8,
+    baseXp: 56,
+    quotes: ['“Piensa solo en ti, nunca cedas un paso.”', '“El cariño cuesta demasiado caro.”'],
+  },
+  impaciencia: {
+    key: 'impaciencia',
+    name: 'La Impaciencia Fugaz',
+    baseHp: 62,
+    baseAtk: 15,
+    baseDef: 3,
+    baseXp: 43,
+    quotes: ['“¡Ya! ¡Lo quiero resuelto en este instante!”', '“Esperar es una pérdida de tiempo.”'],
+  },
+  olvido: {
+    key: 'olvido',
+    name: 'El Olvido Gris',
+    baseHp: 78,
+    baseAtk: 13,
+    baseDef: 5,
+    baseXp: 47,
+    quotes: ['“¿Cómo sonaba su voz? Ya casi no lo recuerdas…”', '“Los buenos momentos siempre se borran.”'],
+  },
+  tristeza: {
+    key: 'tristeza',
+    name: 'La Tristeza Profunda',
+    baseHp: 88,
+    baseAtk: 12,
+    baseDef: 6,
+    baseXp: 48,
+    quotes: ['“Suelta todo… hoy no tienes fuerzas para seguir.”', '“El peso en el pecho no se va jamás.”'],
+  },
+  enojo_sordo: {
+    key: 'enojo_sordo',
+    name: 'El Enojo Contenido',
+    baseHp: 86,
+    baseAtk: 16,
+    baseDef: 6,
+    baseXp: 53,
+    quotes: ['“Trágate esa rabia hasta que explote por dentro…”', '“¡Di que no pasa nada mientras ardes!”'],
+  },
+  comparacion: {
+    key: 'comparacion',
+    name: 'La Comparación Cruel',
+    baseHp: 72,
+    baseAtk: 14,
+    baseDef: 5,
+    baseXp: 47,
+    quotes: ['“Mira a los demás… ellos siempre brillan más.”', '“Nunca estarás a la altura del espejo.”'],
+  },
+  abandono: {
+    key: 'abandono',
+    name: 'El Eco del Abandono',
+    baseHp: 84,
+    baseAtk: 15,
+    baseDef: 5,
+    baseXp: 52,
+    quotes: ['“Al final todos se marchan sin mirar atrás.”', '“¿Ves esa puerta? Nunca volverá a abrirse.”'],
+  },
+  desilusion: {
+    key: 'desilusion',
+    name: 'La Desilusión Rota',
+    baseHp: 76,
+    baseAtk: 15,
+    baseDef: 4,
+    baseXp: 49,
+    quotes: ['“Te ilusionaste demasiado… mira los cristales rotos.”', '“Las promesas bonitas siempre se quiebran.”'],
+  },
+  orgullo_herido: {
+    key: 'orgullo_herido',
+    name: 'El Orgullo Herido',
+    baseHp: 94,
+    baseAtk: 17,
+    baseDef: 7,
+    baseXp: 58,
+    quotes: ['“¡No bajes la cabeza ni aunque duela!”', '“Que rueguen primero o no abras tu corazón.”'],
+  },
+  vacio_nocturno: {
+    key: 'vacio_nocturno',
+    name: 'El Abismo Nocturno',
+    baseHp: 98,
+    baseAtk: 16,
+    baseDef: 7,
+    baseXp: 60,
+    quotes: ['“La oscuridad se traga hasta la luz más cálida.”', '“Grita cuanto quieras… aquí no hay eco.”'],
+  },
+  caos_mental: {
+    key: 'caos_mental',
+    name: 'El Caos Mental',
+    baseHp: 74,
+    baseAtk: 14,
+    baseDef: 5,
+    baseXp: 49,
+    quotes: ['“Mil voces hablan a la vez dentro de tu cabeza…”', '“¡No puedes ordenar tus pensamientos!”'],
+  },
+  temor_silente: {
+    key: 'temor_silente',
+    name: 'El Temor Silente',
+    baseHp: 78,
+    baseAtk: 14,
+    baseDef: 6,
+    baseXp: 50,
+    quotes: ['“Calla tus miedos… si los dices se harán reales.”', '“Ojos invisibles te observan desde la bruma.”'],
+  },
+  // ===== 8 NUEVAS VARIANTES DE GATAS (Total: 10 variantes de gatas) =====
+  gata_sombra: {
+    key: 'gata_sombra',
+    name: 'Gata Sombra Nocturna',
+    baseHp: 74,
+    baseAtk: 16,
+    baseDef: 4,
+    baseXp: 54,
+    quotes: ['“¡Miau… aparezco desde tu propia sombra!”', '“Mis garras nocturnas no hacen ruido.”'],
+  },
+  gata_celosa: {
+    key: 'gata_celosa',
+    name: 'Gata Celosa Callejera',
+    baseHp: 72,
+    baseAtk: 15,
+    baseDef: 5,
+    baseXp: 53,
+    quotes: ['“¿Y ese moñito rosa? ¡A mí me quedaría mejor!”', '“¡Nadie presume en mi callejón sin un duelo!”'],
+  },
+  gata_reina: {
+    key: 'gata_reina',
+    name: 'Gata Reina Presumida',
+    baseHp: 92,
+    baseAtk: 15,
+    baseDef: 8,
+    baseXp: 58,
+    quotes: ['“¡Inclínate ante mi corona real, gatita común!”', '“Mi pelaje impecable no soporta derrotas.”'],
+  },
+  gata_bruja: {
+    key: 'gata_bruja',
+    name: 'Gata Bruja Lunar',
+    baseHp: 76,
+    baseAtk: 15,
+    baseDef: 5,
+    baseXp: 56,
+    quotes: ['“¡Abracadabra, miau! ¡Sellaré tu magia bajo la luna!”', '“Un hechizo de bigotes y olvidarás tu camino.”'],
+  },
+  gata_pirata: {
+    key: 'gata_pirata',
+    name: 'Gata Pirata Tuerta',
+    baseHp: 84,
+    baseAtk: 17,
+    baseDef: 5,
+    baseXp: 58,
+    quotes: ['“¡Arrr-miau! ¡Suelta esas latas de atún, marinera!”', '“¡He cruzado siete tejados por un buen botín!”'],
+  },
+  gata_siamesa: {
+    key: 'gata_siamesa',
+    name: 'Gata Siamesa Mística',
+    baseHp: 78,
+    baseAtk: 14,
+    baseDef: 6,
+    baseXp: 55,
+    quotes: ['“Mira mis ojos zafiro… tu calma ahora es mía.”', '“Elegancia felina contra tu pequeño coraje.”'],
+  },
+  gata_rockera: {
+    key: 'gata_rockera',
+    name: 'Gata Rockera Rebelde',
+    baseHp: 82,
+    baseAtk: 17,
+    baseDef: 5,
+    baseXp: 57,
+    quotes: ['“¡Miau-yeah! ¡Sube el volumen que hoy hay duelo!”', '“¡Un solo maullido eléctrico y saldrás volando!”'],
+  },
+  gata_fantasma: {
+    key: 'gata_fantasma',
+    name: 'Gata Fantasma de Niebla',
+    baseHp: 80,
+    baseAtk: 15,
+    baseDef: 6,
+    baseXp: 59,
+    quotes: ['“Miiiauuu… atravieso las paredes solo para encontrarte.”', '“¿Puedes abrazar a un espíritu felino?”'],
+  },
 };
+
+export const CAT_ENEMY_KEYS = Object.freeze([
+  'gata_salvaje',
+  'luz_mafiosa',
+  'gata_sombra',
+  'gata_celosa',
+  'gata_reina',
+  'gata_bruja',
+  'gata_pirata',
+  'gata_siamesa',
+  'gata_rockera',
+  'gata_fantasma',
+]);
+
+export const SHADOW_ENEMY_KEYS = Object.freeze(
+  Object.keys(ENEMY_ARCHETYPES).filter((k) => !CAT_ENEMY_KEYS.includes(k))
+);
+
+const RELENTLESS_CAT_KEYS = new Set(['gata_salvaje', 'gata_sombra', 'gata_celosa', 'gata_fantasma']);
 
 export function createEnemyInstance({
   id,
@@ -269,10 +515,10 @@ export function createEnemyInstance({
   customName = null,
 }) {
   const arch = ENEMY_ARCHETYPES[key] || ENEMY_ARCHETYPES.celos;
-  // Escala progresiva: cada mapa se vuelve notablemente más exigente (sin morir de 1 golpe)
-  const hpLevelScale = 1 + levelIndex * 0.34 + levelIndex * levelIndex * 0.042;
-  const atkLevelScale = 1 + levelIndex * 0.24 + levelIndex * levelIndex * 0.024;
-  const defLevelScale = 1 + levelIndex * 0.3 + levelIndex * levelIndex * 0.022;
+  // Escala progresiva reforzada para equilibrar el equipo de mapa y la tienda del Mercader
+  const hpLevelScale = 1.12 + levelIndex * 0.39 + levelIndex * levelIndex * 0.046;
+  const atkLevelScale = 1.1 + levelIndex * 0.27 + levelIndex * levelIndex * 0.026;
+  const defLevelScale = 1.12 + levelIndex * 0.34 + levelIndex * levelIndex * 0.025;
   const roleHpMult = isBoss ? 1.38 : isGuardian ? 1.55 : isRoamingBoss ? 1.28 : 1;
   const roleAtkMult = isBoss ? 1.22 : isGuardian ? 1.2 : isRoamingBoss ? 1.16 : 1;
   const roleDefMult = isBoss ? 1.3 : isGuardian ? 1.2 : isRoamingBoss ? 1.15 : 1;
@@ -303,7 +549,8 @@ export function createEnemyInstance({
     isFinalBoss: Boolean(isBoss),
     isGuardian: Boolean(isGuardian),
     isRoamingBoss: Boolean(isRoamingBoss),
-    isRelentlessHunter: arch.key === 'gata_salvaje',
+    isRelentlessHunter: RELENTLESS_CAT_KEYS.has(arch.key),
+    isCatEnemy: CAT_ENEMY_KEYS.includes(arch.key),
     quotes: [...arch.quotes],
   };
 }
@@ -349,6 +596,33 @@ export const ENEMY_VISUALS = {
   miedo_fallar: { main: 0x1b3263, glow: 'rgba(130,195,255,0.88)', eye: 0xa5f3fc },
   autosabotaje: { main: 0x291a36, glow: 'rgba(240,130,195,0.9)', eye: 0xf472b6 },
   gata_salvaje: { main: 0xc25e21, glow: 'rgba(255,145,60,0.92)', eye: 0xffe066 },
+  // 17 nuevas sombras
+  ansiedad: { main: 0x5b21b6, glow: 'rgba(250,204,21,0.9)', eye: 0xfef08a, style: 'lightning' },
+  melancolia: { main: 0x1e3a5f, glow: 'rgba(96,165,250,0.88)', eye: 0x93c5fd, style: 'tears' },
+  frialdad: { main: 0x164e63, glow: 'rgba(103,232,249,0.9)', eye: 0xcffafe, style: 'frost' },
+  pesadilla: { main: 0x3b0764, glow: 'rgba(232,121,249,0.9)', eye: 0xff6b9d, style: 'horned' },
+  susurro: { main: 0x1f2937, glow: 'rgba(167,139,250,0.86)', eye: 0xc4b5fd, style: 'eyes' },
+  egoismo: { main: 0x713f12, glow: 'rgba(253,224,71,0.9)', eye: 0xfef08a, style: 'crystal' },
+  impaciencia: { main: 0x9a3412, glow: 'rgba(251,146,60,0.9)', eye: 0xffedd5, style: 'lightning' },
+  olvido: { main: 0x374151, glow: 'rgba(209,213,219,0.85)', eye: 0xf3f4f6, style: 'spiral' },
+  tristeza: { main: 0x1e1b4b, glow: 'rgba(129,140,248,0.88)', eye: 0xa5b4fc, style: 'tears' },
+  enojo_sordo: { main: 0x7f1d1d, glow: 'rgba(248,113,113,0.92)', eye: 0xfca5a5, style: 'flame' },
+  comparacion: { main: 0x312e81, glow: 'rgba(192,132,252,0.88)', eye: 0xf0abfc, style: 'mirror' },
+  abandono: { main: 0x2e1065, glow: 'rgba(192,132,252,0.9)', eye: 0xf9a8d4, style: 'abyss' },
+  desilusion: { main: 0x4c1d95, glow: 'rgba(244,114,182,0.88)', eye: 0xfbcfe8, style: 'crystal' },
+  orgullo_herido: { main: 0x7c2d12, glow: 'rgba(251,191,36,0.92)', eye: 0xfde68a, style: 'horned' },
+  vacio_nocturno: { main: 0x090617, glow: 'rgba(139,92,246,0.92)', eye: 0xa78bfa, style: 'abyss' },
+  caos_mental: { main: 0x581c87, glow: 'rgba(232,121,249,0.9)', eye: 0x67e8f9, style: 'spiral' },
+  temor_silente: { main: 0x0f172a, glow: 'rgba(148,163,184,0.88)', eye: 0xe2e8f0, style: 'eyes' },
+  // 8 nuevas gatas
+  gata_sombra: { main: 0x1b132b, accent: 0x5b21b6, belly: 0x3b2663, glow: 'rgba(168,85,247,0.9)', eye: 0xe879f9, catAccessory: 'shadow_mane' },
+  gata_celosa: { main: 0xd97706, accent: 0x292524, belly: 0xfef3c7, glow: 'rgba(251,191,36,0.9)', eye: 0x4ade80, catAccessory: 'spike_collar' },
+  gata_reina: { main: 0xf3e8ff, accent: 0xd8b4fe, belly: 0xffffff, glow: 'rgba(253,224,71,0.92)', eye: 0x38bdf8, catAccessory: 'crown' },
+  gata_bruja: { main: 0x2e1065, accent: 0x7e22ce, belly: 0x581c87, glow: 'rgba(192,132,252,0.92)', eye: 0x34d399, catAccessory: 'witch_hat' },
+  gata_pirata: { main: 0x7c2d12, accent: 0x991b1b, belly: 0xfde68a, glow: 'rgba(248,113,113,0.9)', eye: 0xfacc15, catAccessory: 'pirate' },
+  gata_siamesa: { main: 0xf5e6d3, accent: 0x442c22, belly: 0xfff8ef, glow: 'rgba(56,189,248,0.9)', eye: 0x38bdf8, catAccessory: 'siamese_mask' },
+  gata_rockera: { main: 0x1f2937, accent: 0xec4899, belly: 0x4b5563, glow: 'rgba(244,114,182,0.92)', eye: 0xf43f5e, catAccessory: 'mohawk' },
+  gata_fantasma: { main: 0x67e8f9, accent: 0x0ea5e9, belly: 0xe0f2fe, glow: 'rgba(103,232,249,0.95)', eye: 0xffffff, catAccessory: 'ghost_aura' },
 };
 
 export const ENEMY_SVGS = {
@@ -623,4 +897,118 @@ export const ENEMY_BESTIARY_META = {
   robinson: { weakTo: '✨ Luz de Confianza', trait: 'Jefe Callejero · Carga embestidas', role: 'Jefe Errante' },
   luz_mafiosa: { weakTo: '💌 Palabras Bonitas', trait: 'Jefa Mafiosa · Sella magia', role: 'Jefe Errante' },
   soledad: { weakTo: '💌 Palabras Bonitas', trait: 'Jefe Final · Fase 2 con Escudo', role: 'Jefe Final' },
+  // 17 nuevas sombras
+  ansiedad: { weakTo: '✨ Luz de Confianza', trait: 'Chispas nerviosas · Drena Calma', role: 'Sombra' },
+  melancolia: { weakTo: '💌 Palabras Bonitas', trait: 'Lluvia constante · Alta defensa', role: 'Sombra' },
+  frialdad: { weakTo: '✨ Luz de Confianza', trait: 'Coraza de hielo · Alta defensa', role: 'Sombra' },
+  pesadilla: { weakTo: '✨ Luz de Confianza', trait: 'Carga embestidas nocturnas', role: 'Sombra' },
+  susurro: { weakTo: '💌 Palabras Bonitas', trait: 'Sella movimientos mágicos', role: 'Sombra' },
+  egoismo: { weakTo: '✨ Luz de Confianza', trait: 'Escudo dorado · Carga golpes', role: 'Sombra' },
+  impaciencia: { weakTo: '💌 Palabras Bonitas', trait: 'Ataques veloces y punzantes', role: 'Sombra' },
+  olvido: { weakTo: '💌 Palabras Bonitas', trait: 'Borra recuerdos · Drena MP', role: 'Sombra' },
+  tristeza: { weakTo: '💌 Palabras Bonitas', trait: 'Resistencia emocional alta', role: 'Sombra' },
+  enojo_sordo: { weakTo: '✨ Luz de Confianza', trait: 'Brasa interna · Carga golpes', role: 'Sombra' },
+  comparacion: { weakTo: '💌 Palabras Bonitas', trait: 'Espejos · Sella tu magia', role: 'Sombra' },
+  abandono: { weakTo: '💌 Palabras Bonitas', trait: 'Espectro · Drena Calma (MP)', role: 'Sombra' },
+  desilusion: { weakTo: '✨ Luz de Confianza', trait: 'Cristales filosos de alto daño', role: 'Sombra' },
+  orgullo_herido: { weakTo: '✨ Luz de Confianza', trait: 'Espinas doradas · Carga ataques', role: 'Sombra' },
+  vacio_nocturno: { weakTo: '✨ Luz de Confianza', trait: 'Abismo · Sella magia', role: 'Sombra' },
+  caos_mental: { weakTo: '💌 Palabras Bonitas', trait: 'Torbellino · Drena Calma (MP)', role: 'Sombra' },
+  temor_silente: { weakTo: '✨ Luz de Confianza', trait: 'Mirada espectral · Sella magia', role: 'Sombra' },
+  // 8 nuevas gatas
+  gata_sombra: { weakTo: '✨ Luz de Confianza', trait: 'Gata nocturna · Persigue sin tregua', role: 'Gata' },
+  gata_celosa: { weakTo: '💌 Palabras Bonitas', trait: 'Gata tricolor · Cazadora rápida', role: 'Gata' },
+  gata_reina: { weakTo: '💌 Palabras Bonitas', trait: 'Gata real · Alta defensa felina', role: 'Gata' },
+  gata_bruja: { weakTo: '✨ Luz de Confianza', trait: 'Gata hechicera · Sella magia', role: 'Gata' },
+  gata_pirata: { weakTo: '✨ Luz de Confianza', trait: 'Gata bucanera · Carga zarpazos', role: 'Gata' },
+  gata_siamesa: { weakTo: '💌 Palabras Bonitas', trait: 'Gata mística · Drena Calma (MP)', role: 'Gata' },
+  gata_rockera: { weakTo: '💌 Palabras Bonitas', trait: 'Gata punk · Carga maullido sónico', role: 'Gata' },
+  gata_fantasma: { weakTo: '✨ Luz de Confianza', trait: 'Gata espectral · Persigue y drena MP', role: 'Gata' },
 };
+
+function hexStr(n) {
+  return `#${(n >>> 0).toString(16).padStart(6, '0')}`;
+}
+
+function buildGeneratedShadowSvg(key, vis) {
+  const main = hexStr(vis.main || 0x2e1065);
+  const eye = hexStr(vis.eye || 0xfde047);
+  const style = vis.style || 'crystal';
+  const extras = {
+    lightning: `<path d="M22 24 L36 38 L28 42 L40 58" stroke="${eye}" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M88 24 L74 38 L82 42 L70 58" stroke="${eye}" stroke-width="3" fill="none" stroke-linecap="round"/>`,
+    tears: `<path d="M40 58 Q36 70 40 76 Q44 70 40 58 Z M70 58 Q66 70 70 76 Q74 70 70 58 Z" fill="${eye}" opacity="0.9"/>`,
+    frost: `<polygon points="55,8 63,24 55,30 47,24" fill="${eye}"/><polygon points="18,46 32,40 30,54" fill="${eye}"/><polygon points="92,46 78,40 80,54" fill="${eye}"/>`,
+    horned: `<path d="M32 34 Q18 14 38 22 Z M78 34 Q92 14 72 22 Z" fill="${eye}" stroke="#ffffff" stroke-width="1"/>`,
+    eyes: `<ellipse cx="55" cy="24" rx="10" ry="5" fill="${eye}"/><circle cx="55" cy="24" r="2.6" fill="#090617"/>`,
+    mirror: `<polygon points="20,24 32,34 22,52 12,42" fill="none" stroke="${eye}" stroke-width="2"/><polygon points="90,24 78,34 88,52 98,42" fill="none" stroke="${eye}" stroke-width="2"/>`,
+    spiral: `<circle cx="55" cy="24" r="11" fill="none" stroke="${eye}" stroke-width="2.2" stroke-dasharray="6 4"/>`,
+    flame: `<path d="M44 26 Q55 6 66 26 Q60 22 55 28 Q50 22 44 26 Z" fill="${eye}"/>`,
+    abyss: `<ellipse cx="55" cy="78" rx="28" ry="8" fill="none" stroke="${eye}" stroke-width="2" opacity="0.75"/>`,
+    crystal: `<polygon points="55,10 66,24 55,34 44,24" fill="${eye}" opacity="0.9"/>`,
+  };
+  return `<svg viewBox="0 0 110 110" class="w-24 h-24">
+    <path d="M26 98 L36 58 L74 58 L84 98 L70 90 L55 98 L40 90 Z" fill="${main}" stroke="${eye}" stroke-width="2"/>
+    <ellipse cx="55" cy="48" rx="25" ry="22" fill="${main}" stroke="${eye}" stroke-width="2.2"/>
+    ${extras[style] || extras.crystal}
+    <ellipse cx="45" cy="46" rx="5.5" ry="4" fill="${eye}"/>
+    <ellipse cx="65" cy="46" rx="5.5" ry="4" fill="${eye}"/>
+    <circle cx="45" cy="46" r="2" fill="#0d0618"/><circle cx="65" cy="46" r="2" fill="#0d0618"/>
+    <path d="M46 58 Q55 53 64 58" stroke="${eye}" stroke-width="2" fill="none" stroke-linecap="round"/>
+  </svg>`;
+}
+
+function buildGeneratedCatSvg(key, vis) {
+  const fur = hexStr(vis.main || 0x4b5563);
+  const acc = hexStr(vis.accent || 0x1f2937);
+  const eye = hexStr(vis.eye || 0xfef08a);
+  const belly = hexStr(vis.belly || 0xfff8ef);
+  const a = vis.catAccessory;
+  let hat = '';
+  if (a === 'crown') {
+    hat = `<polygon points="39,26 43,12 51,21 55,10 59,21 67,12 71,26" fill="#fde047" stroke="#b45309" stroke-width="1.6"/>`;
+  } else if (a === 'witch_hat') {
+    hat = `<ellipse cx="55" cy="27" rx="28" ry="6" fill="#3b0764" stroke="#c084fc" stroke-width="1.6"/><polygon points="36,26 55,4 74,26" fill="#4c1d95" stroke="#c084fc" stroke-width="1.6"/>`;
+  } else if (a === 'pirate') {
+    hat = `<path d="M31 32 Q55 18 79 32 L76 38 Q55 26 34 38 Z" fill="#dc2626"/><circle cx="44" cy="48" r="7" fill="#111827" stroke="#fbbf24" stroke-width="1.6"/><line x1="32" y1="36" x2="72" y2="54" stroke="#111827" stroke-width="2"/>`;
+  } else if (a === 'mohawk') {
+    hat = `<polygon points="46,28 50,8 55,24 60,6 64,28" fill="#ec4899" stroke="#fbcfe8" stroke-width="1.5"/>`;
+  } else if (a === 'spike_collar') {
+    hat = `<rect x="37" y="66" width="36" height="7" rx="3" fill="#dc2626"/><polygon points="43,73 46,65 49,73" fill="#e5e7eb"/><polygon points="52,73 55,65 58,73" fill="#e5e7eb"/><polygon points="61,73 64,65 67,73" fill="#e5e7eb"/>`;
+  } else if (a === 'siamese_mask') {
+    hat = `<ellipse cx="55" cy="52" rx="16" ry="11" fill="${acc}" opacity="0.88"/>`;
+  } else if (a === 'ghost_aura') {
+    hat = `<ellipse cx="55" cy="56" rx="36" ry="34" fill="none" stroke="#a5f3fc" stroke-width="2" stroke-dasharray="6 4" opacity="0.85"/>`;
+  } else if (a === 'shadow_mane') {
+    hat = `<path d="M25 58 Q18 44 28 36 M85 58 Q92 44 82 36" stroke="${eye}" stroke-width="2.8" fill="none" stroke-linecap="round"/>`;
+  }
+
+  return `<svg viewBox="0 0 110 110" class="w-24 h-24">
+    <path d="M30 96 Q32 68 55 68 Q78 68 80 96 Z" fill="${fur}" stroke="${acc}" stroke-width="2"/>
+    <ellipse cx="55" cy="84" rx="13" ry="11" fill="${belly}" opacity="0.85"/>
+    <polygon points="31,42 24,14 48,30" fill="${fur}" stroke="${acc}" stroke-width="2"/>
+    <polygon points="79,42 86,14 62,30" fill="${fur}" stroke="${acc}" stroke-width="2"/>
+    <polygon points="33,36 28,20 43,30" fill="${acc}"/>
+    <polygon points="77,36 82,20 67,30" fill="${acc}"/>
+    <ellipse cx="55" cy="50" rx="24" ry="20" fill="${fur}" stroke="${acc}" stroke-width="2.2"/>
+    ${hat}
+    <ellipse cx="44" cy="48" rx="5.2" ry="4.4" fill="${eye}"/>
+    <ellipse cx="66" cy="48" rx="5.2" ry="4.4" fill="${eye}"/>
+    <ellipse cx="44" cy="48" rx="1.6" ry="3.4" fill="#111827"/>
+    <ellipse cx="66" cy="48" rx="1.6" ry="3.4" fill="#111827"/>
+    <polygon points="52,54 58,54 55,58" fill="#fb7185"/>
+    <path d="M49 61 Q55 64 61 61" stroke="${acc}" stroke-width="2" fill="none" stroke-linecap="round"/>
+    <line x1="22" y1="53" x2="36" y2="55" stroke="#ffffff" stroke-width="1.4" opacity="0.8"/>
+    <line x1="22" y1="59" x2="36" y2="59" stroke="#ffffff" stroke-width="1.4" opacity="0.8"/>
+    <line x1="88" y1="53" x2="74" y2="55" stroke="#ffffff" stroke-width="1.4" opacity="0.8"/>
+    <line x1="88" y1="59" x2="74" y2="59" stroke="#ffffff" stroke-width="1.4" opacity="0.8"/>
+  </svg>`;
+}
+
+for (const key of Object.keys(ENEMY_ARCHETYPES)) {
+  if (!ENEMY_SVGS[key]) {
+    const vis = ENEMY_VISUALS[key] || {};
+    ENEMY_SVGS[key] = CAT_ENEMY_KEYS.includes(key)
+      ? buildGeneratedCatSvg(key, vis)
+      : buildGeneratedShadowSvg(key, vis);
+  }
+}

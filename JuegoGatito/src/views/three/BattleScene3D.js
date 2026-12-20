@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { ENEMY_VISUALS } from '../../data/enemiesData.js';
-import { buildAk47Model, buildEnemyMesh, buildSusanaModel } from './ModelFactory.js';
+import { buildAk47Model, buildEnemyMesh, buildSusanaModel, syncSusanaEquipmentVisuals } from './ModelFactory.js';
 import { createArenaFloorTexture, createGlowTexture } from './TextureFactory.js';
 import {
   createStorybookSkyDome,
@@ -68,6 +68,10 @@ export class BattleScene3D {
     this.buildArena();
     this.buildSusanaFighter();
     this.onResize();
+  }
+
+  syncSusanaEquipment(equipped) {
+    syncSusanaEquipmentVisuals(this.susana, equipped);
   }
 
   onResize() {
