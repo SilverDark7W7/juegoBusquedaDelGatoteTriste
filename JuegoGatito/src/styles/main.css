@@ -545,6 +545,101 @@
   animation: warpCorePeak 1.12s ease-out forwards;
 }
 
+/* Entrada Cinematográfica Épica de Jefes */
+.boss-cinema-bar-top,
+.boss-cinema-bar-bot {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 11vh;
+  background: linear-gradient(180deg, #06010d, rgba(14, 3, 24, 0.96));
+  border-color: rgba(244, 63, 94, 0.7);
+  z-index: 5;
+  pointer-events: none;
+}
+
+.boss-cinema-bar-top {
+  top: 0;
+  border-bottom-width: 2px;
+}
+
+.boss-cinema-bar-bot {
+  bottom: 0;
+  border-top-width: 2px;
+}
+
+.boss-slash-bg {
+  position: absolute;
+  inset: -20%;
+  background:
+    linear-gradient(
+      115deg,
+      transparent 28%,
+      rgba(225, 29, 72, 0.34) 44%,
+      rgba(255, 196, 92, 0.28) 50%,
+      rgba(168, 85, 247, 0.32) 56%,
+      transparent 72%
+    );
+  pointer-events: none;
+  animation: bossSlashSweep 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.boss-rule {
+  height: 3px;
+  background: linear-gradient(90deg, transparent, #fb7185, #fde047, #fb7185, transparent);
+  box-shadow: 0 0 14px rgba(251, 113, 133, 0.85);
+}
+
+@keyframes bossSlashSweep {
+  0% {
+    transform: translateX(-45%) skewX(-12deg);
+    opacity: 0;
+  }
+  100% {
+    transform: translateX(0%) skewX(-12deg);
+    opacity: 1;
+  }
+}
+
+@keyframes bossNameSlam {
+  0% {
+    transform: scale(1.75) translateY(-16px);
+    opacity: 0;
+    letter-spacing: 0.35em;
+  }
+  58% {
+    transform: scale(0.95) translateY(3px);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1) translateY(0);
+    opacity: 1;
+  }
+}
+
+.boss-name-slam {
+  animation: bossNameSlam 0.55s cubic-bezier(0.2, 0.9, 0.25, 1) both;
+}
+
+@keyframes bossEmblemPop {
+  0% {
+    transform: scale(0.2) rotate(-25deg);
+    opacity: 0;
+  }
+  65% {
+    transform: scale(1.18) rotate(6deg);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1) rotate(0deg);
+    opacity: 1;
+  }
+}
+
+.boss-emblem-pop {
+  animation: bossEmblemPop 0.52s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 @keyframes glowPulse {
   0%,
   100% {

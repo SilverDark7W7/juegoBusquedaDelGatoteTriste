@@ -1214,4 +1214,26 @@ export class BattleScene3D {
     this.spawnRing(SUSANA_BASE.x, 0.8, SUSANA_BASE.z, isPerfect ? 0x7effd4 : 0x93c5fd, isPerfect ? 3.2 : 2.3, 0.55);
     this.spawnBurst(SUSANA_BASE.x, 1.1, SUSANA_BASE.z, isPerfect ? 0xffe680 : 0x93c5fd, isPerfect ? 24 : 12, true);
   }
+
+  /**
+   * Entrada cinematográfica de Jefe: plano contrapicado dramático acercándose al jefe + ondas de poder.
+   */
+  playBossEntrance() {
+    const colors = ENEMY_VISUALS[this.enemyKey] || ENEMY_VISUALS.soledad;
+    const fxColor = colors.eye || 0xff73a8;
+    this.enemyAnim = { type: 'charge', age: 0, duration: 1.25 };
+    this.shakeIntensity = 0.26;
+    this.spawnRing(ENEMY_BASE.x, 0.2, ENEMY_BASE.z, fxColor, 5.4, 0.95);
+    this.spawnRing(ENEMY_BASE.x, 1.2, ENEMY_BASE.z, 0xffe478, 4.0, 0.85);
+    this.spawnBurst(ENEMY_BASE.x, 1.6, ENEMY_BASE.z, fxColor, 36, true);
+    this.spawnBeam(ENEMY_BASE.x, ENEMY_BASE.z, fxColor, 0.9);
+    // Cámara arranca muy cerca y baja apuntando hacia el jefe, luego retrocede al encuadre normal
+    this.camPos.set(ENEMY_BASE.x - 1.9, 1.15, ENEMY_BASE.z + 2.9);
+    this.camLook.set(ENEMY_BASE.x, 1.95, ENEMY_BASE.z);
+    this.focusCamera(
+      new THREE.Vector3(ENEMY_BASE.x - 2.6, 1.65, ENEMY_BASE.z + 4.0),
+      new THREE.Vector3(ENEMY_BASE.x, 1.7, ENEMY_BASE.z),
+      1.65
+    );
+  }
 }

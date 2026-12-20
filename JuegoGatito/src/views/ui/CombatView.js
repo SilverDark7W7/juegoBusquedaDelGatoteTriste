@@ -55,6 +55,14 @@ export class CombatView {
     this.timingBtn = document.getElementById('combat-timing-btn');
     this._activeTimingCancel = null;
 
+    this.bossIntroOverlay = document.getElementById('boss-intro-overlay');
+    this.bossIntroEyebrow = document.getElementById('boss-intro-eyebrow');
+    this.bossIntroEmblem = document.getElementById('boss-intro-emblem');
+    this.bossIntroName = document.getElementById('boss-intro-name');
+    this.bossIntroTitle = document.getElementById('boss-intro-title');
+    this.bossIntroQuote = document.getElementById('boss-intro-quote');
+    this._bossIntroCancel = null;
+
     this.enemyPlate = this.enemyName?.closest('.poke-plate') || null;
     this.susanaPlate = this.susanaHpText?.closest('.poke-plate') || null;
     this.locked = false;
@@ -94,10 +102,96 @@ export class CombatView {
 
   close() {
     this.cancelActiveTiming();
+    this.cancelBossIntro();
     this.locked = false;
     if (this.fxLayer) this.fxLayer.innerHTML = '';
     this.modal.classList.add('hidden');
     this.modal.classList.remove('flex');
+  }
+
+  cancelBossIntro() {
+    if (this._bossIntroCancel) {
+      this._bossIntroCancel();
+      this._bossIntroCancel = null;
+    }
+    if (this.bossIntroOverlay) {
+      this.bossIntroOverlay.classList.add('hidden');
+      this.bossIntroOverlay.classList.remove('flex');
+    }
+  }
+
+  /**
+   * Entrada cinematográfica épica para Guardianes, Jefes Errantes (Robinson/Luz) y Jefe Final.
+   */
+  playBossIntro(enemy) {
+    this.cancelBossIntro();
+    if (!this.bossIntroOverlay || !enemy) return Promise.resolve();
+
+    const meta = enemy.isFinalBoss
+      ? {
+          eyebrow: '👑 ¡JEFE FINAL · EL ÚLTIMO UMBRAL! 👑',
+          emblem: '🌙👑',
+          title: 'Soberana del Vacío Nocturno',
+        }
+      : enemy.key === 'robinson'
+        ? {
+            eyebrow: '🐕 ¡JEFE CALLEJERO INTERCEPTADO! 🐕',
+            emblem: '🐕🕶️',
+            title: 'El Rey del Callejón',
+          }
+        : enemy.key === 'luz_mafiosa'
+          ? {
+              eyebrow: '🎩 ¡JEFA MAFIOSA EN ESCENA! 🎩',
+              emblem: '🐱🎩',
+              title: 'Dama de la Familia Luz',
+            }
+          : {
+              eyebrow: '⚔️ ¡GUARDIÁN DEL REINO! ⚔️',
+              emblem: '⚔️🔥',
+              title: 'Custodio del Portal Estelar',
+            };
+
+    if (this.bossIntroEyebrow) this.bossIntroEyebrow.textContent = meta.eyebrow;
+    if (this.bossIntroEmblem) this.bossIntroEmblem.textContent = meta.emblem;
+    if (this.bossIntroName) this.bossIntroName.textContent = enemy.name;
+    if (this.bossIntroTitle) this.bossIntroTitle.textContent = meta.title;
+    if (this.bossIntroQuote) this.bossIntroQuote.textContent = enemy.quotes?.[0] || '';
+
+    this.bossIntroOverlay.classList.remove('hidden');
+    this.bossIntroOverlay.classList.add('flex');
+
+    return new Promise((resolve) => {
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        clearTimeout(autoTimer);
+        clearTimeout(bindTimer);
+        window.removeEventListener('keydown', onKey);
+        this.bossIntroOverlay.removeEventListener('pointerdown', finish);
+        this._bossIntroCancel = null;
+        this.bossIntroOverlay.classList.add('hidden');
+        this.bossIntroOverlay.classList.remove('flex');
+        resolve();
+      };
+
+      const onKey = (e) => {
+        const k = e.key.toLowerCase();
+        if (e.code === 'Space' || e.code === 'Enter' || k === 'e' || e.code === 'Escape') {
+          e.preventDefault();
+          finish();
+        }
+      };
+
+      const bindTimer = setTimeout(() => {
+        if (done) return;
+        window.addEventListener('keydown', onKey);
+        this.bossIntroOverlay.addEventListener('pointerdown', finish);
+      }, 320);
+
+      const autoTimer = setTimeout(finish, 2250);
+      this._bossIntroCancel = finish;
+    });
   }
 
   setLocked(locked, combatModel = null, player = null) {

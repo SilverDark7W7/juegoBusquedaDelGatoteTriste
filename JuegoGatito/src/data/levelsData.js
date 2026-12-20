@@ -700,7 +700,13 @@ const LEVEL_SPECS = [
 
 function buildLevelData(
   spec,
-  { runSeed = 0, includeBackpack = false, includeAk47 = false, roamingBossKey = null } = {}
+  {
+    runSeed = 0,
+    includeBackpack = false,
+    includeAk47 = false,
+    roamingBossKey = null,
+    letterTemplate = null,
+  } = {}
 ) {
   const derivedSeed = ((spec.seed ^ Math.imul(runSeed + 1, 2654435761)) >>> 0) || spec.seed;
   const rng = mulberry32(derivedSeed + 991);
@@ -817,16 +823,17 @@ function buildLevelData(
     gz: fountainPos.gz,
   };
 
-  // 6. Cartita del Corazón (1 por nivel = 10 en total)
-  const letterTemplate = LETTERS_DATA[spec.index] || LETTERS_DATA[spec.index % LETTERS_DATA.length];
+  // 6. Cartita del Corazón (1 por nivel = 10 en total, incluyendo cartitas aleatorias especiales)
+  const chosenLetter =
+    letterTemplate || LETTERS_DATA[spec.index] || LETTERS_DATA[spec.index % LETTERS_DATA.length];
   const letterPos = pickFarthestCell(safeCells, [spawn, ...cookingStations, fountainPos], used, rng);
   const letters = [
     {
-      id: letterTemplate.id,
+      id: chosenLetter.id,
       type: 'letter',
       gx: letterPos.gx,
       gz: letterPos.gz,
-      text: letterTemplate.text,
+      text: chosenLetter.text,
     },
   ];
 
@@ -1096,12 +1103,29 @@ export function createCampaignLevels(runSeed = generateRunSeed(), { forceAk47Lev
     9: lateBossPool[3],
   };
 
+  // Cartitas aleatorias por partida: siempre incluye las especiales (chispas y fibraMichi) en mapas al azar 1-9
+  const finalLetter = LETTERS_DATA.find((l) => l.id === 'letter-10') || LETTERS_DATA[9];
+  const specialLetters = LETTERS_DATA.filter(
+    (l) => l.id === 'letter-chispas' || l.id === 'letter-fibramichi'
+  );
+  const regularLetters = shuffleWithRng(
+    LETTERS_DATA.filter(
+      (l) => l.id !== 'letter-10' && l.id !== 'letter-chispas' && l.id !== 'letter-fibramichi'
+    ),
+    campaignRng
+  );
+  const deckFirstNine = shuffleWithRng(
+    [...specialLetters, ...regularLetters.slice(0, Math.max(0, 9 - specialLetters.length))],
+    campaignRng
+  );
+
   const levels = LEVEL_SPECS.map((spec) =>
     buildLevelData(spec, {
       runSeed: seed,
       includeBackpack: spec.index === backpackLevelIndex,
       includeAk47: spec.index === ak47LevelIndex,
       roamingBossKey: roamingBossByLevel[spec.index] || null,
+      letterTemplate: spec.isFinalLevel ? finalLetter : deckFirstNine[spec.index],
     })
   );
   return { runSeed: seed, backpackLevelIndex, ak47LevelIndex, levels };

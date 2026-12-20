@@ -77,6 +77,18 @@ export class CombatController {
     this.scene3D?.syncBattleStatuses(this.model);
     this.view.open(enemy, this.player, this.model, (foodKey) => this.handleFood(foodKey), startInfo);
 
+    if (enemy.isBoss) {
+      this.turnLocked = true;
+      this.view.setLocked(true, this.model, this.player);
+      this.audio.playSfx('bossIntro');
+      this.scene3D?.playBattleBossEntrance();
+      this.view.playBossIntro(enemy).then(() => {
+        if (!this.model.isActive) return;
+        this.turnLocked = false;
+        this.view.setLocked(false, this.model, this.player);
+      });
+    }
+
     if (startInfo.ambush) {
       this.audio.playSfx('combo');
       this.view.flash('#ffe680');

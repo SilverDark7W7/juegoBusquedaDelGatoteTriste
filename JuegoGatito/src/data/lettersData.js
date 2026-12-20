@@ -69,4 +69,18 @@ export const LETTERS_DATA = [
     gz: 13,
     text: '“Te espero bajo la luna llena del Santuario, mi amor. Ya casi llegas a mis brazos.”',
   },
+  {
+    id: 'letter-chispas',
+    type: 'letter',
+    gx: 5,
+    gz: 9,
+    text: '“Eres las chispas de chocolate en mi vida, Susana. Incluso en mis días más grises, contigo todo sabe más dulce, tibio y bonito.”',
+  },
+  {
+    id: 'letter-fibramichi',
+    type: 'letter',
+    gx: 9,
+    gz: 5,
+    text: '“Recordatorio urgente del Gatote: me tengo que cuidar y comer más hierbita… porque si no, no voy a poder ir al baño y me voy a quedar atorado. ¡Necesito mi fibraMichi!”',
+  },
 ];

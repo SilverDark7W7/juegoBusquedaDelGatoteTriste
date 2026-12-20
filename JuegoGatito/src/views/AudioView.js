@@ -246,6 +246,15 @@ export class AudioView {
           this.tone(860, 220, 0.04, 'square', 0.065, d + 0.01);
         }
         break;
+      case 'bossIntro':
+        // Cuerno grave épico + acorde dramático de entrada de Jefe
+        this.tone(110, 98, 0.78, 'sawtooth', 0.11, 0);
+        this.tone(164.81, 155, 0.72, 'triangle', 0.095, 0.04);
+        this.tone(220, 220, 0.65, 'sawtooth', 0.08, 0.12);
+        [440, 523.25, 659.25, 880].forEach((n, i) =>
+          this.tone(n, n * 0.995, 0.55, 'triangle', 0.07, 0.22 + i * 0.065)
+        );
+        break;
       case 'fanfare':
         [523, 659, 784, 987, 1046, 1318, 1568].forEach((n, i) =>
           this.tone(n, n * 1.01, 0.44, 'triangle', 0.1, i * 0.14)

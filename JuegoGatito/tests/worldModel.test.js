@@ -101,6 +101,9 @@ describe('WorldModel & 5-Level Random Procedural Campaign', () => {
       expect(allEnemyTypes.has('herida_pasado')).toBe(true);
       expect(allEnemyTypes.has('miedo_fallar')).toBe(true);
       expect(allEnemyTypes.has('autosabotaje')).toBe(true);
+      const letterIds = run.levels.flatMap((l) => l.letters.map((lt) => lt.id));
+      expect(letterIds).toContain('letter-chispas');
+      expect(letterIds).toContain('letter-fibramichi');
       expect(allBiomes.size).toBe(8);
       expect(allLayouts.size).toBe(5);
     }

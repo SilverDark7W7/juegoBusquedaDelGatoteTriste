@@ -547,6 +547,10 @@ export class Scene3DView {
     this.battleScene3D?.playParryFlash(isPerfect);
   }
 
+  playBattleBossEntrance() {
+    this.battleScene3D?.playBossEntrance();
+  }
+
   getBattleScreenAnchor(target = 'enemy') {
     return this.battleScene3D?.getScreenAnchor(target) || { xPct: 50, yPct: 40 };
   }
