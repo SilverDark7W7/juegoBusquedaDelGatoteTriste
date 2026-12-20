@@ -47,6 +47,14 @@ export class HudView {
     this.btnDash = document.getElementById('btn-dash');
     this.btnStealth = document.getElementById('btn-stealth');
 
+    this.stealthVignette = document.getElementById('stealth-vignette');
+    this.dashFlash = document.getElementById('dash-flash');
+    this.areaBanner = document.getElementById('area-discovery-banner');
+    this.areaBannerEyebrow = document.getElementById('area-banner-eyebrow');
+    this.areaBannerTitle = document.getElementById('area-banner-title');
+    this.areaBannerSubtitle = document.getElementById('area-banner-subtitle');
+    this._areaBannerTimer = null;
+
     if (this.portraitEl) {
       this.portraitEl.innerHTML = SUSANA_PORTRAIT_SVG('w-9 h-9');
     }
@@ -143,6 +151,46 @@ export class HudView {
       this.btnStealth.classList.toggle('active', active);
       this.btnStealth.textContent = active ? '🤫 Sigilo ON' : '🤫 Sigilo';
     }
+    if (this.stealthVignette) {
+      this.stealthVignette.style.opacity = player.isCrouching ? '1' : '0';
+    }
+  }
+
+  flashDash() {
+    if (!this.dashFlash) return;
+    this.dashFlash.style.opacity = '1';
+    setTimeout(() => {
+      if (this.dashFlash) this.dashFlash.style.opacity = '0';
+    }, 180);
+  }
+
+  /**
+   * Banner cinematográfico grande en la parte superior al descubrir un bioma o reino nuevo.
+   */
+  showAreaBanner({ eyebrow = '✦ ZONA DESCUBIERTA ✦', title = '', subtitle = '' } = {}) {
+    if (!this.areaBanner || !title) return;
+    if (this._areaBannerTimer) {
+      clearTimeout(this._areaBannerTimer);
+      this._areaBannerTimer = null;
+    }
+
+    if (this.areaBannerEyebrow) this.areaBannerEyebrow.textContent = eyebrow;
+    if (this.areaBannerTitle) this.areaBannerTitle.textContent = title;
+    if (this.areaBannerSubtitle) {
+      this.areaBannerSubtitle.textContent = subtitle || '';
+      this.areaBannerSubtitle.classList.toggle('hidden', !subtitle);
+    }
+
+    this.areaBanner.classList.remove('hidden', 'area-banner-anim');
+    this.areaBanner.classList.add('flex');
+    void this.areaBanner.offsetWidth;
+    this.areaBanner.classList.add('area-banner-anim');
+
+    this._areaBannerTimer = setTimeout(() => {
+      this.areaBanner.classList.add('hidden');
+      this.areaBanner.classList.remove('flex', 'area-banner-anim');
+      this._areaBannerTimer = null;
+    }, 3250);
   }
 
   updateCameraButton(thirdPerson) {

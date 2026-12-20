@@ -10,6 +10,7 @@ export class CookingController {
     audioView,
     hudView,
     onExitPointerLock,
+    onRecipeDiscovered,
     onAutoSave,
   }) {
     this.model = cookingModel;
@@ -20,6 +21,7 @@ export class CookingController {
     this.audio = audioView;
     this.hud = hudView;
     this.onExitPointerLock = onExitPointerLock;
+    this.onRecipeDiscovered = onRecipeDiscovered;
     this.onAutoSave = onAutoSave;
     this.timer = null;
 
@@ -89,6 +91,9 @@ export class CookingController {
         this.hud.setLog(
           `Susana preparó <strong>${result.recipe.name}</strong>${goldNote} (${snapshot.rating.title}) y guardó +${result.portions} porciones (${result.totalFood}/${result.capacity}).`
         );
+        if (result.firstTime) {
+          this.onRecipeDiscovered?.(result.recipe);
+        }
       },
     });
   }

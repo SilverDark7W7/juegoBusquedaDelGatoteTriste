@@ -36,6 +36,17 @@ export class ModalsView {
     this.perkSubtitle = document.getElementById('perk-modal-subtitle');
     this.perkGrid = document.getElementById('perk-choices-grid');
 
+    this.controlsModal = document.getElementById('controls-modal');
+    this.itemGetModal = document.getElementById('item-get-modal');
+    this.itemGetBadge = document.getElementById('item-get-badge');
+    this.itemGetIconWrap = document.getElementById('item-get-icon-wrap');
+    this.itemGetIcon = document.getElementById('item-get-icon');
+    this.itemGetTitle = document.getElementById('item-get-title');
+    this.itemGetDesc = document.getElementById('item-get-desc');
+    this.itemGetEffect = document.getElementById('item-get-effect');
+    this.btnItemGetOk = document.getElementById('btn-item-get-ok');
+    this._itemGetCleanup = null;
+
     this.reunionModal = document.getElementById('reunion-modal');
     this.reunionIllustration = document.getElementById('reunion-illustration');
     this.reunionDialogue = document.getElementById('reunion-dialogue');
@@ -590,6 +601,118 @@ export class ModalsView {
     this.perkModal.classList.add('flex');
   }
 
+  toggleControls() {
+    if (!this.controlsModal) return false;
+    const isOpen = !this.controlsModal.classList.contains('hidden');
+    if (isOpen) {
+      this.controlsModal.classList.add('hidden');
+      this.controlsModal.classList.remove('flex');
+      return false;
+    }
+    this.closeOverlays();
+    this.controlsModal.classList.remove('hidden');
+    this.controlsModal.classList.add('flex');
+    return true;
+  }
+
+  /**
+   * Modal estilo Zelda al obtener un objeto, reliquia, especia, cartita o receta nueva.
+   */
+  openItemGet({
+    badge = '✦ ¡OBJETO OBTENIDO! ✦',
+    icon = '🎁',
+    title = 'Tesoro Encontrado',
+    desc = '',
+    effect = '',
+    buttonLabel = '✨ ¡Guardar!',
+    onClose = null,
+  } = {}) {
+    if (!this.itemGetModal) {
+      onClose?.();
+      return;
+    }
+
+    if (this._itemGetCleanup) {
+      this._itemGetCleanup();
+      this._itemGetCleanup = null;
+    }
+
+    if (this.itemGetBadge) this.itemGetBadge.textContent = badge;
+    if (this.itemGetIcon) this.itemGetIcon.textContent = icon;
+    if (this.itemGetTitle) this.itemGetTitle.textContent = title;
+    if (this.itemGetDesc) this.itemGetDesc.innerHTML = desc;
+    if (this.itemGetEffect) {
+      this.itemGetEffect.textContent = effect || '';
+      this.itemGetEffect.classList.toggle('hidden', !effect);
+    }
+    if (this.btnItemGetOk) this.btnItemGetOk.textContent = buttonLabel;
+
+    if (this.itemGetIconWrap) {
+      this.itemGetIconWrap.classList.remove('item-get-pop');
+      void this.itemGetIconWrap.offsetWidth;
+      this.itemGetIconWrap.classList.add('item-get-pop');
+    }
+
+    this.itemGetModal.classList.remove('hidden');
+    this.itemGetModal.classList.add('flex');
+
+    let closed = false;
+    const finish = () => {
+      if (closed) return;
+      closed = true;
+      window.removeEventListener('keydown', onKey);
+      this.btnItemGetOk?.removeEventListener('click', onClick);
+      this.itemGetModal.removeEventListener('click', onBackdrop);
+      this._itemGetCleanup = null;
+      this.itemGetModal.classList.add('hidden');
+      this.itemGetModal.classList.remove('flex');
+      onClose?.();
+    };
+
+    const onClick = (e) => {
+      e.stopPropagation();
+      finish();
+    };
+    const onBackdrop = (e) => {
+      if (e.target === this.itemGetModal) finish();
+    };
+    const onKey = (e) => {
+      const k = e.key.toLowerCase();
+      if (k === 'e' || e.code === 'Space' || e.code === 'Enter' || e.code === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        finish();
+      }
+    };
+
+    // Pequeño retraso para evitar cerrar accidentalmente con la misma tecla E usada al recoger
+    const bindTimer = setTimeout(() => {
+      if (closed) return;
+      window.addEventListener('keydown', onKey);
+      this.btnItemGetOk?.addEventListener('click', onClick);
+      this.itemGetModal.addEventListener('click', onBackdrop);
+    }, 180);
+
+    this._itemGetCleanup = () => {
+      clearTimeout(bindTimer);
+      window.removeEventListener('keydown', onKey);
+      this.btnItemGetOk?.removeEventListener('click', onClick);
+      this.itemGetModal.removeEventListener('click', onBackdrop);
+    };
+  }
+
+  hasClosableOverlayOpen() {
+    const modals = [
+      this.controlsModal,
+      this.journalModal,
+      this.cookbookModal,
+      this.mapModal,
+      this.statsModal,
+      this.backpackModal,
+    ];
+    return modals.some((m) => m && !m.classList.contains('hidden'));
+  }
+
   closeOverlays() {
     this.journalModal?.classList.add('hidden');
     this.journalModal?.classList.remove('flex');
@@ -605,6 +728,8 @@ export class ModalsView {
     this.storyModal?.classList.remove('flex');
     this.perkModal?.classList.add('hidden');
     this.perkModal?.classList.remove('flex');
+    this.controlsModal?.classList.add('hidden');
+    this.controlsModal?.classList.remove('flex');
   }
 
   spawnFloatingHearts() {

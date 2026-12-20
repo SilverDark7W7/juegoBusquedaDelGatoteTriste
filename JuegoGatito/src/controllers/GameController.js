@@ -52,6 +52,16 @@ export class GameController {
         onToggleBackpack: () => this.toggleBackpack(),
         onToggleJournal: () => this.modals.toggleJournal(this.player.letters),
         onToggleCookbook: () => this.modals.toggleCookbook(this.player),
+        onToggleControls: () => {
+          this.input.exitPointerLock();
+          this.modals.toggleControls();
+          return true;
+        },
+        onEscape: () => {
+          if (this.modals.hasClosableOverlayOpen()) {
+            this.modals.closeOverlays();
+          }
+        },
         onMeow: () => this.exploration.meow(),
         onQuickSave: () => this.saveGame({ silent: false }),
         onPointerLockChange: (locked) => this.hud.updatePointerLockButton(locked),
@@ -68,6 +78,16 @@ export class GameController {
       audioView: this.audio,
       hudView: this.hud,
       onExitPointerLock: () => this.input.exitPointerLock(),
+      onRecipeDiscovered: (recipe) => {
+        this.showZeldaItemGet({
+          badge: '✦ ¡NUEVA RECETA DESCUBIERTA! ✦',
+          icon: recipe.emoji,
+          title: recipe.name,
+          desc: recipe.desc,
+          effect: recipe.upgrade,
+          buttonLabel: '🍳 ¡Anotar en el recetario!',
+        });
+      },
       onAutoSave: () => this.saveGame({ silent: true }),
     });
 
@@ -114,6 +134,7 @@ export class GameController {
         this.scene3D.spawnMagicBurst3D(x, 0.65, z, 0xffe680, 14);
         this.scene3D.spawnShockwaveRing3D(x, 0.06, z, 0x9ef0ff);
       },
+      onItemGet: (payload) => this.showZeldaItemGet(payload),
       onLevelUp: () => this.openPendingPerkChoice(),
       onAutoSave: () => this.saveGame({ silent: true }),
     });
@@ -207,6 +228,14 @@ export class GameController {
     document.getElementById('btn-save')?.addEventListener('click', () => {
       this.saveGame({ silent: false });
     });
+
+    const toggleControls = () => {
+      this.input.exitPointerLock();
+      this.modals.toggleControls();
+    };
+    document.getElementById('btn-controls')?.addEventListener('click', toggleControls);
+    document.getElementById('btn-close-controls')?.addEventListener('click', toggleControls);
+    document.getElementById('btn-start-controls')?.addEventListener('click', toggleControls);
 
     document.getElementById('btn-cam-mode').addEventListener('click', () => {
       this.exploration.toggleCamera();
@@ -332,6 +361,25 @@ export class GameController {
     });
   }
 
+  showZeldaItemGet(payload) {
+    if (!payload) return;
+    this.input.exitPointerLock();
+    this.audio.playSfx('itemGet');
+    const wasExploring = this.gameState.phase === GAME_PHASES.EXPLORING;
+    if (wasExploring) {
+      this.gameState.setPhase(GAME_PHASES.REUNION);
+    }
+    this.modals.openItemGet({
+      ...payload,
+      onClose: () => {
+        if (wasExploring && this.gameState.phase === GAME_PHASES.REUNION) {
+          this.gameState.setPhase(GAME_PHASES.EXPLORING);
+        }
+        payload.onClose?.();
+      },
+    });
+  }
+
   openPendingPerkChoice() {
     if (!this.player.pendingPerkPoints || this.player.pendingPerkPoints <= 0) return;
     if (this.gameState.phase !== GAME_PHASES.EXPLORING) return;
@@ -440,7 +488,7 @@ export class GameController {
 
     this.hud.updateCameraButton(this.gameState.thirdPerson);
     this.hud.updateActionStatus?.(this.player);
-    this.exploration.lastBiomeKey = null;
+    this.exploration.resetDiscoveredBiomes();
     this.hud.setInteractPrompt(null, this.player.hasKey);
     this.hud.updateStats(
       this.player,
@@ -449,6 +497,11 @@ export class GameController {
     );
     this.hud.showToast('💾 ¡Partida cargada! Bienvenida de vuelta, Susana.');
     this.hud.setLog('Retomas tu aventura donde la dejaste. ¡Tu Gatote te espera!');
+    this.hud.showAreaBanner({
+      eyebrow: `✦ REINO ${this.world.levelNumber}/${this.world.totalLevels} ✦`,
+      title: this.world.levelName,
+      subtitle: this.world.levelSubtitle,
+    });
     if (this.player.pendingPerkPoints > 0) {
       this.openPendingPerkChoice();
     }
@@ -464,7 +517,7 @@ export class GameController {
     this.world.reset();
     this.player.reset();
     this.exploration.resetVelocity();
-    this.exploration.lastBiomeKey = null;
+    this.exploration.resetDiscoveredBiomes();
     this.gameState.reset({ keepStarted: true });
     this.world.revealAt(this.player.x, this.player.z);
     this.scene3D.rebuildWorld(this.world);
@@ -474,6 +527,12 @@ export class GameController {
     this.hud.setLog(
       `<strong>Nivel ${this.world.levelNumber}/${this.world.totalLevels} · ${this.world.levelName}:</strong> ${this.world.levelSubtitle}. Busca la <strong>Llave 🔑</strong> y administra tus platillos.`
     );
+    this.audio.playSfx('discovery');
+    this.hud.showAreaBanner({
+      eyebrow: `✦ REINO ${this.world.levelNumber}/${this.world.totalLevels} ✦`,
+      title: this.world.levelName,
+      subtitle: this.world.levelSubtitle,
+    });
   }
 
   advanceToNextLevel() {
@@ -486,7 +545,7 @@ export class GameController {
     this.input.clearInputs();
     this.hud.setVisible(true);
     this.exploration.resetVelocity();
-    this.exploration.lastBiomeKey = null;
+    this.exploration.resetDiscoveredBiomes();
 
     this.player.spawnAt(this.world.spawn, { resetKey: true, recoverRatio: 0.25 });
     this.world.revealAt(this.player.x, this.player.z);
@@ -504,9 +563,14 @@ export class GameController {
     this.gameState.setPhase(GAME_PHASES.REUNION);
     this.modals.openStoryInterlude(nextData, () => {
       this.gameState.setPhase(GAME_PHASES.EXPLORING);
-      this.hud.showToast(`🌀 ¡Nivel ${nextData.number}/${this.world.totalLevels}: ${nextData.name}!`);
+      this.audio.playSfx('discovery');
+      this.hud.showAreaBanner({
+        eyebrow: `✦ NUEVO REINO · ${nextData.number}/${this.world.totalLevels} ✦`,
+        title: nextData.name,
+        subtitle: nextData.subtitle,
+      });
       this.hud.setLog(
-        `<strong>Nivel ${nextData.number}/${this.world.totalLevels} · ${nextData.name} (${nextData.size}×${nextData.size}):</strong> ${nextData.subtitle}.`
+        `<strong>Reino ${nextData.number}/${this.world.totalLevels} · ${nextData.name}:</strong> ${nextData.subtitle}.`
       );
     });
   }

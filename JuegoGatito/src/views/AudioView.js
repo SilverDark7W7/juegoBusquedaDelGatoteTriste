@@ -205,6 +205,21 @@ export class AudioView {
           this.tone(n, n * 1.015, 0.32, 'triangle', 0.1, i * 0.065)
         );
         break;
+      case 'itemGet':
+        // Fanfarria clásica ascendente estilo Zelda (4 notas crecientes + acorde brillante)
+        this.tone(587.33, 589, 0.14, 'triangle', 0.1, 0.0);
+        this.tone(622.25, 624, 0.14, 'triangle', 0.1, 0.13);
+        this.tone(659.25, 661, 0.14, 'triangle', 0.1, 0.26);
+        this.tone(783.99, 786, 0.52, 'triangle', 0.13, 0.4);
+        this.tone(1174.66, 1178, 0.5, 'sine', 0.075, 0.4);
+        this.tone(1567.98, 1570, 0.48, 'sine', 0.055, 0.43);
+        break;
+      case 'discovery':
+        // Acorde etéreo y sereno al descubrir un nuevo bioma o reino
+        [392, 493.88, 587.33, 783.99, 987.77].forEach((n, i) =>
+          this.tone(n, n * 1.005, 0.55, 'sine', 0.06, i * 0.07)
+        );
+        break;
       case 'fanfare':
         [523, 659, 784, 987, 1046, 1318, 1568].forEach((n, i) =>
           this.tone(n, n * 1.01, 0.44, 'triangle', 0.1, i * 0.14)

@@ -22,6 +22,27 @@
         </div>
     </div>
 
+    <!-- Efectos atmosféricos de sigilo y Dash -->
+    <div id="stealth-vignette" class="stealth-vignette fixed inset-0 z-[5] pointer-events-none opacity-0 transition-opacity duration-300"></div>
+    <div id="dash-flash" class="dash-flash fixed inset-0 z-[6] pointer-events-none opacity-0 transition-opacity duration-200"></div>
+
+    <!-- Banner grande superior al descubrir un lugar / bioma nuevo (estilo Zelda) -->
+    <div id="area-discovery-banner" class="fixed top-12 sm:top-14 left-1/2 -translate-x-1/2 z-[45] pointer-events-none hidden flex-col items-center text-center w-[92%] max-w-2xl px-4">
+        <div id="area-banner-eyebrow" class="text-[10px] sm:text-xs uppercase tracking-[0.28em] text-amber-200/90 font-bold mb-1 drop-shadow-[0_2px_6px_rgba(0,0,0,0.9)]">
+            ✦ ZONA DESCUBIERTA ✦
+        </div>
+        <div class="flex items-center justify-center gap-3 w-full">
+            <span class="area-rule flex-1 max-w-[110px]"></span>
+            <h2 id="area-banner-title" class="font-display text-2xl sm:text-4xl font-black text-amber-100 tracking-wide drop-shadow-[0_4px_16px_rgba(0,0,0,0.95)]">
+                Jardín Lunar
+            </h2>
+            <span class="area-rule flex-1 max-w-[110px]"></span>
+        </div>
+        <p id="area-banner-subtitle" class="text-xs sm:text-sm font-semibold text-pink-100/95 mt-1 px-3 py-0.5 rounded-full bg-[#120826]/70 border border-amber-300/35 drop-shadow-[0_2px_8px_rgba(0,0,0,0.85)]">
+            Brisa equilibrada bajo la luna
+        </p>
+    </div>
+
     <!-- Notificaciones Toast -->
     <div id="toast-container" class="fixed top-3 left-1/2 -translate-x-1/2 z-50 pointer-events-none flex flex-col items-center gap-1.5 w-[90%] max-w-md"></div>
 
@@ -112,7 +133,8 @@
             <div class="flex flex-col items-end gap-1.5 pointer-events-auto">
                 <div class="flex items-start gap-1.5">
                     <div class="hud-toolbar flex flex-wrap justify-end gap-1 max-w-[235px]">
-                        <button id="btn-save" title="Guardar partida" class="pad-btn px-2 py-1 text-[10px] sm:text-[11px] font-bold">💾 Guardar</button>
+                        <button id="btn-save" title="Guardar partida (G)" class="pad-btn px-2 py-1 text-[10px] sm:text-[11px] font-bold">💾 Guardar</button>
+                        <button id="btn-controls" title="Ver ventana de controles (H)" class="pad-btn px-2 py-1 text-[10px] sm:text-[11px] font-bold border-sky-300/60 text-sky-100">🎮 Controles</button>
                         <button id="btn-cam-mode" title="Cambiar 1ª / 3ª Persona (V)" class="pad-btn px-2 py-1 text-[10px] sm:text-[11px] font-bold">👁️ 1ª [V]</button>
                         <button id="btn-pointer-lock" title="Mirar moviendo el mouse (ESC para salir)" class="pc-only pad-btn px-2 py-1 text-[10px] sm:text-[11px] font-bold">🖱️ Ratón</button>
                         <button id="btn-cookbook" title="Recetario de Amor (C)" class="pad-btn px-2 py-1 text-[10px] sm:text-[11px] font-bold">🍳 Recetas</button>
@@ -392,6 +414,94 @@
         </div>
     </div>
 
+    <!-- Modal Obtención de Objeto estilo Zelda (rayos dorados + fanfarria) -->
+    <div id="item-get-modal" class="fixed inset-0 z-[55] hidden items-center justify-center bg-[#090414]/80 backdrop-blur-sm p-4">
+        <div class="item-get-card glass-panel relative max-w-md w-full p-5 sm:p-6 text-center border-amber-300/95 overflow-hidden">
+            <div class="zelda-sunburst pointer-events-none"></div>
+            <div class="relative z-10 flex flex-col items-center">
+                <div id="item-get-badge" class="text-[10px] sm:text-xs uppercase tracking-[0.26em] text-amber-300 font-extrabold mb-2">
+                    ✦ ¡OBJETO OBTENIDO! ✦
+                </div>
+                <div id="item-get-icon-wrap" class="item-get-pop w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-gradient-to-b from-amber-200/30 via-pink-400/20 to-indigo-950/80 border-2 border-amber-200/90 shadow-[0_0_36px_rgba(255,215,120,0.65)] flex items-center justify-center text-5xl sm:text-6xl mb-3">
+                    <span id="item-get-icon">🎁</span>
+                </div>
+                <h2 id="item-get-title" class="font-display text-xl sm:text-2xl font-black text-amber-100 tracking-wide mb-1.5 drop-shadow-[0_2px_10px_rgba(0,0,0,0.8)]">
+                    Reliquia Mágica
+                </h2>
+                <p id="item-get-desc" class="text-xs sm:text-sm text-purple-100/95 leading-relaxed mb-3 max-w-sm">
+                    Descripción del tesoro encontrado.
+                </p>
+                <div id="item-get-effect" class="hidden text-[11px] sm:text-xs font-extrabold text-emerald-200 bg-emerald-950/60 border border-emerald-400/50 rounded-full px-3.5 py-1 mb-4"></div>
+                <button id="btn-item-get-ok" class="gold-btn px-8 py-2 text-sm glow-pulse">✨ ¡Guardar!</button>
+                <div class="text-[10px] text-purple-200/70 mt-2">Pulsa [E] o [Espacio] para continuar</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Ventana de Controles -->
+    <div id="controls-modal" class="fixed inset-0 z-[52] hidden items-center justify-center bg-black/78 backdrop-blur-sm p-3">
+        <div class="modal-scroll glass-panel w-full max-w-2xl p-4 sm:p-5 border-amber-300/85">
+            <div class="flex items-center justify-between mb-3 pb-2 border-b border-amber-400/30">
+                <div class="text-left">
+                    <h3 class="font-display text-lg sm:text-xl text-amber-200 font-bold">🎮 Controles y Guía de Aventura</h3>
+                    <p class="text-[11px] text-pink-200/90">Todo lo que Susana puede hacer para explorar, cocinar y vencer sombras</p>
+                </div>
+                <button id="btn-close-controls" class="pad-btn px-3 py-1 text-xs font-bold">✕ Cerrar</button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-left text-xs text-purple-100">
+                <div class="bg-black/38 rounded-xl p-3 border border-amber-400/30 space-y-1.5">
+                    <div class="font-title font-bold text-amber-200 text-xs uppercase tracking-wider mb-1">🐾 Exploración y Agilidad</div>
+                    <div class="flex justify-between gap-2"><span>Caminar / Moverse</span><span><kbd class="kbd-cap">W A S D</kbd> / <kbd class="kbd-cap">↑↓</kbd></span></div>
+                    <div class="flex justify-between gap-2"><span>Girar cámara 360°</span><span><kbd class="kbd-cap">Mouse</kbd> / <kbd class="kbd-cap">← →</kbd> / <kbd class="kbd-cap">Q</kbd></span></div>
+                    <div class="flex justify-between gap-2"><span>Dash Felino (esquiva rivales)</span><kbd class="kbd-cap">Shift</kbd></div>
+                    <div class="flex justify-between gap-2"><span>Sigilo (emboscada trasera)</span><span><kbd class="kbd-cap">X</kbd> / <kbd class="kbd-cap">Ctrl</kbd></span></div>
+                    <div class="flex justify-between gap-2"><span>Interactuar / Abrir / Cocinar</span><span><kbd class="kbd-cap">E</kbd> / <kbd class="kbd-cap">Espacio</kbd></span></div>
+                    <div class="flex justify-between gap-2"><span>Eco Lunar (guía y distrae)</span><kbd class="kbd-cap">F</kbd></div>
+                    <div class="flex justify-between gap-2"><span>Alternar 1ª / 3ª Persona</span><kbd class="kbd-cap">V</kbd></div>
+                </div>
+
+                <div class="bg-black/38 rounded-xl p-3 border border-pink-400/30 space-y-1.5">
+                    <div class="font-title font-bold text-pink-200 text-xs uppercase tracking-wider mb-1">⚔️ Combate Activo y Combos</div>
+                    <div class="flex justify-between gap-2"><span>Golpe / Bloqueo Perfecto</span><span><kbd class="kbd-cap">Espacio</kbd> o <kbd class="kbd-cap">Clic</kbd></span></div>
+                    <div class="text-[11px] text-amber-100/90 pt-1 border-t border-purple-500/25 leading-snug">
+                        <strong>💖 Combos:</strong> Usa <em>Abrazo Valiente</em> (🧡 Calidez) → detónalo con <em>Palabras Bonitas</em> (🎯 Vulnerable) → remata con <em>Luz de Confianza</em>.
+                    </div>
+                    <div class="text-[11px] text-emerald-200/90 leading-snug">
+                        <strong>🛡️ Parry Perfecto:</strong> Bloquea en la zona dorada durante el turno rival para reducir 65% el daño y reflejar un contraataque.
+                    </div>
+                    <div class="text-[11px] text-yellow-200/95 leading-snug">
+                        <strong>🌟 Definitiva:</strong> Al llegar al 100% de Vínculo, libera <em>Serenata de Luna Llena</em>.
+                    </div>
+                </div>
+
+                <div class="bg-black/38 rounded-xl p-3 border border-sky-400/30 space-y-1.5">
+                    <div class="font-title font-bold text-sky-200 text-xs uppercase tracking-wider mb-1">🗺️ Menús y Atajos</div>
+                    <div class="flex justify-between gap-2"><span>Mapa completo</span><kbd class="kbd-cap">M</kbd></div>
+                    <div class="flex justify-between gap-2"><span>Mochila y Comidas</span><span><kbd class="kbd-cap">B</kbd> / <kbd class="kbd-cap">I</kbd></span></div>
+                    <div class="flex justify-between gap-2"><span>Recetario de Amor</span><kbd class="kbd-cap">C</kbd></div>
+                    <div class="flex justify-between gap-2"><span>Diario de Cartitas</span><kbd class="kbd-cap">J</kbd></div>
+                    <div class="flex justify-between gap-2"><span>Perfil y Talentos</span><span><kbd class="kbd-cap">P</kbd> / <kbd class="kbd-cap">Tab</kbd></span></div>
+                    <div class="flex justify-between gap-2"><span>Guardar rápido / Controles</span><span><kbd class="kbd-cap">G</kbd> / <kbd class="kbd-cap">H</kbd></span></div>
+                    <div class="flex justify-between gap-2"><span>Cerrar ventanas</span><kbd class="kbd-cap">Esc</kbd></div>
+                </div>
+
+                <div class="bg-black/38 rounded-xl p-3 border border-emerald-400/30 space-y-1.5">
+                    <div class="font-title font-bold text-emerald-200 text-xs uppercase tracking-wider mb-1">📱 Pantalla Táctil y Consejos</div>
+                    <p class="text-[11px] text-purple-100/90 leading-relaxed">
+                        • Usa el <strong>joystick izquierdo</strong> para caminar y desliza en el resto de la pantalla para mirar alrededor.
+                    </p>
+                    <p class="text-[11px] text-purple-100/90 leading-relaxed">
+                        • Puedes <strong>tocar directamente</strong> cofres, cristales, braseros, especias y fogones para interactuar.
+                    </p>
+                    <p class="text-[11px] text-amber-200/95 leading-relaxed">
+                        • Recoge <strong>✨ Especias Mágicas</strong> antes de cocinar para crear platillos <strong>Dorados</strong> con bonos extra.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- Modal Selección de Talento al Subir de Nivel -->
     <div id="perk-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/82 backdrop-blur-md p-3">
         <div class="modal-scroll glass-panel max-w-lg w-full p-5 text-center border-amber-300/90">
@@ -466,9 +576,14 @@
                 </div>
             </div>
 
-            <button id="btn-start" class="gold-btn px-10 py-2.5 text-sm sm:text-base w-full sm:w-auto glow-pulse">
-                Comenzar Aventura
-            </button>
+            <div class="flex flex-wrap items-center justify-center gap-2">
+                <button id="btn-start" class="gold-btn px-10 py-2.5 text-sm sm:text-base w-full sm:w-auto glow-pulse">
+                    Comenzar Aventura
+                </button>
+                <button id="btn-start-controls" class="pad-btn px-4 py-2.5 text-xs sm:text-sm font-bold border-sky-300/60 text-sky-100">
+                    🎮 Ver Controles
+                </button>
+            </div>
         </div>
     </div>
 

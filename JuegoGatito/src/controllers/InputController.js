@@ -126,6 +126,18 @@ export class InputController {
       const key = e.key.toLowerCase();
       const wasDown = Boolean(this.keys[key]);
       this.keys[key] = true;
+
+      if (key === 'escape' && !wasDown) {
+        this.callbacks.onEscape?.();
+        return;
+      }
+      if ((key === 'h' || key === '?') && !wasDown) {
+        if (this.callbacks.onToggleControls?.()) {
+          e.preventDefault();
+          return;
+        }
+      }
+
       if (!this.canControl()) return;
 
       if (key === 'e' || e.code === 'Space') {

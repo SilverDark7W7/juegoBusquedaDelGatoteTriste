@@ -12,6 +12,7 @@ export class ExplorationController {
     onTriggerReunion,
     onMeowFx,
     onDashFx,
+    onItemGet,
     onLevelUp,
     onAutoSave,
   }) {
@@ -27,15 +28,22 @@ export class ExplorationController {
     this.onTriggerReunion = onTriggerReunion;
     this.onMeowFx = onMeowFx;
     this.onDashFx = onDashFx;
+    this.onItemGet = onItemGet;
     this.onLevelUp = onLevelUp;
     this.onAutoSave = onAutoSave;
 
     this.nearbyInteractable = null;
     this.lastBiomeKey = null;
+    this.discoveredBiomes = new Set();
     this.velX = 0;
     this.velZ = 0;
     this.turnVel = 0;
     this.biomeTickAccum = 0;
+  }
+
+  resetDiscoveredBiomes() {
+    this.lastBiomeKey = null;
+    this.discoveredBiomes.clear();
   }
 
   resetVelocity() {
@@ -76,6 +84,7 @@ export class ExplorationController {
 
     this.audio.playSfx('dash');
     this.onDashFx?.(this.player.x, this.player.z);
+    this.hud.flashDash?.();
     this.hud.updateActionStatus?.(this.player);
     return true;
   }
@@ -198,13 +207,24 @@ export class ExplorationController {
 
     if (curBiome && curBiome.key !== this.lastBiomeKey) {
       const hadPrev = this.lastBiomeKey !== null;
+      const isNewZone = !this.discoveredBiomes.has(curBiome.key);
       this.lastBiomeKey = curBiome.key;
+      this.discoveredBiomes.add(curBiome.key);
       this.hud.updateStageLabel(
         `Mapa ${this.world.levelNumber}/${this.world.totalLevels} · ${curBiome.label}`,
         curBiome.effect
       );
       if (hadPrev) {
-        this.hud.showToast(`🗺️ ${curBiome.label} · ${curBiome.effect || ''}`);
+        if (isNewZone) {
+          this.audio.playSfx('discovery');
+          this.hud.showAreaBanner?.({
+            eyebrow: `✦ ZONA DESCUBIERTA · REINO ${this.world.levelNumber}/${this.world.totalLevels} ✦`,
+            title: curBiome.label,
+            subtitle: curBiome.effect || '',
+          });
+        } else {
+          this.hud.showToast(`🗺️ ${curBiome.label} · ${curBiome.effect || ''}`);
+        }
       }
     }
 
@@ -302,14 +322,19 @@ export class ExplorationController {
     if (obj.type === 'spice') {
       this.world.markObjectRemoved(obj.id);
       const count = this.player.addSpice(1);
-      this.audio.playSfx('ding');
       this.onAutoSave?.();
-      this.hud.showToast(`✨ ¡Especia Mágica: ${obj.name}! (Tienes ${count} · mejora tu próxima comida)`);
       this.hud.setLog(
-        `✨ Recogiste <strong>${obj.name}</strong>. Al cocinar con especias crearás platillos <strong>Dorados ✨</strong> (+35% curación, limpia silencio y +30% Vínculo).`
+        `✨ Recogiste <strong>${obj.name}</strong>. Al cocinar con especias crearás platillos <strong>Dorados ✨</strong> (+35% curación, purifica silencio y +30% Vínculo).`
       );
       this.nearbyInteractable = null;
       this.hud.setInteractPrompt(null, this.player.hasKey);
+      this.onItemGet?.({
+        badge: '✦ ¡ESPECIA MÁGICA OBTENIDA! ✦',
+        icon: '✨',
+        title: obj.name || 'Especia Lunar',
+        desc: 'Un condimento encantado que brilla bajo la luna. Se usará automáticamente la próxima vez que cocines.',
+        effect: `✨ Tienes ${count} · Crea platillos Dorados (+35% curación y +30% Vínculo)`,
+      });
       return;
     }
 
@@ -354,15 +379,20 @@ export class ExplorationController {
       }
       this.world.markObjectRemoved(obj.id);
       const res = this.player.grantSecretReward();
-      this.audio.playSfx('fanfare');
       this.onAutoSave?.();
-      const lifeText = res.gainedLife ? `¡+1 ❤️ Vida (${res.lives}/${res.maxLives}) y ` : '¡';
-      this.hud.showToast(`💖 ${lifeText}+10 HP Máx, +3 ATQ, +2 PP!`);
+      const lifeText = res.gainedLife ? `+1 ❤️ Vida (${res.lives}/${res.maxLives}), ` : '';
       this.hud.setLog(
         `💖 Abriste el <strong>Cofre Secreto Rúnico</strong>: ${res.gainedLife ? 'recuperaste <strong>+1 ❤️ Vida</strong>, ' : ''}+10 HP Máx, +3 ATQ y +2 PP a todos tus ataques.`
       );
       this.nearbyInteractable = null;
       this.hud.setInteractPrompt(null, this.player.hasKey);
+      this.onItemGet?.({
+        badge: '✦ ¡TESORO SECRETO DESCUBIERTO! ✦',
+        icon: '💖',
+        title: 'Cofre Secreto Rúnico',
+        desc: 'Rompiste el sello antiguo de las piedras rúnicas y despertaste una bendición escondida del corazón.',
+        effect: `${lifeText}+10 HP Máx · +3 ATQ · +2 PP a todo`,
+      });
       return;
     }
 
@@ -400,28 +430,94 @@ export class ExplorationController {
     } else if (obj.type === 'backpack') {
       this.world.markObjectRemoved(obj.id);
       this.player.grantBackpack();
-      this.audio.playSfx('fanfare');
       this.onAutoSave?.();
-      this.hud.showToast('🎒 ¡Encontraste la Mochila! Ahora puedes llevar hasta 10 comidas.');
       this.hud.setLog(
         '🎒 ¡Susana equipó la <strong>Mochila Aventurera</strong>! Tu capacidad de comida subió de 2 a <strong>10 porciones</strong>.'
       );
       this.nearbyInteractable = null;
       this.hud.setInteractPrompt(null, this.player.hasKey);
+      this.onItemGet?.({
+        badge: '✦ ¡EQUIPO ESPECIAL OBTENIDO! ✦',
+        icon: '🎒',
+        title: 'Mochila Aventurera',
+        desc: 'Una mochila acolchada y ligera perfecta para llevar tus platillos favoritos a través de los 10 reinos.',
+        effect: '🎒 Capacidad de comida aumentada de 2 a 10 porciones',
+      });
     } else if (obj.type === 'chest') {
       this.world.markObjectRemoved(obj.id);
       this.player.grantRelic(obj.reward);
-      this.audio.playSfx('chest');
       this.onAutoSave?.();
-      this.hud.showToast(`🎁 ¡Encontraste: ${obj.label}!`);
       this.hud.setLog(`Abriste un cofre y obtuviste: <strong>${obj.label}</strong>.`);
+      this.nearbyInteractable = null;
+      this.hud.setInteractPrompt(null, this.player.hasKey);
+
+      const relicCatalog = {
+        key: {
+          badge: '✦ ¡OBJETO CLAVE OBTENIDO! ✦',
+          icon: '🔑',
+          title: this.world.isFinalLevel ? 'Llave de la Confianza' : `Llave del Reino ${this.world.levelNumber}`,
+          desc: 'Su brillo cálido resuena con la puerta sellada al sureste del laberinto.',
+          effect: '🚪 Ahora puedes abrir la Puerta del Reino',
+        },
+        bow: {
+          badge: '✦ ¡RELIQUIA OBTENIDA! ✦',
+          icon: '🎀',
+          title: 'Moño de Promesa',
+          desc: 'Un lazo rosado tejido con promesas sinceras que protege a Susana de las sombras.',
+          effect: '🛡️ +5 Defensa permanente',
+        },
+        thread: {
+          badge: '✦ ¡RELIQUIA OBTENIDA! ✦',
+          icon: '🧵',
+          title: 'Hilo Rojo del Corazón',
+          desc: 'Un hilo luminoso que vibra hacia tu Gatote y fortalece cada paso y ataque.',
+          effect: '⚔️ +6 Valentía (ATQ) permanente',
+        },
+        elixir: {
+          badge: '✦ ¡TESORO OBTENIDO! ✦',
+          icon: '🧪',
+          title: 'Elixir de Luz Lunar',
+          desc: 'Esencia destellante que renueva el vigor de Susana al instante.',
+          effect: '💗 +15 HP Máx · ⚔️ +4 ATQ',
+        },
+        charm: {
+          badge: '✦ ¡AMULETO OBTENIDO! ✦',
+          icon: '🔮',
+          title: 'Amuleto de Serenidad',
+          desc: 'Guarda la calma de las noches estrelladas para resistir los golpes más duros.',
+          effect: '💗 +20 HP Máx · 🛡️ +4 DEF',
+        },
+        blessing: {
+          badge: '✦ ¡BENDICIÓN OBTENIDA! ✦',
+          icon: '🌟',
+          title: 'Bendición del Santuario',
+          desc: 'Una luz tibia te envuelve por completo y llena tus energías para la batalla final.',
+          effect: '💗 +25 HP · ⚔️ +6 ATQ · 🛡️ +4 DEF · Restaura todo',
+        },
+      };
+      const meta = relicCatalog[obj.reward] || {
+        badge: '✦ ¡TESORO OBTENIDO! ✦',
+        icon: '🎁',
+        title: obj.label,
+        desc: 'Un hallazgo precioso guardado dentro de un cofre antiguo.',
+        effect: '',
+      };
+      this.onItemGet?.(meta);
     } else if (obj.type === 'letter') {
       this.world.markObjectRemoved(obj.id);
       const count = this.player.addLetter(obj.text);
-      this.audio.playSfx('letter');
       this.onAutoSave?.();
-      this.hud.showToast(`💌 Cartita #${count} guardada`);
       this.hud.setLog(`💌 <em>Cartita del Gatote:</em> ${obj.text}`);
+      this.nearbyInteractable = null;
+      this.hud.setInteractPrompt(null, this.player.hasKey);
+      this.onItemGet?.({
+        badge: `✦ CARTITA DEL CORAZÓN #${count}/10 ✦`,
+        icon: '💌',
+        title: 'Recuerdo del Gatote',
+        desc: `<em>${obj.text}</em>`,
+        effect: '📖 Guardada en tu Diario de Cartitas [J]',
+        buttonLabel: '💖 Guardar en el diario',
+      });
     } else if (obj.type === 'fountain') {
       this.player.fullRestore();
       this.audio.playSfx('heal');
