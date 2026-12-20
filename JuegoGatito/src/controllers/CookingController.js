@@ -146,8 +146,8 @@ export class CookingController {
 
   mountChocolatePhase2(snapshot) {
     this.view.renderChocolatePhase2(snapshot, {
-      onStokeFire: () => {
-        const res = this.model.stokeChocolateFire();
+      onStokeFire: (level) => {
+        const res = this.model.stokeChocolateFire(level);
         if (!res) return;
         this.audio.playSfx(res.sfx);
         this.scene3D?.syncCooking3D(res.snapshot, 'fire');
@@ -174,8 +174,8 @@ export class CookingController {
 
   mountChocolatePhase3(snapshot) {
     this.view.renderChocolatePhase3(snapshot, {
-      onStokeFire: () => {
-        const res = this.model.stokeChocolateFire();
+      onStokeFire: (level) => {
+        const res = this.model.stokeChocolateFire(level);
         if (!res) return;
         this.audio.playSfx(res.sfx);
         this.scene3D?.syncCooking3D(res.snapshot, 'fire');
@@ -265,8 +265,8 @@ export class CookingController {
           this.view.updateHuevosPhase3Spots(res.snapshot);
         }
       },
-      onStokePan: () => {
-        const res = this.model.stokePanHeat();
+      onStokePan: (mode) => {
+        const res = this.model.stokePanHeat(mode);
         if (!res) return;
         this.audio.playSfx(res.sfx);
         this.scene3D?.syncCooking3D(res.snapshot, 'fire');

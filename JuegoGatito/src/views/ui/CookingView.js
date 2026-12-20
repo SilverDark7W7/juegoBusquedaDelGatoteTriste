@@ -280,14 +280,20 @@ export class CookingView {
           <span id="choc-foam-pct" class="absolute bottom-1 text-[10px] font-extrabold text-amber-100 bg-black/55 px-2 rounded-full">Espuma ${Math.round(snapshot.state.foam)}%</span>
         </div>
 
-        <div class="flex gap-2">
-          <button id="btn-choc-heat" class="gold-btn px-3.5 py-1.5 text-xs">🔥 Avivar Llama</button>
-          <button id="btn-choc-whisk" class="rose-btn px-3.5 py-1.5 text-xs">🌀 Batir Molinillo</button>
+        <div class="flex flex-wrap items-center justify-center gap-2">
+          <div class="flex items-center gap-1 bg-black/40 p-1 rounded-xl border border-amber-400/35">
+            <button data-flame="low" class="choc-flame-btn pad-btn px-2 py-1 text-[10px] font-bold">❄️ Bajo</button>
+            <button data-flame="medium" class="choc-flame-btn pad-btn px-2.5 py-1 text-[10px] font-bold border-emerald-300/80 text-emerald-200">✨ Ideal</button>
+            <button data-flame="high" class="choc-flame-btn pad-btn px-2 py-1 text-[10px] font-bold">🔥 Alto</button>
+          </div>
+          <button id="btn-choc-whisk" class="rose-btn px-4 py-1.5 text-xs">🌀 Batir Molinillo</button>
         </div>
       </div>
     `;
 
-    this.stageEl.querySelector('#btn-choc-heat').addEventListener('click', onStokeFire);
+    this.stageEl.querySelectorAll('.choc-flame-btn').forEach((btn) => {
+      btn.addEventListener('click', () => onStokeFire(btn.dataset.flame));
+    });
     this.stageEl.querySelector('#btn-choc-whisk').addEventListener('click', () => {
       this.animateMolinillo();
       onWhisk();
@@ -365,8 +371,12 @@ export class CookingView {
           ${cheeseMelted === 0 ? '<span class="text-xs text-amber-200/75">Toca un cubito 🧀 arriba</span>' : ''}
         </div>
 
-        <div class="flex gap-2">
-          <button id="btn-choc-heat" class="gold-btn px-3.5 py-1.5 text-xs">🔥 Avivar Llama</button>
+        <div class="flex flex-wrap items-center justify-center gap-2">
+          <div class="flex items-center gap-1 bg-black/40 p-1 rounded-xl border border-amber-400/35">
+            <button data-flame="low" class="choc-flame-btn pad-btn px-2 py-1 text-[10px] font-bold">❄️ Bajo</button>
+            <button data-flame="medium" class="choc-flame-btn pad-btn px-2.5 py-1 text-[10px] font-bold border-emerald-300/80 text-emerald-200">✨ Ideal</button>
+            <button data-flame="high" class="choc-flame-btn pad-btn px-2 py-1 text-[10px] font-bold">🔥 Alto</button>
+          </div>
           <button id="btn-drop-cheese" class="rose-btn px-4 py-1.5 text-xs">🧀 Sumergir Queso (${cheeseMelted}/${cheeseTarget})</button>
         </div>
       </div>
@@ -377,7 +387,9 @@ export class CookingView {
       this.spawnBurst(pot, ['🧀', '✨', '♨️'], 3);
       onDropCheese();
     };
-    this.stageEl.querySelector('#btn-choc-heat').addEventListener('click', onStokeFire);
+    this.stageEl.querySelectorAll('.choc-flame-btn').forEach((btn) => {
+      btn.addEventListener('click', () => onStokeFire(btn.dataset.flame));
+    });
     this.stageEl.querySelector('#btn-drop-cheese').addEventListener('click', triggerCheese);
     this.stageEl.querySelectorAll('.cheese-cube-btn').forEach((btn) => {
       btn.addEventListener('click', triggerCheese);
@@ -387,7 +399,7 @@ export class CookingView {
 
   updateChocolateLive(snapshot, shakePot = false) {
     this.syncHeader(snapshot);
-    const { heat, foam } = snapshot.state;
+    const { heat, foam, flameLevel = 'medium' } = snapshot.state;
     const maxSweet = snapshot.phase === 3 ? 80 : 78;
     const isCold = heat < 38;
     const isHot = heat > maxSweet;
@@ -401,28 +413,29 @@ export class CookingView {
     if (foamRing) foamRing.style.opacity = `${foam / 100}`;
     if (foamPct) foamPct.textContent = `Espuma ${Math.round(foam)}%`;
 
-    const heatBtn = this.stageEl.querySelector('#btn-choc-heat');
+    this.stageEl.querySelectorAll('.choc-flame-btn').forEach((btn) => {
+      const selected = btn.dataset.flame === flameLevel;
+      btn.classList.toggle('active', selected);
+      btn.classList.toggle('ring-2', selected);
+      btn.classList.toggle('ring-amber-200', selected);
+    });
+
     const actionBtn =
       this.stageEl.querySelector('#btn-drop-cheese') || this.stageEl.querySelector('#btn-choc-whisk');
 
-    if (heatBtn) {
-      heatBtn.classList.toggle('ring-2', isCold);
-      heatBtn.classList.toggle('ring-amber-200', isCold);
-      heatBtn.classList.toggle('animate-pulse', isCold);
-    }
     if (actionBtn) {
       actionBtn.classList.toggle('ring-2', inSweet);
       actionBtn.classList.toggle('ring-emerald-300', inSweet);
     }
 
     if (isCold) {
-      this.setLiveHint('❄️ ¡Fuego muy bajo! Pulsa 🔥 Avivar Llama primero', 'sky');
+      this.setLiveHint('❄️ Fuego bajo · Selecciona ✨ Ideal para mantenerlo estable', 'sky');
     } else if (isHot) {
-      this.setLiveHint('🔥 ¡Muy caliente! Espera un segundo a que baje a la zona verde', 'rose');
+      this.setLiveHint('🔥 Fuego alto · Cambia a ✨ Ideal para evitar que hierva', 'rose');
     } else if (snapshot.phase === 2) {
-      this.setLiveHint('✨ ¡Fuego ideal! Desliza ⇄ sobre la olla o toca 🌀 Batir', 'emerald');
+      this.setLiveHint('✨ ¡Fuego estable! Desliza ⇄ sobre la olla o toca 🌀 Batir', 'emerald');
     } else {
-      this.setLiveHint('✨ ¡FUEGO IDEAL! Toca 🧀 Sumergir Queso ahora', 'emerald');
+      this.setLiveHint('✨ ¡FUEGO ESTABLE! Toca los cubitos 🧀 para derretirlos', 'emerald');
     }
 
     if (shakePot) {
@@ -617,7 +630,10 @@ export class CookingView {
 
         <div class="flex items-center gap-2 w-full max-w-xs justify-between">
           <span class="text-[10px] font-bold text-amber-200">🔥 Sartén: <strong id="pan-heat-val">${Math.round(panHeat)}°</strong></span>
-          <button id="btn-pan-heat" class="gold-btn px-3 py-1 text-xs">🔥 Subir Fuego</button>
+          <div class="flex gap-1">
+            <button data-pan-mode="gentle" class="pan-mode-btn pad-btn px-2.5 py-1 text-[10px] font-bold border-emerald-300/80 text-emerald-200">✨ Suave</button>
+            <button data-pan-mode="fast" class="pan-mode-btn pad-btn px-2.5 py-1 text-[10px] font-bold">🔥 Rápido</button>
+          </div>
         </div>
         <div class="flex gap-3 text-[10px] text-purple-200/90">
           <span>⏳ Cocinando</span>
@@ -649,15 +665,23 @@ export class CookingView {
       { passive: true }
     );
 
-    this.stageEl.querySelector('#btn-pan-heat').addEventListener('click', onStokePan);
+    this.stageEl.querySelectorAll('.pan-mode-btn').forEach((btn) => {
+      btn.addEventListener('click', () => onStokePan(btn.dataset.panMode));
+    });
     this.updateHuevosPhase3Spots(snapshot);
   }
 
   updateHuevosPhase3Spots(snapshot) {
     this.syncHeader(snapshot);
-    const { panSpots, panHeat } = snapshot.state;
+    const { panSpots, panHeat, panMode = 'gentle' } = snapshot.state;
     const heatEl = this.stageEl.querySelector('#pan-heat-val');
     if (heatEl) heatEl.textContent = `${Math.round(panHeat)}°`;
+    this.stageEl.querySelectorAll('.pan-mode-btn').forEach((btn) => {
+      const selected = btn.dataset.panMode === panMode;
+      btn.classList.toggle('active', selected);
+      btn.classList.toggle('ring-2', selected);
+      btn.classList.toggle('ring-amber-200', selected);
+    });
 
     let readyCount = 0;
     let dangerCount = 0;
