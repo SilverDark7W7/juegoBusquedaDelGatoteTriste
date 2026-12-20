@@ -1849,3 +1849,125 @@ body.hud-minimal #hud-quick-controls {
 .toast-anim {
   animation: toastIn 3.4s ease forwards;
 }
+
+/* Menú de Equipamiento de la Gata y etiquetas de Comidas (cómodo y limpio en móvil) */
+.equip-slot-card {
+  border-radius: 13px;
+  padding: 0.5rem 0.55rem;
+  border: 1.5px solid rgba(168, 85, 247, 0.35);
+  background: linear-gradient(160deg, rgba(24, 14, 46, 0.88), rgba(12, 7, 26, 0.94));
+  text-align: left;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.equip-slot-card.is-empty {
+  border-style: dashed;
+  border-color: rgba(168, 85, 247, 0.32);
+  background: rgba(10, 6, 22, 0.52);
+}
+
+.equip-slot-card.is-filled {
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 242, 204, 0.16);
+}
+
+.equip-item-card {
+  border-radius: 13px;
+  padding: 0.6rem 0.7rem;
+  border: 1.5px solid rgba(245, 206, 125, 0.32);
+  background: linear-gradient(160deg, rgba(28, 16, 52, 0.82), rgba(14, 8, 30, 0.9));
+  text-align: left;
+  transition: transform 0.12s ease, border-color 0.15s ease;
+}
+
+.equip-item-card.is-equipped {
+  background: linear-gradient(160deg, rgba(46, 28, 72, 0.9), rgba(20, 12, 40, 0.94));
+  box-shadow: 0 0 16px rgba(253, 224, 71, 0.18);
+}
+
+.equip-item-card.is-locked {
+  opacity: 0.62;
+  border-color: rgba(148, 163, 184, 0.22);
+}
+
+.equip-bonus-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.14rem 0.45rem;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  background: rgba(10, 6, 22, 0.65);
+  border: 1px solid rgba(245, 206, 125, 0.35);
+}
+
+.equip-filter-strip {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  padding-bottom: 0.15rem;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.equip-filter-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.equip-filter-strip .ctrl-filter-btn {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.food-badge-origin {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.08rem 0.4rem;
+  border-radius: 999px;
+  font-size: 9px;
+  font-weight: 800;
+  background: rgba(56, 189, 248, 0.16);
+  border: 1px solid rgba(125, 211, 252, 0.45);
+  color: #e0f2fe;
+}
+
+.food-badge-op {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.08rem 0.42rem;
+  border-radius: 999px;
+  font-size: 9px;
+  font-weight: 900;
+  background: linear-gradient(90deg, rgba(234, 88, 12, 0.48), rgba(225, 29, 72, 0.48));
+  border: 1px solid rgba(253, 186, 116, 0.9);
+  color: #fff7ed;
+}
+
+.food-badge-bal {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.08rem 0.4rem;
+  border-radius: 999px;
+  font-size: 9px;
+  font-weight: 800;
+  background: rgba(16, 185, 129, 0.16);
+  border: 1px solid rgba(110, 231, 183, 0.45);
+  color: #d1fae5;
+}
+
+@media (max-width: 640px), (max-height: 520px) {
+  .equip-slot-card {
+    padding: 0.38rem 0.42rem;
+    border-radius: 10px;
+  }
+
+  .equip-item-card {
+    padding: 0.5rem 0.58rem;
+    border-radius: 11px;
+  }
+
+  .menu-scroll-inner {
+    -webkit-overflow-scrolling: touch;
+  }
+}

@@ -199,6 +199,9 @@ export class InputController {
       } else if (key === 'p' || key === 'tab') {
         e.preventDefault();
         this.callbacks.onToggleStats?.();
+      } else if (key === 'r') {
+        e.preventDefault();
+        this.callbacks.onToggleEquipment?.();
       } else if (key === 'b' || key === 'i') {
         e.preventDefault();
         this.callbacks.onToggleBackpack?.();

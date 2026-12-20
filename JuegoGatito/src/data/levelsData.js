@@ -2,6 +2,7 @@ import { TILE_TYPES } from './mapData.js';
 import { createEnemyInstance } from './enemiesData.js';
 import { getEquipmentForLevel, getMerchantInventory } from './equipmentData.js';
 import { LETTERS_DATA } from './lettersData.js';
+import { RECIPES_DATA } from './recipesData.js';
 
 export const TOTAL_LEVELS = 15;
 
@@ -82,12 +83,9 @@ export const BIOME_META = Object.freeze({
 
 export const BIOME_KEYS = Object.keys(BIOME_META);
 
-const COOKING_TITLES = {
-  chocolate: '☕🧀 Chocolate con Queso',
-  huevos: '🍳 Huevos Revueltos',
-  atun: '🐟🍅 Atún con Tomate',
-  lasana: '🍝 Lasaña Casera',
-};
+const COOKING_TITLES = Object.fromEntries(
+  Object.entries(RECIPES_DATA).map(([k, v]) => [k, `${v.emoji} ${v.name}`])
+);
 
 function mulberry32(seed) {
   let a = seed >>> 0;
@@ -403,7 +401,7 @@ const LEVEL_SPECS = [
       doorEmissive: 0x5c184e,
       portalGlow: 'rgba(130,220,255,0.92)',
     },
-    cookingRecipes: ['chocolate', 'huevos'],
+    cookingRecipes: ['chocolate', 'arepa_queso'],
     bonusChest: { id: 'chest-bow', reward: 'bow', label: '🎀 Moño de Promesa (+5 DEF)' },
     keyLabel: '🔑 Llave del Anochecer',
     enemies: ['celos', 'duda', 'miedo', 'inseguridad', 'ansiedad', 'gata_salvaje'],
@@ -433,7 +431,7 @@ const LEVEL_SPECS = [
       doorEmissive: 0x184e6e,
       portalGlow: 'rgba(120,255,220,0.92)',
     },
-    cookingRecipes: ['atun', 'chocolate'],
+    cookingRecipes: ['pepian', 'tinto_cargado'],
     bonusChest: { id: 'chest-thread', reward: 'thread', label: '🧵 Hilo Rojo del Corazón (+6 ATQ)' },
     keyLabel: '🔑 Llave de la Bruma',
     enemies: ['vacio', 'celos_retrospectivos', 'silencio', 'melancolia', 'susurro', 'gata_celosa', 'gata_sombra'],
@@ -463,7 +461,7 @@ const LEVEL_SPECS = [
       doorEmissive: 0x5c3614,
       portalGlow: 'rgba(255,224,130,0.92)',
     },
-    cookingRecipes: ['huevos', 'atun'],
+    cookingRecipes: ['huevos', 'empanada_aji'],
     bonusChest: { id: 'chest-elixir-3', reward: 'elixir', label: '✨ Esencia de Valentía (+15 HP Máx, +4 ATQ)' },
     keyLabel: '🔑 Llave de la Biblioteca',
     enemies: ['duda', 'nostalgia', 'rutina', 'desconfianza', 'impaciencia', 'olvido', 'miedo_fallar', 'gata_siamesa'],
@@ -493,7 +491,7 @@ const LEVEL_SPECS = [
       doorEmissive: 0x155237,
       portalGlow: 'rgba(130,255,180,0.92)',
     },
-    cookingRecipes: ['lasana'],
+    cookingRecipes: ['kakik_bravo'],
     bonusChest: { id: 'chest-charm-4', reward: 'charm', label: '🛡️ Amuleto del Bosque (+20 HP Máx, +4 DEF)' },
     keyLabel: '🔑 Llave del Bosque',
     enemies: ['celos', 'rabia', 'miedo', 'culpa', 'frialdad', 'tristeza', 'herida_pasado', 'gata_bruja', 'desvelo'],
@@ -523,7 +521,7 @@ const LEVEL_SPECS = [
       doorEmissive: 0x521680,
       portalGlow: 'rgba(230,150,255,0.95)',
     },
-    cookingRecipes: ['chocolate'],
+    cookingRecipes: ['rellenitos'],
     bonusChest: { id: 'chest-elixir-5', reward: 'elixir', label: '💎 Prisma del Corazón (+15 HP Máx, +4 ATQ)' },
     keyLabel: '🔑 Llave de Amatista',
     enemies: ['inseguridad', 'celos_retrospectivos', 'vacio', 'nostalgia', 'comparacion', 'desilusion', 'miedo_fallar', 'gata_reina', 'gata_salvaje', 'sobrepensar'],
@@ -583,7 +581,7 @@ const LEVEL_SPECS = [
       doorEmissive: 0x731d08,
       portalGlow: 'rgba(255,155,85,0.95)',
     },
-    cookingRecipes: ['huevos'],
+    cookingRecipes: ['bandeja_paisa'],
     bonusChest: { id: 'chest-elixir-7', reward: 'elixir', label: '🔥 Chispa Indomable (+15 HP Máx, +4 ATQ)' },
     keyLabel: '🔑 Llave de Ceniza',
     enemies: ['rabia', 'rencor', 'gata_rockera', 'orgullo', 'pesadilla', 'apego_ansioso', 'desvelo', 'desconfianza', 'herida_pasado', 'silencio', 'caos_mental', 'distancia'],
@@ -643,7 +641,7 @@ const LEVEL_SPECS = [
       doorEmissive: 0x352e78,
       portalGlow: 'rgba(255,220,130,0.95)',
     },
-    cookingRecipes: ['atun'],
+    cookingRecipes: ['tamal_guate'],
     bonusChest: { id: 'chest-elixir-9', reward: 'elixir', label: '🌟 Estrella Guía (+15 HP Máx, +4 ATQ)' },
     keyLabel: '🔑 Llave de la Torre',
     enemies: ['orgullo', 'silencio', 'rabia', 'vacio_nocturno', 'temor_silente', 'distancia', 'rutina', 'desconfianza', 'miedo_fallar', 'nostalgia', 'autosabotaje', 'gata_bruja', 'gata_sombra', 'apego_ansioso'],
@@ -673,7 +671,7 @@ const LEVEL_SPECS = [
       doorEmissive: 0x4f2380,
       portalGlow: 'rgba(220,180,255,0.95)',
     },
-    cookingRecipes: ['chocolate'],
+    cookingRecipes: ['tinto_cargado'],
     bonusChest: { id: 'chest-charm-10', reward: 'charm', label: '🪞 Espejo de Verdad (+20 HP Máx, +4 DEF)' },
     keyLabel: '🔑 Llave del Espejo',
     enemies: ['autosabotaje', 'inseguridad', 'duda', 'celos_retrospectivos', 'ansiedad', 'comparacion', 'desilusion', 'vacio', 'nostalgia', 'rutina', 'distancia', 'gata_reina', 'gata_celosa', 'desvelo', 'culpa'],
@@ -703,7 +701,7 @@ const LEVEL_SPECS = [
       doorEmissive: 0x115242,
       portalGlow: 'rgba(110,255,215,0.95)',
     },
-    cookingRecipes: ['huevos'],
+    cookingRecipes: ['pepian'],
     bonusChest: { id: 'chest-elixir-11', reward: 'elixir', label: '🌿 Savia Lunar (+15 HP Máx, +4 ATQ)' },
     keyLabel: '🔑 Llave de la Selva',
     enemies: ['nostalgia', 'celos_retrospectivos', 'herida_pasado', 'melancolia', 'tristeza', 'olvido', 'abandono', 'vacio', 'silencio', 'desvelo', 'apego_ansioso', 'gata_fantasma', 'gata_siamesa', 'rutina', 'sobrepensar', 'distancia'],
@@ -733,7 +731,7 @@ const LEVEL_SPECS = [
       doorEmissive: 0x581c87,
       portalGlow: 'rgba(216,180,254,0.95)',
     },
-    cookingRecipes: ['atun'],
+    cookingRecipes: ['kakik_bravo'],
     bonusChest: { id: 'chest-charm-12', reward: 'charm', label: '🔮 Coraza de Cuarzo (+20 HP Máx, +4 DEF)' },
     keyLabel: '🔑 Llave del Abismo',
     enemies: ['miedo_fallar', 'frialdad', 'pesadilla', 'susurro', 'sobrepensar', 'desconfianza', 'distancia', 'silencio', 'culpa', 'rencor', 'rabia', 'orgullo', 'autosabotaje', 'gata_pirata', 'gata_bruja', 'apego_ansioso', 'temor_silente'],
@@ -763,7 +761,7 @@ const LEVEL_SPECS = [
       doorEmissive: 0x7c2d12,
       portalGlow: 'rgba(251,146,60,0.95)',
     },
-    cookingRecipes: ['lasana'],
+    cookingRecipes: ['bandeja_paisa'],
     bonusChest: { id: 'chest-elixir-13', reward: 'elixir', label: '🔥 Llama Eterna (+15 HP Máx, +4 ATQ)' },
     keyLabel: '🔑 Llave de la Forja',
     enemies: ['rabia', 'rencor', 'orgullo_herido', 'enojo_sordo', 'egoismo', 'impaciencia', 'herida_pasado', 'autosabotaje', 'gata_rockera', 'gata_salvaje', 'vacio_nocturno', 'silencio', 'desvelo', 'desconfianza', 'distancia', 'rutina', 'nostalgia', 'caos_mental'],
@@ -793,7 +791,7 @@ const LEVEL_SPECS = [
       doorEmissive: 0x3b0764,
       portalGlow: 'rgba(196,181,253,0.95)',
     },
-    cookingRecipes: ['chocolate'],
+    cookingRecipes: ['tamal_guate'],
     bonusChest: { id: 'chest-charm-14', reward: 'charm', label: '🌙 Manto del Eclipse (+20 HP Máx, +4 DEF)' },
     keyLabel: '🔑 Llave del Eclipse',
     enemies: ['apego_ansioso', 'distancia', 'vacio_nocturno', 'abandono', 'pesadilla', 'frialdad', 'comparacion', 'desilusion', 'autosabotaje', 'miedo_fallar', 'temor_silente', 'caos_mental', 'gata_sombra', 'gata_fantasma', 'gata_reina', 'desvelo', 'rutina', 'nostalgia', 'sobrepensar'],

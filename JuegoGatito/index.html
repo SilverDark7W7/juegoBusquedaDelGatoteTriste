@@ -156,7 +156,7 @@
                 <div class="hud-mobile-extra flex items-center justify-between text-[11px] pt-1.5 border-t border-amber-400/25">
                     <div class="flex items-center gap-1.5 font-semibold">
                         <span title="Comidas en cesta/mochila"><span id="ui-bag-icon">🧺</span><strong id="ui-food-count" class="ml-0.5 text-amber-200">0</strong>/<span id="ui-food-cap">2</span></span>
-                        <span title="Platillos descubiertos">🍳<strong id="ui-recipes" class="ml-0.5 text-amber-200">0</strong>/4</span>
+                        <span title="Platillos descubiertos">🍳<strong id="ui-recipes" class="ml-0.5 text-amber-200">0</strong>/<span id="ui-recipes-total">12</span></span>
                         <span title="Especias Mágicas para platillos Dorados">✨<strong id="ui-spices" class="ml-0.5 text-yellow-200">0</strong></span>
                         <span title="Cartitas del Corazón">💌<strong id="ui-letters" class="ml-0.5 text-pink-200">0</strong>/15</span>
                     </div>
@@ -183,6 +183,7 @@
                     <!-- Cajón colapsable de menús y utilidades -->
                     <div id="hud-toolbar-drawer" class="hud-hideable hud-toolbar flex flex-col items-end gap-1.5 max-w-[400px]">
                         <div class="hud-dock-strip">
+                            <button id="btn-equipment" title="Equipamiento de Susana (R)" class="pad-btn px-2 py-1 text-[10px] sm:text-[11px] font-bold border-amber-300/75 text-amber-100 inline-flex items-center gap-1"><i data-lucide="swords" class="game-icon w-3.5 h-3.5 text-amber-300"></i><span>Equipo</span></button>
                             <button id="btn-backpack" title="Mochila (B)" class="pad-btn px-2 py-1 text-[10px] sm:text-[11px] font-bold border-pink-300/65 inline-flex items-center gap-1"><i data-lucide="backpack" class="game-icon w-3.5 h-3.5 text-pink-300"></i><span>0/2</span></button>
                             <button id="btn-cookbook" title="Recetas (C)" class="pad-btn px-2 py-1 text-[10px] sm:text-[11px] font-bold inline-flex items-center gap-1"><i data-lucide="utensils" class="game-icon w-3.5 h-3.5 text-amber-300"></i><span>Recetas</span></button>
                             <button id="btn-journal" title="Cartitas (J)" class="pad-btn px-2 py-1 text-[10px] sm:text-[11px] font-bold inline-flex items-center gap-1"><i data-lucide="mail" class="game-icon w-3.5 h-3.5 text-pink-300"></i><span>Cartitas</span></button>
@@ -503,6 +504,7 @@
 
             <nav class="menu-nav-strip" data-menu-nav>
                 <button type="button" data-menu-tab="stats" class="menu-nav-btn">🐾 Perfil <span class="menu-nav-key">P</span></button>
+                <button type="button" data-menu-tab="equipment" class="menu-nav-btn">⚔️ Equipo <span class="menu-nav-key">R</span></button>
                 <button type="button" data-menu-tab="backpack" class="menu-nav-btn">🎒 Mochila <span class="menu-nav-key">B</span></button>
                 <button type="button" data-menu-tab="cookbook" class="menu-nav-btn">🍳 Recetas <span class="menu-nav-key">C</span></button>
                 <button type="button" data-menu-tab="journal" class="menu-nav-btn">💌 Cartitas <span class="menu-nav-key">J</span></button>
@@ -565,6 +567,7 @@
 
             <nav class="menu-nav-strip" data-menu-nav>
                 <button type="button" data-menu-tab="stats" class="menu-nav-btn is-active">🐾 Perfil <span class="menu-nav-key">P</span></button>
+                <button type="button" data-menu-tab="equipment" class="menu-nav-btn">⚔️ Equipo <span class="menu-nav-key">R</span></button>
                 <button type="button" data-menu-tab="backpack" class="menu-nav-btn">🎒 Mochila <span class="menu-nav-key">B</span></button>
                 <button type="button" data-menu-tab="cookbook" class="menu-nav-btn">🍳 Recetas <span class="menu-nav-key">C</span></button>
                 <button type="button" data-menu-tab="journal" class="menu-nav-btn">💌 Cartitas <span class="menu-nav-key">J</span></button>
@@ -574,6 +577,35 @@
             </nav>
 
             <div id="stats-modal-content" class="space-y-3 text-xs text-purple-100"></div>
+        </div>
+    </div>
+
+    <!-- Modal Equipamiento de la Gata (Armas, Armaduras y Accesorios 3D) -->
+    <div id="equipment-modal" data-closable-backdrop class="modal-backdrop fixed inset-0 z-30 hidden items-center justify-center p-2.5 sm:p-3">
+        <div class="modal-scroll glass-panel rpg-modal-card modal-animate w-full max-w-2xl p-3.5 sm:p-6">
+            <div class="menu-header">
+                <div class="flex items-center gap-2.5 text-left min-w-0">
+                    <div class="menu-header-icon">⚔️</div>
+                    <div class="min-w-0">
+                        <h3 class="font-title text-base sm:text-lg text-amber-200 font-bold truncate">Equipamiento de Susana</h3>
+                        <p id="equipment-progress-text" class="text-[11px] text-pink-200/85 truncate">Armas, armaduras y accesorios visibles en 3D</p>
+                    </div>
+                </div>
+                <button id="btn-close-equipment" class="menu-close-btn">✕ <span class="hidden sm:inline text-[10px] opacity-75">[Esc]</span></button>
+            </div>
+
+            <nav class="menu-nav-strip" data-menu-nav>
+                <button type="button" data-menu-tab="stats" class="menu-nav-btn">🐾 Perfil <span class="menu-nav-key">P</span></button>
+                <button type="button" data-menu-tab="equipment" class="menu-nav-btn is-active">⚔️ Equipo <span class="menu-nav-key">R</span></button>
+                <button type="button" data-menu-tab="backpack" class="menu-nav-btn">🎒 Mochila <span class="menu-nav-key">B</span></button>
+                <button type="button" data-menu-tab="cookbook" class="menu-nav-btn">🍳 Recetas <span class="menu-nav-key">C</span></button>
+                <button type="button" data-menu-tab="journal" class="menu-nav-btn">💌 Cartitas <span class="menu-nav-key">J</span></button>
+                <button type="button" data-menu-tab="bestiary" class="menu-nav-btn">📖 Bestiario</button>
+                <button type="button" data-menu-tab="map" class="menu-nav-btn">🗺️ Mapa <span class="menu-nav-key">M</span></button>
+                <button type="button" data-menu-tab="controls" class="menu-nav-btn">🎮 Guía <span class="menu-nav-key">H</span></button>
+            </nav>
+
+            <div id="equipment-modal-content" class="space-y-3 text-xs text-purple-100"></div>
         </div>
     </div>
 
@@ -593,6 +625,7 @@
 
             <nav class="menu-nav-strip" data-menu-nav>
                 <button type="button" data-menu-tab="stats" class="menu-nav-btn">🐾 Perfil <span class="menu-nav-key">P</span></button>
+                <button type="button" data-menu-tab="equipment" class="menu-nav-btn">⚔️ Equipo <span class="menu-nav-key">R</span></button>
                 <button type="button" data-menu-tab="backpack" class="menu-nav-btn is-active">🎒 Mochila <span class="menu-nav-key">B</span></button>
                 <button type="button" data-menu-tab="cookbook" class="menu-nav-btn">🍳 Recetas <span class="menu-nav-key">C</span></button>
                 <button type="button" data-menu-tab="journal" class="menu-nav-btn">💌 Cartitas <span class="menu-nav-key">J</span></button>
@@ -613,7 +646,7 @@
                     <div class="menu-header-icon">🍳</div>
                     <div>
                         <h3 class="font-title text-base sm:text-lg text-amber-200 font-bold">Recetario de Susana</h3>
-                        <p id="cookbook-progress-text" class="text-[11px] text-pink-200/85">0 de 4 platillos descubiertos</p>
+                        <p id="cookbook-progress-text" class="text-[11px] text-pink-200/85">0 de 12 platillos descubiertos</p>
                     </div>
                 </div>
                 <button id="btn-close-cookbook" class="menu-close-btn">✕ <span class="hidden sm:inline text-[10px] opacity-75">[Esc]</span></button>
@@ -621,6 +654,7 @@
 
             <nav class="menu-nav-strip" data-menu-nav>
                 <button type="button" data-menu-tab="stats" class="menu-nav-btn">🐾 Perfil <span class="menu-nav-key">P</span></button>
+                <button type="button" data-menu-tab="equipment" class="menu-nav-btn">⚔️ Equipo <span class="menu-nav-key">R</span></button>
                 <button type="button" data-menu-tab="backpack" class="menu-nav-btn">🎒 Mochila <span class="menu-nav-key">B</span></button>
                 <button type="button" data-menu-tab="cookbook" class="menu-nav-btn is-active">🍳 Recetas <span class="menu-nav-key">C</span></button>
                 <button type="button" data-menu-tab="journal" class="menu-nav-btn">💌 Cartitas <span class="menu-nav-key">J</span></button>
@@ -629,8 +663,17 @@
                 <button type="button" data-menu-tab="controls" class="menu-nav-btn">🎮 Guía <span class="menu-nav-key">H</span></button>
             </nav>
 
-            <div class="bar-bg h-2 mb-3">
+            <div class="bar-bg h-2 mb-2.5">
                 <div id="cookbook-progress-bar" class="h-full bg-gradient-to-r from-amber-500 via-orange-400 to-yellow-200 transition-all duration-300" style="width:0%"></div>
+            </div>
+
+            <!-- Filtros cómodos para móvil (🇨🇴 Colombia · 🇬🇹 Guatemala · 🔥 Rotas · ⚖️ Equilibradas) -->
+            <div id="cookbook-filters" class="equip-filter-strip mb-2.5">
+                <button type="button" data-cook-filter="all" class="ctrl-filter-btn is-active">✨ Todas</button>
+                <button type="button" data-cook-filter="colombia" class="ctrl-filter-btn">🇨🇴 Colombia</button>
+                <button type="button" data-cook-filter="guatemala" class="ctrl-filter-btn">🇬🇹 Guatemala</button>
+                <button type="button" data-cook-filter="overpowered" class="ctrl-filter-btn">🔥 Rotas</button>
+                <button type="button" data-cook-filter="balanced" class="ctrl-filter-btn">⚖️ Equilibradas</button>
             </div>
 
             <div id="cookbook-list" class="menu-scroll-inner space-y-2.5 text-xs sm:text-sm text-purple-100/95 max-h-[52dvh] overflow-y-auto pr-1"></div>
@@ -653,6 +696,7 @@
 
             <nav class="menu-nav-strip" data-menu-nav>
                 <button type="button" data-menu-tab="stats" class="menu-nav-btn">🐾 Perfil <span class="menu-nav-key">P</span></button>
+                <button type="button" data-menu-tab="equipment" class="menu-nav-btn">⚔️ Equipo <span class="menu-nav-key">R</span></button>
                 <button type="button" data-menu-tab="backpack" class="menu-nav-btn">🎒 Mochila <span class="menu-nav-key">B</span></button>
                 <button type="button" data-menu-tab="cookbook" class="menu-nav-btn">🍳 Recetas <span class="menu-nav-key">C</span></button>
                 <button type="button" data-menu-tab="journal" class="menu-nav-btn is-active">💌 Cartitas <span class="menu-nav-key">J</span></button>
@@ -685,6 +729,7 @@
 
             <nav class="menu-nav-strip" data-menu-nav>
                 <button type="button" data-menu-tab="stats" class="menu-nav-btn">🐾 Perfil <span class="menu-nav-key">P</span></button>
+                <button type="button" data-menu-tab="equipment" class="menu-nav-btn">⚔️ Equipo <span class="menu-nav-key">R</span></button>
                 <button type="button" data-menu-tab="backpack" class="menu-nav-btn">🎒 Mochila <span class="menu-nav-key">B</span></button>
                 <button type="button" data-menu-tab="cookbook" class="menu-nav-btn">🍳 Recetas <span class="menu-nav-key">C</span></button>
                 <button type="button" data-menu-tab="journal" class="menu-nav-btn">💌 Cartitas <span class="menu-nav-key">J</span></button>
@@ -886,6 +931,7 @@
 
             <nav class="menu-nav-strip" data-menu-nav>
                 <button type="button" data-menu-tab="stats" class="menu-nav-btn">🐾 Perfil <span class="menu-nav-key">P</span></button>
+                <button type="button" data-menu-tab="equipment" class="menu-nav-btn">⚔️ Equipo <span class="menu-nav-key">R</span></button>
                 <button type="button" data-menu-tab="backpack" class="menu-nav-btn">🎒 Mochila <span class="menu-nav-key">B</span></button>
                 <button type="button" data-menu-tab="cookbook" class="menu-nav-btn">🍳 Recetas <span class="menu-nav-key">C</span></button>
                 <button type="button" data-menu-tab="journal" class="menu-nav-btn">💌 Cartitas <span class="menu-nav-key">J</span></button>
@@ -932,6 +978,7 @@
                 <div data-ctrl-card="menus" class="menu-surface p-3.5 border-sky-400/35 space-y-2">
                     <div class="font-title font-bold text-sky-200 text-xs uppercase tracking-wider pb-1 border-b border-sky-400/20">🗺️ Menús y Atajos</div>
                     <div class="flex justify-between items-center gap-2"><span>Mapa completo</span><kbd class="kbd-cap">M</kbd></div>
+                    <div class="flex justify-between items-center gap-2"><span>Equipamiento de Susana</span><kbd class="kbd-cap">R</kbd></div>
                     <div class="flex justify-between items-center gap-2"><span>Mochila y Comidas</span><span><kbd class="kbd-cap">B</kbd> / <kbd class="kbd-cap">I</kbd></span></div>
                     <div class="flex justify-between items-center gap-2"><span>Recetario de Amor</span><kbd class="kbd-cap">C</kbd></div>
                     <div class="flex justify-between items-center gap-2"><span>Diario de Cartitas</span><kbd class="kbd-cap">J</kbd></div>

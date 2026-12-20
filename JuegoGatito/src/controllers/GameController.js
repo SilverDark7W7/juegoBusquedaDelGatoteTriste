@@ -62,6 +62,7 @@ export class GameController {
         onToggleCamera: () => this.exploration.toggleCamera(),
         onToggleMap: () => this.toggleBigMap(),
         onToggleStats: () => this.toggleStats(),
+        onToggleEquipment: () => this.toggleEquipment(),
         onToggleBackpack: () => this.toggleBackpack(),
         onToggleJournal: () => {
           this.input.exitPointerLock();
@@ -112,7 +113,7 @@ export class GameController {
       },
       onRecipeCooked: (result) => {
         if (result?.madeGolden) this.unlockAchievement('golden_chef');
-        if (this.player.getCookedCount() >= 4) this.unlockAchievement('master_cookbook');
+        if (this.player.getCookedCount() >= 6) this.unlockAchievement('master_cookbook');
       },
       onAutoSave: () => this.saveGame({ silent: true }),
     });
@@ -227,7 +228,7 @@ export class GameController {
       if (this.gameState.isStarted) {
         if (this.player.hasBackpack) this.unlockAchievement('backpack_hero');
         if (this.player.letters.length >= 10) this.unlockAchievement('letter_collector');
-        if (this.player.getCookedCount() >= 4) this.unlockAchievement('master_cookbook');
+        if (this.player.getCookedCount() >= 6) this.unlockAchievement('master_cookbook');
       }
     });
     this.bus.on('game:phaseChanged', () => {
@@ -556,6 +557,14 @@ export class GameController {
 
     document.getElementById('btn-close-stats')?.addEventListener('click', () => {
       this.toggleStats();
+    });
+
+    document.getElementById('btn-equipment')?.addEventListener('click', () => {
+      this.toggleEquipment();
+    });
+
+    document.getElementById('btn-close-equipment')?.addEventListener('click', () => {
+      this.toggleEquipment();
     });
 
     document.getElementById('btn-backpack')?.addEventListener('click', () => {
@@ -1036,6 +1045,9 @@ export class GameController {
       case 'stats':
         this.toggleStats();
         break;
+      case 'equipment':
+        this.toggleEquipment();
+        break;
       case 'backpack':
         this.toggleBackpack();
         break;
@@ -1352,21 +1364,56 @@ export class GameController {
     this.modals.toggleBigMap(this.world, this.player, this.gameState, this.minimap);
   }
 
+  toggleEquipment() {
+    if (!this.gameState.isStarted) return;
+    this.input.exitPointerLock();
+    this.modals.toggleEquipment(this.player, {
+      onEquip: (itemId) => {
+        const res = this.player.equipItem(itemId);
+        if (!res?.item) return;
+        const rm = RARITY_META[res.item.rarity] || RARITY_META.common;
+        const stats = formatEquipmentStats(res.item);
+        this.scene3D.syncSusanaEquipment?.(this.player.equipped);
+        this.scene3D.spawnMagicBurst3D(this.player.x, 1.1, this.player.z, rm.glowHex, 18);
+        this.audio.playSfx('chest');
+        this.hud.showToast(`⚔️ Equipaste [${rm.label}] ${res.item.name} (${stats})`);
+        this.hud.setLog(`Susana equipó <strong>[${rm.label}] ${res.item.name}</strong> (${stats}).`);
+        this.saveGame({ silent: true });
+      },
+      onUnequip: (slot) => {
+        const res = this.player.unequipSlot(slot);
+        if (!res?.changed || !res.item) return;
+        this.scene3D.syncSusanaEquipment?.(this.player.equipped);
+        this.audio.playSfx('pop');
+        this.hud.showToast(`🎒 Guardaste ${res.item.name} en tu colección.`);
+        this.saveGame({ silent: true });
+      },
+    });
+  }
+
+  _consumeFoodWithFeedback(foodKey) {
+    const eaten = this.player.consumeFood(foodKey);
+    if (!eaten) return;
+    this.audio.playSfx('heal');
+    const extras = [];
+    if (eaten.curedPoison) extras.push('🌿 Veneno curado');
+    if (eaten.hpPaid > 0) extras.push(`⚠️ -${eaten.hpPaid} HP`);
+    if (eaten.mpPaid > 0) extras.push(`⚠️ -${eaten.mpPaid} MP`);
+    const extraNote = extras.length ? ` · ${extras.join(' ')}` : '';
+    this.hud.showToast(`${eaten.emoji} Comiste ${eaten.name} (${eaten.shortEffect})${extraNote}`);
+    if (eaten.becameConstipated) {
+      this.audio.playSfx('tummyRumble');
+      this.hud.showToast('😖🚽 ¡Comiste demasiado! Estás estreñida (-50% velocidad). Busca el Arenero 🪣.');
+      this.hud.setLog('😖 Susana comió de más y quedó <strong>estreñida</strong>. Camina más lento hasta encontrar el <strong>Arenero 🪣</strong> del mapa.');
+    }
+    this.saveGame({ silent: true });
+  }
+
   toggleStats() {
     if (!this.gameState.isStarted) return;
     this.input.exitPointerLock();
     this.modals.toggleStats(this.player, this.world, (foodKey) => {
-      const eaten = this.player.consumeFood(foodKey);
-      if (eaten) {
-        this.audio.playSfx('heal');
-        this.hud.showToast(`${eaten.emoji} Comiste ${eaten.name} (${eaten.shortEffect})`);
-        if (eaten.becameConstipated) {
-          this.audio.playSfx('tummyRumble');
-          this.hud.showToast('😖🚽 ¡Comiste demasiado! Estás estreñida (-50% velocidad). Busca el Arenero 🪣.');
-          this.hud.setLog('😖 Susana comió de más y quedó <strong>estreñida</strong>. Camina más lento hasta encontrar el <strong>Arenero 🪣</strong> del mapa.');
-        }
-        this.saveGame({ silent: true });
-      }
+      this._consumeFoodWithFeedback(foodKey);
     });
   }
 
@@ -1374,17 +1421,7 @@ export class GameController {
     if (!this.gameState.isStarted) return;
     this.input.exitPointerLock();
     this.modals.toggleBackpack(this.player, (foodKey) => {
-      const eaten = this.player.consumeFood(foodKey);
-      if (eaten) {
-        this.audio.playSfx('heal');
-        this.hud.showToast(`${eaten.emoji} Comiste ${eaten.name} (${eaten.shortEffect})`);
-        if (eaten.becameConstipated) {
-          this.audio.playSfx('tummyRumble');
-          this.hud.showToast('😖🚽 ¡Comiste demasiado! Estás estreñida (-50% velocidad). Busca el Arenero 🪣.');
-          this.hud.setLog('😖 Susana comió de más y quedó <strong>estreñida</strong>. Camina más lento hasta encontrar el <strong>Arenero 🪣</strong> del mapa.');
-        }
-        this.saveGame({ silent: true });
-      }
+      this._consumeFoodWithFeedback(foodKey);
     });
   }
 

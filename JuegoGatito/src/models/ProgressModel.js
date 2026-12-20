@@ -35,7 +35,7 @@ export const ACHIEVEMENTS_DATA = Object.freeze([
     id: 'master_cookbook',
     emoji: '🍳',
     title: 'Sabores del Corazón',
-    desc: 'Descubre los 4 platillos del Recetario de Susana.',
+    desc: 'Descubre al menos 6 platillos del Recetario de Susana.',
   },
   {
     id: 'backpack_hero',

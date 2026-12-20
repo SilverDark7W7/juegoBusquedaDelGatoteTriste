@@ -1,5 +1,6 @@
 import { SUSANA_PORTRAIT_SVG } from './PortraitsSvg.js';
 import { iconTag, refreshGameIcons } from './GameIcons.js';
+import { RECIPE_KEYS } from '../../data/recipesData.js';
 
 export class HudView {
   constructor() {
@@ -36,6 +37,8 @@ export class HudView {
     this.foodCountEl = document.getElementById('ui-food-count');
     this.foodCapEl = document.getElementById('ui-food-cap');
     this.recipesEl = document.getElementById('ui-recipes');
+    this.recipesTotalEl = document.getElementById('ui-recipes-total');
+    if (this.recipesTotalEl) this.recipesTotalEl.textContent = String(RECIPE_KEYS.length);
     this.lettersEl = document.getElementById('ui-letters');
     this.compassEl = document.getElementById('ui-compass');
 

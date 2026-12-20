@@ -37,6 +37,7 @@ export class CookingScene3D {
     this.activeBursts = [];
     this.steamParticles = null;
     this.burnerFlame = null;
+    this.burnerFlameMats = null;
     this.burnerLight = null;
     this.props = {};
 
@@ -229,12 +230,15 @@ export class CookingScene3D {
       const ang = (i / 6) * Math.PI * 2;
       const f = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.28, 6), outerFlameMat);
       f.position.set(Math.cos(ang) * 0.28, 0.12, Math.sin(ang) * 0.28);
+      f.userData.skipToon = true;
       flameGroup.add(f);
     }
     const centerFlame = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.34, 8), innerFlameMat);
     centerFlame.position.y = 0.16;
+    centerFlame.userData.skipToon = true;
     flameGroup.add(centerFlame);
     this.burnerFlame = flameGroup;
+    this.burnerFlameMats = { outer: outerFlameMat, inner: innerFlameMat };
     this.scene.add(flameGroup);
 
     // Partículas de vapor cálido sobre el mesón
@@ -309,7 +313,7 @@ export class CookingScene3D {
   }
 
   startRecipe(snapshot) {
-    this.activeRecipe = snapshot.recipeKey;
+    this.activeRecipe = snapshot.template || snapshot.recipeKey;
     this.snapshot = snapshot;
     this.completed = false;
     this.clearRecipeProps();
@@ -755,9 +759,10 @@ export class CookingScene3D {
       this.spawnActionFx(actionKind);
     }
 
-    const { recipeKey, phase, state } = snapshot;
+    const { phase, state } = snapshot;
+    const tpl = snapshot.template || snapshot.recipeKey;
 
-    if (recipeKey === 'chocolate' && this.props.liquid) {
+    if (tpl === 'chocolate' && this.props.liquid) {
       const barsCount = state.barsAdded.filter(Boolean).length;
       this.props.bars.forEach((b, idx) => {
         b.visible = !state.barsAdded[idx];
@@ -779,9 +784,10 @@ export class CookingScene3D {
         c.visible = idx < state.cheeseMelted;
       });
 
-      const heatScale = phase >= 2 ? 0.35 + (state.heat / 100) * 1.15 : 0.45;
-      this.setBurnerIntensity(heatScale);
-    } else if (recipeKey === 'huevos' && this.props.bowlGroup) {
+      const flameBonus = state.flameLevel === 'high' ? 0.35 : state.flameLevel === 'low' ? -0.22 : 0;
+      const heatScale = phase >= 2 ? Math.max(0.28, 0.4 + (state.heat / 100) * 1.05 + flameBonus) : 0.45;
+      this.setBurnerIntensity(heatScale, phase >= 2 ? state.flameLevel : 'medium');
+    } else if (tpl === 'huevos' && this.props.bowlGroup) {
       const inSkillet = phase === 3 || this.completed;
       this.props.bowlGroup.visible = !inSkillet;
       this.props.skilletGroup.visible = inSkillet;
@@ -810,11 +816,12 @@ export class CookingScene3D {
           item.mat.color.setHex(hex);
           item.mesh.scale.set(1.15, spot.folded ? 0.95 : 0.65, 1.15);
         });
-        this.setBurnerIntensity(0.4 + (state.panHeat / 100) * 1.1);
+        const panFlameMode = state.panMode === 'fast' ? 'high' : state.panMode === 'low' ? 'low' : 'medium';
+        this.setBurnerIntensity(0.35 + (state.panHeat / 100) * 1.15, panFlameMode);
       } else {
         this.setBurnerIntensity(0.25);
       }
-    } else if (recipeKey === 'atun' && this.props.boardGroup) {
+    } else if (tpl === 'atun' && this.props.boardGroup) {
       this.props.boardGroup.visible = phase === 1;
       this.props.canGroup.visible = phase === 2;
       this.props.panGroup.visible = phase === 3 || this.completed;
@@ -838,7 +845,7 @@ export class CookingScene3D {
       } else {
         this.setBurnerIntensity(0.95);
       }
-    } else if (recipeKey === 'lasana' && this.props.dishGroup) {
+    } else if (tpl === 'lasana' && this.props.dishGroup) {
       this.props.layersMeshes.forEach((m, idx) => {
         m.visible = idx < state.layers.length;
       });
@@ -851,10 +858,10 @@ export class CookingScene3D {
       if (phase === 3 && !this.completed) {
         this.props.dishGroup.position.set(0, 1.56, -0.1);
         const b = state.bake;
-        const hex = b < 45 ? 0xfff3c4 : b < 62 ? 0xf6c86e : b <= 86 ? 0xe5922b : 0x6e2c14;
+        const hex = b < 45 ? 0xfff3c4 : b < 64 ? 0xf6c86e : b <= 86 ? 0xe5922b : 0x6e2c14;
         this.props.gratinTopMat.color.setHex(hex);
         this.props.ovenInterior.material.emissiveIntensity = state.ovenHigh ? 0.95 : 0.45;
-        this.setBurnerIntensity(0.15);
+        this.setBurnerIntensity(0.15, 'low');
       } else {
         this.props.dishGroup.position.set(0, 1.34, 0.22);
         this.setBurnerIntensity(0.2);
@@ -862,13 +869,26 @@ export class CookingScene3D {
     }
   }
 
-  setBurnerIntensity(scale) {
+  setBurnerIntensity(scale, mode = 'medium') {
     if (this.burnerFlame) {
       this.burnerFlame.visible = scale > 0.2;
-      this.burnerFlame.scale.set(1, Math.max(0.3, scale), 1);
+      this.burnerFlame.scale.set(1, Math.max(0.28, scale), 1);
+    }
+    if (this.burnerFlameMats) {
+      if (mode === 'low') {
+        this.burnerFlameMats.outer.color.setHex(0x4ea8ff);
+        this.burnerFlameMats.inner.color.setHex(0xb8e6ff);
+      } else if (mode === 'high') {
+        this.burnerFlameMats.outer.color.setHex(0xff4d1a);
+        this.burnerFlameMats.inner.color.setHex(0xfff07a);
+      } else {
+        this.burnerFlameMats.outer.color.setHex(0xff842b);
+        this.burnerFlameMats.inner.color.setHex(0xffe066);
+      }
     }
     if (this.burnerLight) {
-      this.burnerLight.intensity = 0.6 + scale * 1.1;
+      this.burnerLight.intensity = 0.55 + scale * 1.15;
+      this.burnerLight.color.setHex(mode === 'low' ? 0x6ebaff : mode === 'high' ? 0xff5a22 : 0xff7e2b);
     }
   }
 

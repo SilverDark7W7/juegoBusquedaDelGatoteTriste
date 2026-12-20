@@ -129,9 +129,14 @@ export class CombatModel {
     this.bossShieldCharges = 0;
     this.ambushTriggered = false;
     this.susanaAtkBuffTurns = 0;
+    this.susanaAtkBuffMult = 1.45;
     this.susanaDefBuffTurns = 0;
+    this.susanaDefBuffMult = 0.58;
     this.susanaCritBuffTurns = 0;
+    this.susanaCritBuffBonus = 0.35;
     this.susanaSilencedTurns = 0;
+    this.susanaFragileTurns = 0;
+    this.susanaAtkDebuffTurns = 0;
   }
 
   get isActive() {
@@ -158,9 +163,14 @@ export class CombatModel {
     this.bossShieldCharges = 0;
     this.ambushTriggered = Boolean(ambush);
     this.susanaAtkBuffTurns = 0;
+    this.susanaAtkBuffMult = 1.45;
     this.susanaDefBuffTurns = 0;
+    this.susanaDefBuffMult = 0.58;
     this.susanaCritBuffTurns = 0;
+    this.susanaCritBuffBonus = 0.35;
     this.susanaSilencedTurns = 0;
+    this.susanaFragileTurns = 0;
+    this.susanaAtkDebuffTurns = 0;
 
     let ambushDmg = 0;
     if (ambush && this.enemy && !this.enemy.isBoss) {
@@ -234,7 +244,9 @@ export class CombatModel {
     const powerPct = move.powerPct ?? 100;
     const accuracy = move.accuracy ?? 100;
     const atkStat = player.getEffectiveAtk ? player.getEffectiveAtk() : player.atk;
-    const atkMult = this.susanaAtkBuffTurns > 0 ? 1.45 : 1.0;
+    const atkMult =
+      (this.susanaAtkBuffTurns > 0 ? this.susanaAtkBuffMult || 1.45 : 1.0) *
+      (this.susanaAtkDebuffTurns > 0 ? 0.75 : 1.0);
     const superEff = this.isSuperEffective(moveKey);
     const comboReady = this.isComboReady(moveKey);
     const effMult = superEff ? 1.3 : 1.0;
@@ -268,7 +280,9 @@ export class CombatModel {
     } = {}
   ) {
     const atkStat = player.getEffectiveAtk ? player.getEffectiveAtk() : player.atk;
-    const atkMult = this.susanaAtkBuffTurns > 0 ? 1.45 : 1.0;
+    const atkMult =
+      (this.susanaAtkBuffTurns > 0 ? this.susanaAtkBuffMult || 1.45 : 1.0) *
+      (this.susanaAtkDebuffTurns > 0 ? 0.75 : 1.0);
     const effMult = superEff ? 1.3 : 1.0;
     const critMult = isCrit ? 1.5 : 1.0;
     const defFactor = ignoreDef ? 1.0 : this.getEnemyDefenseFactor();
@@ -297,10 +311,21 @@ export class CombatModel {
   }
 
   tickPlayerTurnEffects() {
-    if (this.susanaAtkBuffTurns > 0) this.susanaAtkBuffTurns -= 1;
-    if (this.susanaDefBuffTurns > 0) this.susanaDefBuffTurns -= 1;
-    if (this.susanaCritBuffTurns > 0) this.susanaCritBuffTurns -= 1;
+    if (this.susanaAtkBuffTurns > 0) {
+      this.susanaAtkBuffTurns -= 1;
+      if (this.susanaAtkBuffTurns === 0) this.susanaAtkBuffMult = 1.45;
+    }
+    if (this.susanaDefBuffTurns > 0) {
+      this.susanaDefBuffTurns -= 1;
+      if (this.susanaDefBuffTurns === 0) this.susanaDefBuffMult = 0.58;
+    }
+    if (this.susanaCritBuffTurns > 0) {
+      this.susanaCritBuffTurns -= 1;
+      if (this.susanaCritBuffTurns === 0) this.susanaCritBuffBonus = 0.35;
+    }
     if (this.susanaSilencedTurns > 0) this.susanaSilencedTurns -= 1;
+    if (this.susanaFragileTurns > 0) this.susanaFragileTurns -= 1;
+    if (this.susanaAtkDebuffTurns > 0) this.susanaAtkDebuffTurns -= 1;
     if (this.enemyWarmTurns > 0) this.enemyWarmTurns -= 1;
     if (this.enemyVulnerableTurns > 0) this.enemyVulnerableTurns -= 1;
   }
@@ -465,7 +490,7 @@ export class CombatModel {
     }
 
     const baseCrit = player.getEffectiveCritChance ? player.getEffectiveCritChance() : player.critChance;
-    const critChance = baseCrit + (this.susanaCritBuffTurns > 0 ? 0.35 : 0);
+    const critChance = baseCrit + (this.susanaCritBuffTurns > 0 ? this.susanaCritBuffBonus || 0.35 : 0);
 
     if (action === 'struggle') {
       const accuracy = 95;
@@ -795,6 +820,8 @@ export class CombatModel {
     }
 
     const hadShield = this.susanaDefBuffTurns > 0;
+    const shieldMult = hadShield ? this.susanaDefBuffMult || 0.58 : 1.0;
+    const fragileMult = this.susanaFragileTurns > 0 ? 1.35 : 1.0;
     const parryMult = parryBonus === 'perfect' ? 0.35 : parryBonus === 'good' ? 0.65 : 1.0;
     const applyParryCounter = () => {
       if (parryBonus === 'perfect') {
@@ -843,7 +870,8 @@ export class CombatModel {
       const pDef = player.getEffectiveDef ? player.getEffectiveDef() : player.def;
       const heavyRaw = Math.round(
         (baseAtk * 1.65 - Math.floor(pDef * 0.42) + variance) *
-          (hadShield ? 0.55 : 1) *
+          shieldMult *
+          fragileMult *
           parryMult
       );
       const enemyDmg = Math.max(2, heavyRaw);
@@ -891,7 +919,8 @@ export class CombatModel {
         const pDef = player.getEffectiveDef ? player.getEffectiveDef() : player.def;
         const raw = Math.round(
           (baseAtk * 0.85 - Math.floor(pDef * 0.42) + variance) *
-            (hadShield ? 0.6 : 1) *
+            shieldMult *
+            fragileMult *
             parryMult
         );
         const enemyDmg = Math.max(2, raw);
@@ -924,7 +953,8 @@ export class CombatModel {
         const pDef = player.getEffectiveDef ? player.getEffectiveDef() : player.def;
         const raw = Math.round(
           (baseAtk * 0.9 - Math.floor(pDef * 0.42) + variance) *
-            (hadShield ? 0.6 : 1) *
+            shieldMult *
+            fragileMult *
             parryMult
         );
         const enemyDmg = Math.max(2, raw);
@@ -974,15 +1004,14 @@ export class CombatModel {
 
     const pDef = player.getEffectiveDef ? player.getEffectiveDef() : player.def;
     let rawDamage = baseAtk - Math.floor(pDef * 0.42) + variance;
-    if (hadShield) rawDamage = Math.round(rawDamage * 0.58);
-    rawDamage = Math.round(rawDamage * parryMult);
+    rawDamage = Math.round(rawDamage * shieldMult * fragileMult * parryMult);
 
     const enemyDmg = Math.max(parryBonus === 'perfect' ? 1 : 3, rawDamage);
     player.takeDamage(enemyDmg);
     const counterDmg = applyParryCounter();
     this.tickPlayerTurnEffects();
 
-    const shieldNote = hadShield ? ' (🛡️ amortiguado)' : '';
+    const shieldNote = hadShield ? ' (🛡️ amortiguado)' : this.susanaFragileTurns > 0 ? ' (💔 frágil)' : '';
     const enemyLogHtml = `<strong>${this.enemy.name}</strong> ataca por <strong>${enemyDmg} HP</strong>${shieldNote}${parryNote(counterDmg)}${specialNote}.`;
 
     return {
@@ -1006,26 +1035,52 @@ export class CombatModel {
 
     if (recipe.buff?.atkTurns) {
       this.susanaAtkBuffTurns = Math.max(this.susanaAtkBuffTurns, recipe.buff.atkTurns);
+      this.susanaAtkBuffMult = Math.max(this.susanaAtkBuffMult || 1.45, recipe.buff.atkMult || 1.45);
     }
     if (recipe.buff?.defTurns) {
       this.susanaDefBuffTurns = Math.max(this.susanaDefBuffTurns, recipe.buff.defTurns);
+      this.susanaDefBuffMult = Math.min(this.susanaDefBuffMult || 0.58, recipe.buff.defMult || 0.58);
     }
     if (recipe.buff?.critTurns) {
       this.susanaCritBuffTurns = Math.max(this.susanaCritBuffTurns, recipe.buff.critTurns);
+      this.susanaCritBuffBonus = Math.max(this.susanaCritBuffBonus || 0.35, recipe.buff.critBonus || 0.35);
     }
-    if (recipe.wasGolden) {
+    if (recipe.buff?.enemyVulnerableTurns) {
+      this.enemyVulnerableTurns = Math.max(this.enemyVulnerableTurns, recipe.buff.enemyVulnerableTurns);
+    }
+    if (recipe.buff?.stunEnemy) {
+      this.enemyStunned = true;
+    }
+    if (recipe.wasGolden || recipe.buff?.cleanseSilence) {
       this.susanaSilencedTurns = 0;
     }
 
+    // Aplicar contras en combate (comidas muy rotas riesgo/recompensa)
+    if (recipe.drawback?.selfSilenceTurns) {
+      this.susanaSilencedTurns = Math.max(this.susanaSilencedTurns, recipe.drawback.selfSilenceTurns);
+    }
+    if (recipe.drawback?.fragileTurns) {
+      this.susanaFragileTurns = Math.max(this.susanaFragileTurns, recipe.drawback.fragileTurns);
+    }
+    if (recipe.drawback?.atkDebuffTurns) {
+      this.susanaAtkDebuffTurns = Math.max(this.susanaAtkDebuffTurns, recipe.drawback.atkDebuffTurns);
+    }
+
     const goldTag = recipe.wasGolden ? ' ✨Dorado (+14% Vínculo y purifica)' : '';
-    const prefix = `Susana come <strong>${recipe.emoji} ${recipe.name}</strong>${goldTag} (${recipe.shortEffect})!`;
+    const conTag = recipe.conText ? ` <span class="text-rose-300">(⚠️ ${recipe.conText})</span>` : '';
+    const prefix = `Susana come <strong>${recipe.emoji} ${recipe.name}</strong>${goldTag} (${recipe.shortEffect})!${conTag}`;
+    const healLabel =
+      recipe.hpPaid > 0
+        ? `🔥 -${recipe.hpPaid} HP · ¡PODER!`
+        : `+${Math.min(Math.round((recipe.hp || 0) * (recipe.wasGolden ? 1.35 : 1)), player.maxHp)} HP`;
+
     return {
       outcome: 'player_done',
       action: 'food',
       recipe,
       sfx: 'heal',
-      flashColor: '#ffd180',
-      healLabel: `+${Math.min(Math.round(recipe.hp * (recipe.wasGolden ? 1.35 : 1)), player.maxHp)} HP`,
+      flashColor: recipe.tier === 'overpowered' ? '#ff9f43' : '#ffd180',
+      healLabel,
       playerLogHtml: prefix,
     };
   }

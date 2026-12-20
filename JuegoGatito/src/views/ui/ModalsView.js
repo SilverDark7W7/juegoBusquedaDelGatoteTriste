@@ -1,4 +1,10 @@
 import { RECIPES_DATA, RECIPE_KEYS } from '../../data/recipesData.js';
+import {
+  EQUIPMENT_CATALOG,
+  EQUIPMENT_IDS,
+  RARITY_META,
+  formatEquipmentStats,
+} from '../../data/equipmentData.js';
 import { ENEMY_ARCHETYPES, ENEMY_BESTIARY_META, ENEMY_SVGS } from '../../data/enemiesData.js';
 import { ACHIEVEMENTS_DATA } from '../../models/ProgressModel.js';
 import { MOVE_KEYS, MOVES_DATA, PERKS_DATA } from '../../models/PlayerModel.js';
@@ -13,6 +19,15 @@ export class ModalsView {
     this.cookbookList = document.getElementById('cookbook-list');
     this.cookbookProgressText = document.getElementById('cookbook-progress-text');
     this.cookbookProgressBar = document.getElementById('cookbook-progress-bar');
+    this._cookFilter = 'all';
+    this._lastCookPlayer = null;
+
+    this.equipmentModal = document.getElementById('equipment-modal');
+    this.equipmentContent = document.getElementById('equipment-modal-content');
+    this.equipmentProgressText = document.getElementById('equipment-progress-text');
+    this._equipSlotFilter = 'all';
+    this._equipViewMode = 'owned';
+    this._equipRarityFilter = 'all';
 
     this.journalModal = document.getElementById('journal-modal');
     this.journalList = document.getElementById('journal-list');
@@ -108,8 +123,22 @@ export class ModalsView {
     this._onOverlayStateChange = null;
     this._bindBackdropClose();
     this._bindControlsFilters();
+    this._bindCookbookFilters();
     this._bindMenuTabClicks();
     this._bindBestiarySubTabs();
+  }
+
+  _bindCookbookFilters() {
+    const wrap = document.getElementById('cookbook-filters');
+    if (!wrap) return;
+    const btns = wrap.querySelectorAll('[data-cook-filter]');
+    btns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this._cookFilter = btn.dataset.cookFilter || 'all';
+        btns.forEach((b) => b.classList.toggle('is-active', b === btn));
+        if (this._lastCookPlayer) this.renderCookbookContent(this._lastCookPlayer);
+      });
+    });
   }
 
   _bindBestiarySubTabs() {
@@ -218,7 +247,7 @@ export class ModalsView {
         <span class="px-2.5 py-1 rounded-lg bg-black/40 border border-rose-400/35 text-rose-200">❤️ ${summary.lives ?? 7}/7</span>
         <span class="px-2.5 py-1 rounded-lg bg-black/40 border border-violet-400/35 text-violet-200">⭐ Nv.${summary.level}</span>
         <span class="px-2.5 py-1 rounded-lg bg-black/40 border border-pink-400/35 text-pink-200">${summary.hasBackpack ? '🎒 Mochila' : '🧺 Cesta'}</span>
-        <span class="px-2.5 py-1 rounded-lg bg-black/40 border border-emerald-400/35 text-emerald-200">🍳 ${summary.cookedCount}/4</span>
+        <span class="px-2.5 py-1 rounded-lg bg-black/40 border border-emerald-400/35 text-emerald-200">🍳 ${summary.cookedCount}/${RECIPE_KEYS.length}</span>
       </div>
     `;
     this.saveResumeBox.classList.remove('hidden');
@@ -263,7 +292,7 @@ export class ModalsView {
               🗺️ Reino ${summary.stageNumber}/15 · Nv.${summary.level}
             </div>
             <div class="text-[10px] text-pink-200/90 mt-0.5">
-              ❤️ ${summary.lives}/7 · 🍳 ${summary.cookedCount}/4 · 💌 ${summary.lettersCount}/15
+              ❤️ ${summary.lives}/7 · 🍳 ${summary.cookedCount}/${RECIPE_KEYS.length} · 💌 ${summary.lettersCount}/15
             </div>
           </div>
           <div class="flex items-center gap-1">
@@ -486,7 +515,7 @@ export class ModalsView {
             <div class="text-[10px] text-purple-100/90 mt-0.5">
               ${
                 summary
-                  ? `🗺️ Reino ${summary.stageNumber}/15 · Nv.${summary.level} · ❤️ ${summary.lives}/7 · 🍳 ${summary.cookedCount}/4 · 💌 ${summary.lettersCount}/15`
+                  ? `🗺️ Reino ${summary.stageNumber}/15 · Nv.${summary.level} · ❤️ ${summary.lives}/7 · 🍳 ${summary.cookedCount}/${RECIPE_KEYS.length} · 💌 ${summary.lettersCount}/15`
                   : '<span class="italic text-purple-300/65">Ranura vacía</span>'
               }
             </div>
@@ -575,6 +604,8 @@ export class ModalsView {
     const totalFood = player.getTotalFoodCount();
     const xpPct = Math.min(100, Math.round((player.xp / Math.max(1, player.nextXp)) * 100));
     const effAtk = player.getEffectiveAtk ? player.getEffectiveAtk() : player.atk;
+    const effDef = player.getEffectiveDef ? player.getEffectiveDef() : player.def;
+    const effCrit = player.getEffectiveCritChance ? player.getEffectiveCritChance() : player.critChance;
 
     const statusBadges = [];
     if (player.isPoisoned) {
@@ -607,21 +638,43 @@ export class ModalsView {
       </div>`;
     }).join('');
 
-    const foodsHtml = RECIPE_KEYS.map((key) => {
-      const count = player.foods[key];
-      const goldenCount = player.goldenFoods?.[key] || 0;
-      const f = RECIPES_DATA[key];
-      const goldTag = goldenCount > 0 ? ` <span class="text-yellow-300">✨${goldenCount}</span>` : '';
-      return `<button data-eat-food="${key}" ${count <= 0 ? 'disabled' : ''} class="stats-eat-btn pad-btn p-2.5 text-left text-[11px] font-bold ${
-        count <= 0 ? 'opacity-35' : goldenCount > 0 ? 'border-yellow-300/80' : 'border-amber-300/60'
-      }">
-        <div class="flex justify-between items-center gap-1">
-          <span class="truncate">${f.emoji} ${f.name.split(' ')[0]}${goldTag}</span>
-          <span class="text-amber-200 shrink-0">×${count}</span>
-        </div>
-        <div class="text-[9px] text-emerald-200/90 mt-0.5 truncate">${f.shortEffect}</div>
-      </button>`;
-    }).join('');
+    const carriedFoodKeys = RECIPE_KEYS.filter((k) => (player.foods[k] || 0) > 0);
+    const foodsHtml =
+      carriedFoodKeys.length === 0
+        ? `<div class="col-span-2 menu-surface p-2.5 text-center text-[11px] text-purple-200/80">🧺 No llevas comida · cocina en un fogón 🍳</div>`
+        : carriedFoodKeys
+            .map((key) => {
+              const count = player.foods[key] || 0;
+              const goldenCount = player.goldenFoods?.[key] || 0;
+              const f = RECIPES_DATA[key];
+              const isOp = f.tier === 'overpowered';
+              const goldTag = goldenCount > 0 ? ` <span class="text-yellow-300">✨${goldenCount}</span>` : '';
+              return `<button data-eat-food="${key}" class="stats-eat-btn pad-btn p-2.5 text-left text-[11px] font-bold ${
+                goldenCount > 0 ? 'border-yellow-300/80' : isOp ? 'border-orange-400/80' : 'border-amber-300/60'
+              }">
+                <div class="flex justify-between items-center gap-1">
+                  <span class="truncate">${f.emoji} ${f.name}${goldTag}</span>
+                  <span class="text-amber-200 shrink-0">×${count}</span>
+                </div>
+                <div class="text-[9px] text-emerald-200/90 mt-0.5 truncate">${f.shortEffect}</div>
+              </button>`;
+            })
+            .join('');
+
+    const equippedSummaryHtml = [
+      { slot: 'weapon', icon: '⚔️', label: 'Arma' },
+      { slot: 'armor', icon: '🛡️', label: 'Armad.' },
+      { slot: 'accessory', icon: '👑', label: 'Acces.' },
+    ]
+      .map(({ slot, icon, label }) => {
+        const it = player.equipped?.[slot] ? EQUIPMENT_CATALOG[player.equipped[slot]] : null;
+        if (!it) {
+          return `<div class="menu-surface px-2 py-1.5 text-center opacity-55"><div class="text-[9px] text-purple-300">${icon} ${label}</div><div class="text-[10px] italic">Vacío</div></div>`;
+        }
+        const rm = RARITY_META[it.rarity] || RARITY_META.common;
+        return `<div class="menu-surface px-2 py-1.5 text-center border-amber-300/45"><div class="text-[9px] text-amber-200">${icon} ${label} · <span class="rarity-pill ${rm.badgeClass}">${rm.label}</span></div><div class="text-[10px] font-bold text-amber-100 truncate mt-0.5">${it.name}</div></div>`;
+      })
+      .join('');
 
     this.statsContent.innerHTML = `
       <div class="menu-surface p-3 border-pink-400/40 flex flex-col sm:flex-row sm:items-center gap-3">
@@ -663,11 +716,11 @@ export class ModalsView {
         </div>
         <div class="stat-tile border-sky-400/35">
           <div class="text-[9px] font-bold text-sky-200">🛡️ Defensa</div>
-          <div class="font-extrabold text-amber-100 text-xs sm:text-sm tabular-nums">${player.def}</div>
+          <div class="font-extrabold text-amber-100 text-xs sm:text-sm tabular-nums">${effDef}</div>
         </div>
         <div class="stat-tile border-yellow-400/35">
           <div class="text-[9px] font-bold text-yellow-200">⚡ Crítico</div>
-          <div class="font-extrabold text-amber-100 text-xs sm:text-sm tabular-nums">${Math.round(player.critChance * 100)}%</div>
+          <div class="font-extrabold text-amber-100 text-xs sm:text-sm tabular-nums">${Math.round(effCrit * 100)}%</div>
         </div>
         <div class="stat-tile border-amber-400/35">
           <div class="text-[9px] font-bold text-amber-200">🌟 Vínculo</div>
@@ -698,6 +751,14 @@ export class ModalsView {
           <span class="font-sans text-[10px] font-semibold text-purple-200/80">Restaura en Fuentes ⛲ o Cristales 🔮</span>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">${movesHtml}</div>
+      </div>
+
+      <div>
+        <div class="menu-section-title">
+          <span>⚔️ Equipamiento de Susana</span>
+          <button type="button" id="btn-stats-open-equip" class="pad-btn px-2 py-0.5 text-[10px] font-bold border-amber-300/65 text-amber-100">Cambiar →</button>
+        </div>
+        <div class="grid grid-cols-3 gap-1.5">${equippedSummaryHtml}</div>
       </div>
 
       <div>
@@ -737,6 +798,254 @@ export class ModalsView {
       btn.addEventListener('click', () => {
         onEatFood?.(btn.dataset.eatFood);
         this.renderStatsContent(player, world, onEatFood);
+      });
+    });
+    this.statsContent.querySelector('#btn-stats-open-equip')?.addEventListener('click', () => {
+      this._onTabSwitch?.('equipment');
+    });
+  }
+
+  // ==========================================================
+  // MENÚ DEDICADO: EQUIPAMIENTO DE LA GATA (Armas / Armaduras / Accesorios 3D)
+  // ==========================================================
+  toggleEquipment(player, callbacks = {}) {
+    if (!this.equipmentModal) return;
+    if (!this.equipmentModal.classList.contains('hidden')) {
+      this.equipmentModal.classList.add('hidden');
+      this.equipmentModal.classList.remove('flex');
+      this._notifyOverlayChange();
+      return;
+    }
+
+    this.closeOverlays();
+    this.setInGameMenuNavVisible(true);
+    this.renderEquipmentContent(player, callbacks);
+    this.equipmentModal.classList.remove('hidden');
+    this.equipmentModal.classList.add('flex');
+    this._notifyOverlayChange();
+  }
+
+  renderEquipmentContent(player, callbacks = {}) {
+    if (!this.equipmentContent || !player) return;
+    const { onEquip, onUnequip } = callbacks;
+    const ownedSet = new Set(player.ownedEquipment || []);
+    const ownedCount = ownedSet.size;
+    const totalCount = EQUIPMENT_IDS.length;
+    const bonuses = player.getEquipmentBonuses ? player.getEquipmentBonuses() : { atk: 0, def: 0, maxHp: 0, maxMp: 0, crit: 0 };
+
+    if (this.equipmentProgressText) {
+      this.equipmentProgressText.textContent = `${ownedCount}/${totalCount} reliquias coleccionadas · Visibles en 3D`;
+    }
+
+    const slotMeta = [
+      { key: 'weapon', icon: '⚔️', label: 'Arma' },
+      { key: 'armor', icon: '🛡️', label: 'Armadura' },
+      { key: 'accessory', icon: '👑', label: 'Accesorio' },
+    ];
+
+    // 1. Tres ranuras activas de Susana (cómodas y compactas en móvil)
+    const activeSlotsHtml = slotMeta
+      .map(({ key, icon, label }) => {
+        const id = player.equipped?.[key];
+        const item = id ? EQUIPMENT_CATALOG[id] : null;
+        if (!item) {
+          return `<div class="equip-slot-card is-empty">
+            <div class="flex items-center justify-between gap-1">
+              <span class="text-[10px] font-extrabold text-purple-200/80">${icon} ${label}</span>
+              <span class="text-[9px] text-purple-300/60">Vacío</span>
+            </div>
+            <div class="text-[10px] text-purple-300/65 italic mt-1">Sin equipar</div>
+          </div>`;
+        }
+        const rm = RARITY_META[item.rarity] || RARITY_META.common;
+        return `<div class="equip-slot-card is-filled" style="border-color:${rm.glowRgba}">
+          <div class="flex items-center justify-between gap-1">
+            <span class="text-[10px] font-extrabold text-amber-200">${icon} ${label}</span>
+            <span class="rarity-pill ${rm.badgeClass}">${rm.label}</span>
+          </div>
+          <div class="font-bold text-[11px] sm:text-xs text-amber-100 truncate mt-1">${item.name}</div>
+          <div class="text-[9px] text-emerald-200/95 truncate mt-0.5">${formatEquipmentStats(item)}</div>
+          <button type="button" data-unequip-slot="${key}" class="pad-btn w-full mt-1.5 py-1 text-[10px] font-bold border-rose-400/50 text-rose-200">Quitar</button>
+        </div>`;
+      })
+      .join('');
+
+    // 2. Resumen total de bonos del equipamiento
+    const bonusPills = [
+      bonuses.atk ? `<span class="equip-bonus-pill text-pink-200 border-pink-400/45">⚔️ +${bonuses.atk} ATQ</span>` : '',
+      bonuses.def ? `<span class="equip-bonus-pill text-sky-200 border-sky-400/45">🛡️ +${bonuses.def} DEF</span>` : '',
+      bonuses.maxHp ? `<span class="equip-bonus-pill text-rose-200 border-rose-400/45">❤️ +${bonuses.maxHp} HP</span>` : '',
+      bonuses.maxMp ? `<span class="equip-bonus-pill text-violet-200 border-violet-400/45">✨ +${bonuses.maxMp} MP</span>` : '',
+      bonuses.crit ? `<span class="equip-bonus-pill text-yellow-200 border-yellow-400/45">⚡ +${Math.round(bonuses.crit * 100)}% CRIT</span>` : '',
+    ]
+      .filter(Boolean)
+      .join('');
+
+    // 3. Lista filtrada (por defecto: solo coleccionados para evitar saturar móvil)
+    const allItems = EQUIPMENT_IDS.map((id) => EQUIPMENT_CATALOG[id]);
+    const filtered = allItems
+      .filter((it) => (this._equipViewMode === 'owned' ? ownedSet.has(it.id) : true))
+      .filter((it) => (this._equipSlotFilter === 'all' ? true : it.slot === this._equipSlotFilter))
+      .filter((it) => (this._equipRarityFilter === 'all' ? true : it.rarity === this._equipRarityFilter))
+      .sort((a, b) => {
+        const aEq = player.equipped?.[a.slot] === a.id ? 1 : 0;
+        const bEq = player.equipped?.[b.slot] === b.id ? 1 : 0;
+        if (aEq !== bEq) return bEq - aEq;
+        const aOwn = ownedSet.has(a.id) ? 1 : 0;
+        const bOwn = ownedSet.has(b.id) ? 1 : 0;
+        if (aOwn !== bOwn) return bOwn - aOwn;
+        if (a.tier !== b.tier) return b.tier - a.tier;
+        return a.name.localeCompare(b.name);
+      });
+
+    const formatDeltaChip = (item) => {
+      const curId = player.equipped?.[item.slot];
+      if (!curId || curId === item.id) return '';
+      const cur = EQUIPMENT_CATALOG[curId];
+      if (!cur) return '';
+      const diffs = [];
+      const fields = [
+        ['atk', 'ATQ'],
+        ['def', 'DEF'],
+        ['maxHp', 'HP'],
+        ['maxMp', 'MP'],
+      ];
+      for (const [k, lbl] of fields) {
+        const d = (item[k] || 0) - (cur[k] || 0);
+        if (d > 0) diffs.push(`<span class="text-emerald-300">▲+${d} ${lbl}</span>`);
+        else if (d < 0) diffs.push(`<span class="text-rose-300">▼${d} ${lbl}</span>`);
+      }
+      const cd = Math.round(((item.crit || 0) - (cur.crit || 0)) * 100);
+      if (cd > 0) diffs.push(`<span class="text-emerald-300">▲+${cd}% CRIT</span>`);
+      else if (cd < 0) diffs.push(`<span class="text-rose-300">▼${cd}% CRIT</span>`);
+      return diffs.length > 0
+        ? `<div class="flex flex-wrap gap-1.5 text-[9px] font-extrabold mt-1">${diffs.join(' ')}</div>`
+        : '';
+    };
+
+    const listHtml =
+      filtered.length === 0
+        ? `<div class="menu-surface p-5 text-center space-y-2 col-span-1 sm:col-span-2">
+            <div class="text-3xl">${this._equipViewMode === 'owned' ? '🧙‍♂️⚔️' : '🔍'}</div>
+            <div class="font-title font-bold text-amber-200 text-sm">${
+              ownedCount === 0 && this._equipViewMode === 'owned'
+                ? 'Aún no tienes equipamiento en tu armería'
+                : 'No hay reliquias en este filtro'
+            }</div>
+            <p class="text-[11px] text-purple-200/85 max-w-sm mx-auto leading-relaxed">
+              ${
+                ownedCount === 0 && this._equipViewMode === 'owned'
+                  ? 'Intercambia platillos con el <strong>Gato Viejito Forastero 🧙‍♂️</strong>, abre cofres mágicos o prueba tu suerte con el <strong>Gato Estafador 😼</strong>.'
+                  : 'Prueba otro filtro o abre el catálogo completo para ver las 40 reliquias 3D.'
+              }
+            </p>
+            ${
+              this._equipViewMode === 'owned'
+                ? '<button type="button" data-equip-view="catalog" class="gold-btn px-4 py-1.5 text-xs">📖 Ver catálogo (40)</button>'
+                : ''
+            }
+          </div>`
+        : filtered
+            .map((item) => {
+              const rm = RARITY_META[item.rarity] || RARITY_META.common;
+              const owned = ownedSet.has(item.id);
+              const equipped = player.equipped?.[item.slot] === item.id;
+              const slotIcon = item.slot === 'weapon' ? '⚔️' : item.slot === 'armor' ? '🛡️' : '👑';
+              const actionBtn = equipped
+                ? `<button type="button" data-unequip-slot="${item.slot}" class="pad-btn px-3 py-1.5 text-[11px] font-bold border-emerald-300/80 text-emerald-200 shrink-0">✓ Quitar</button>`
+                : owned
+                  ? `<button type="button" data-equip-id="${item.id}" class="gold-btn px-3 py-1.5 text-[11px] shrink-0">Equipar</button>`
+                  : `<span class="text-[10px] font-bold px-2.5 py-1 rounded-lg bg-black/45 border border-purple-700/40 text-purple-300/75 shrink-0">🔒 ${item.costFood}🍲</span>`;
+
+              return `<div class="equip-item-card ${equipped ? 'is-equipped' : owned ? '' : 'is-locked'}" ${
+                equipped ? `style="border-color:${rm.glowRgba}"` : ''
+              }>
+                <div class="flex items-start justify-between gap-2">
+                  <div class="min-w-0 flex-1">
+                    <div class="flex items-center flex-wrap gap-1">
+                      <span class="text-sm leading-none">${slotIcon}</span>
+                      <span class="font-bold text-xs text-amber-100 truncate">${item.name}</span>
+                      <span class="rarity-pill ${rm.badgeClass}">${rm.label}</span>
+                    </div>
+                    <div class="text-[10px] font-bold text-emerald-200/95 mt-1">${formatEquipmentStats(item)}</div>
+                    ${owned ? formatDeltaChip(item) : ''}
+                    <p class="text-[10px] text-purple-200/80 mt-1 leading-snug">${item.desc}</p>
+                  </div>
+                  ${actionBtn}
+                </div>
+              </div>`;
+            })
+            .join('');
+
+    this.equipmentContent.innerHTML = `
+      <!-- Ranuras activas de Susana -->
+      <div class="grid grid-cols-3 gap-1.5 sm:gap-2">
+        ${activeSlotsHtml}
+      </div>
+
+      <!-- Bonos totales acumulados -->
+      <div class="menu-surface px-2.5 py-2 flex flex-wrap items-center justify-between gap-1.5">
+        <span class="text-[10px] font-extrabold text-amber-200 uppercase tracking-wider">✨ Bonos activos:</span>
+        <div class="flex flex-wrap items-center gap-1">
+          ${bonusPills || '<span class="text-[10px] text-purple-300/75 italic">Equipa armas o armaduras para potenciar a Susana</span>'}
+        </div>
+      </div>
+
+      <!-- Barra de vista (Mis reliquias / Catálogo) + filtros por ranura -->
+      <div class="flex flex-col gap-1.5">
+        <div class="flex items-center gap-1.5">
+          <button type="button" data-equip-view="owned" class="ctrl-filter-btn flex-1 py-1.5 text-[11px] ${this._equipViewMode === 'owned' ? 'is-active' : ''}">🎒 Mis Reliquias (${ownedCount})</button>
+          <button type="button" data-equip-view="catalog" class="ctrl-filter-btn flex-1 py-1.5 text-[11px] ${this._equipViewMode === 'catalog' ? 'is-active' : ''}">📖 Catálogo (${totalCount})</button>
+        </div>
+
+        <div class="equip-filter-strip">
+          <button type="button" data-equip-slot="all" class="ctrl-filter-btn ${this._equipSlotFilter === 'all' ? 'is-active' : ''}">✨ Todo</button>
+          <button type="button" data-equip-slot="weapon" class="ctrl-filter-btn ${this._equipSlotFilter === 'weapon' ? 'is-active' : ''}">⚔️ Armas</button>
+          <button type="button" data-equip-slot="armor" class="ctrl-filter-btn ${this._equipSlotFilter === 'armor' ? 'is-active' : ''}">🛡️ Armaduras</button>
+          <button type="button" data-equip-slot="accessory" class="ctrl-filter-btn ${this._equipSlotFilter === 'accessory' ? 'is-active' : ''}">👑 Accesorios</button>
+          <span class="w-px h-4 bg-amber-400/25 mx-0.5 shrink-0"></span>
+          <button type="button" data-equip-rarity="all" class="ctrl-filter-btn ${this._equipRarityFilter === 'all' ? 'is-active' : ''}">Todas</button>
+          <button type="button" data-equip-rarity="common" class="ctrl-filter-btn ${this._equipRarityFilter === 'common' ? 'is-active' : ''}">Común</button>
+          <button type="button" data-equip-rarity="rare" class="ctrl-filter-btn ${this._equipRarityFilter === 'rare' ? 'is-active' : ''}">Raro</button>
+          <button type="button" data-equip-rarity="epic" class="ctrl-filter-btn ${this._equipRarityFilter === 'epic' ? 'is-active' : ''}">Épico</button>
+          <button type="button" data-equip-rarity="legendary" class="ctrl-filter-btn ${this._equipRarityFilter === 'legendary' ? 'is-active' : ''}">Legendario</button>
+        </div>
+      </div>
+
+      <!-- Lista scrolleable cómoda en móvil -->
+      <div class="menu-scroll-inner grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[42dvh] overflow-y-auto pr-1">
+        ${listHtml}
+      </div>
+    `;
+
+    this.equipmentContent.querySelectorAll('[data-equip-view]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this._equipViewMode = btn.dataset.equipView;
+        this.renderEquipmentContent(player, callbacks);
+      });
+    });
+    this.equipmentContent.querySelectorAll('[data-equip-slot]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this._equipSlotFilter = btn.dataset.equipSlot;
+        this.renderEquipmentContent(player, callbacks);
+      });
+    });
+    this.equipmentContent.querySelectorAll('[data-equip-rarity]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this._equipRarityFilter = btn.dataset.equipRarity;
+        this.renderEquipmentContent(player, callbacks);
+      });
+    });
+    this.equipmentContent.querySelectorAll('[data-equip-id]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        onEquip?.(btn.dataset.equipId);
+        this.renderEquipmentContent(player, callbacks);
+      });
+    });
+    this.equipmentContent.querySelectorAll('[data-unequip-slot]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        onUnequip?.(btn.dataset.unequipSlot);
+        this.renderEquipmentContent(player, callbacks);
       });
     });
   }
@@ -796,36 +1105,49 @@ export class ModalsView {
       })
       .join('');
 
-    const foodRowsHtml = RECIPE_KEYS.map((key) => {
-      const f = RECIPES_DATA[key];
-      const count = player.foods[key] || 0;
-      const goldenCount = player.goldenFoods?.[key] || 0;
-      const goldTag =
-        goldenCount > 0
-          ? `<span class="text-yellow-300 text-[10px] font-extrabold bg-yellow-500/15 border border-yellow-300/45 px-1.5 py-0.5 rounded-full ml-1">✨ ${goldenCount} Dorados</span>`
-          : '';
-      return `<div class="menu-surface flex items-center justify-between gap-2.5 p-2.5 transition-all ${
-        count > 0
-          ? goldenCount > 0
-            ? 'border-yellow-300/75 shadow-[0_0_14px_rgba(253,224,71,0.12)]'
-            : 'border-amber-400/55'
-          : 'border-purple-700/30 opacity-55'
-      }">
-        <div class="flex items-center gap-2.5 min-w-0">
-          <div class="w-10 h-10 rounded-xl bg-black/40 border border-amber-300/30 flex items-center justify-center text-xl shrink-0">${f.emoji}</div>
-          <div class="min-w-0">
-            <div class="font-bold text-amber-100 text-xs flex items-center flex-wrap gap-1">
-              <span>${f.name}</span>
-              <span class="text-pink-300">×${count}</span>${goldTag}
-            </div>
-            <div class="text-[10px] text-emerald-200/90 mt-0.5 leading-snug">${f.desc}</div>
-          </div>
-        </div>
-        <button data-bag-eat="${key}" ${count <= 0 ? 'disabled' : ''} class="bag-eat-btn shrink-0 ${
-          count > 0 ? 'gold-btn px-3 py-1.5 text-[11px]' : 'pad-btn px-3 py-1.5 text-[10px] opacity-40'
-        }">🍴 Comer</button>
-      </div>`;
-    }).join('');
+    const carriedKeys = RECIPE_KEYS.filter((key) => (player.foods[key] || 0) > 0);
+    const foodRowsHtml =
+      carriedKeys.length === 0
+        ? `<div class="menu-surface p-4 text-center space-y-1.5 border-purple-700/35">
+            <div class="text-2xl">🍳✨</div>
+            <div class="font-bold text-amber-200 text-xs">Tu ${player.hasBackpack ? 'mochila' : 'cesta'} no tiene platillos todavía</div>
+            <p class="text-[11px] text-purple-200/80">Busca un fogón 🍳 en el mapa para cocinar comida colombiana 🇨🇴, guatemalteca 🇬🇹 y clásica.</p>
+          </div>`
+        : carriedKeys
+            .map((key) => {
+              const f = RECIPES_DATA[key];
+              const count = player.foods[key] || 0;
+              const goldenCount = player.goldenFoods?.[key] || 0;
+              const isOp = f.tier === 'overpowered';
+              const goldTag =
+                goldenCount > 0
+                  ? `<span class="text-yellow-300 text-[9px] font-extrabold bg-yellow-500/15 border border-yellow-300/45 px-1.5 py-0.5 rounded-full">✨ ${goldenCount}</span>`
+                  : '';
+              const opTag = isOp
+                ? '<span class="food-badge-op">🔥 ROTA</span>'
+                : '<span class="food-badge-origin">' + (f.originLabel || '') + '</span>';
+              return `<div class="menu-surface flex items-center justify-between gap-2 p-2.5 transition-all ${
+                goldenCount > 0
+                  ? 'border-yellow-300/75 shadow-[0_0_14px_rgba(253,224,71,0.12)]'
+                  : isOp
+                    ? 'border-orange-400/70'
+                    : 'border-amber-400/55'
+              }">
+                <div class="flex items-start gap-2.5 min-w-0">
+                  <div class="w-10 h-10 rounded-xl bg-black/40 border border-amber-300/30 flex items-center justify-center text-xl shrink-0">${f.emoji}</div>
+                  <div class="min-w-0">
+                    <div class="font-bold text-amber-100 text-xs flex items-center flex-wrap gap-1">
+                      <span>${f.name}</span>
+                      <span class="text-pink-300">×${count}</span>${goldTag}${opTag}
+                    </div>
+                    <div class="text-[10px] text-emerald-200/95 mt-0.5 leading-snug">✅ ${f.proText || f.shortEffect}</div>
+                    ${f.conText ? `<div class="text-[10px] text-rose-300/95 mt-0.5 leading-snug">⚠️ ${f.conText}</div>` : ''}
+                  </div>
+                </div>
+                <button data-bag-eat="${key}" class="bag-eat-btn shrink-0 gold-btn px-3 py-1.5 text-[11px]">🍴 Comer</button>
+              </div>`;
+            })
+            .join('');
 
     const items = [
       {
@@ -977,54 +1299,81 @@ export class ModalsView {
 
     this.closeOverlays();
     this.setInGameMenuNavVisible(true);
+    this._lastCookPlayer = player;
+    this.renderCookbookContent(player);
+    this.cookbookModal.classList.remove('hidden');
+    this.cookbookModal.classList.add('flex');
+    this._notifyOverlayChange();
+  }
 
+  renderCookbookContent(player) {
+    if (!player || !this.cookbookList) return;
     const discovered = RECIPE_KEYS.filter((k) => player.cooked[k]).length;
     const pct = Math.round((discovered / RECIPE_KEYS.length) * 100);
     if (this.cookbookProgressText) {
-      this.cookbookProgressText.textContent = `${discovered} de ${RECIPE_KEYS.length} platillos descubiertos · ✨ ${player.spices || 0} Especias`;
+      this.cookbookProgressText.textContent = `${discovered}/${RECIPE_KEYS.length} platillos descubiertos · ✨ ${player.spices || 0} Especias`;
     }
     if (this.cookbookProgressBar) {
       this.cookbookProgressBar.style.width = `${pct}%`;
     }
 
-    this.cookbookList.innerHTML = RECIPE_KEYS.map((key) => {
-      const f = RECIPES_DATA[key];
-      const done = player.cooked[key];
-      const inBag = player.foods[key] || 0;
-      const goldenCount = player.goldenFoods?.[key] || 0;
-      return `<div class="recipe-card ${done ? '' : 'is-locked'}">
-        <div class="flex items-start justify-between gap-2.5">
-          <div class="flex items-start gap-2.5 min-w-0">
-            <div class="w-11 h-11 rounded-xl flex items-center justify-center text-2xl shrink-0 border ${
-              done
-                ? 'bg-amber-500/15 border-amber-300/60 shadow-[0_0_12px_rgba(245,206,125,0.2)]'
-                : 'bg-black/40 border-purple-600/35 grayscale opacity-70'
-            }">${f.emoji}</div>
-            <div class="min-w-0">
-              <div class="font-title font-bold text-sm ${done ? 'text-amber-100' : 'text-purple-200'}">${f.name}</div>
-              <div class="text-[11px] text-emerald-200/90 mt-0.5 leading-snug">${f.desc}</div>
-              <div class="text-[10px] text-pink-200/90 mt-1 bg-pink-500/10 border border-pink-400/25 rounded-lg px-2 py-0.5 inline-block">${f.upgrade}</div>
+    const keys = RECIPE_KEYS.filter((k) => {
+      const f = RECIPES_DATA[k];
+      if (this._cookFilter === 'colombia') return f.origin === 'colombia';
+      if (this._cookFilter === 'guatemala') return f.origin === 'guatemala';
+      if (this._cookFilter === 'overpowered') return f.tier === 'overpowered';
+      if (this._cookFilter === 'balanced') return f.tier !== 'overpowered';
+      return true;
+    });
+
+    this.cookbookList.innerHTML = keys
+      .map((key) => {
+        const f = RECIPES_DATA[key];
+        const done = player.cooked[key];
+        const inBag = player.foods[key] || 0;
+        const goldenCount = player.goldenFoods?.[key] || 0;
+        const isOp = f.tier === 'overpowered';
+        return `<div class="recipe-card ${done ? '' : 'is-locked'} ${isOp ? 'border-orange-400/65' : ''}">
+          <div class="flex items-start justify-between gap-2">
+            <div class="flex items-start gap-2.5 min-w-0 flex-1">
+              <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl flex items-center justify-center text-xl sm:text-2xl shrink-0 border ${
+                done
+                  ? isOp
+                    ? 'bg-orange-500/20 border-orange-300/75 shadow-[0_0_12px_rgba(251,146,60,0.28)]'
+                    : 'bg-amber-500/15 border-amber-300/60 shadow-[0_0_12px_rgba(245,206,125,0.2)]'
+                  : 'bg-black/40 border-purple-600/35 grayscale opacity-70'
+              }">${f.emoji}</div>
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center flex-wrap gap-1">
+                  <span class="font-title font-bold text-xs sm:text-sm ${done ? 'text-amber-100' : 'text-purple-200'}">${f.name}</span>
+                  ${f.originLabel ? `<span class="food-badge-origin">${f.originLabel}</span>` : ''}
+                  ${isOp ? '<span class="food-badge-op">🔥 ROTA · Pro/Contra</span>' : '<span class="food-badge-bal">⚖️ Equilibrada</span>'}
+                </div>
+                <div class="text-[10px] sm:text-[11px] text-emerald-200/95 mt-1 leading-snug">✅ <strong>Pro:</strong> ${f.proText || f.shortEffect}</div>
+                ${
+                  f.conText
+                    ? `<div class="text-[10px] sm:text-[11px] text-rose-300/95 mt-0.5 leading-snug">⚠️ <strong>Contra:</strong> ${f.conText}</div>`
+                    : ''
+                }
+                <div class="text-[10px] text-pink-200/85 mt-1 bg-pink-500/10 border border-pink-400/25 rounded-lg px-2 py-0.5 inline-block">${f.upgrade}</div>
+              </div>
+            </div>
+            <div class="shrink-0 flex flex-col items-end gap-1">
+              <span class="text-[9px] sm:text-[10px] font-extrabold px-2 py-0.5 rounded-full border ${
+                done
+                  ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/50'
+                  : 'bg-black/40 text-purple-300 border-purple-600/40'
+              }">${done ? '✅ Lista' : '🔒 Fogón'}</span>
+              ${
+                done
+                  ? `<span class="text-[10px] text-amber-200 font-bold">🧺 ×${inBag}${goldenCount > 0 ? ` · ✨${goldenCount}` : ''}</span>`
+                  : ''
+              }
             </div>
           </div>
-          <div class="shrink-0 flex flex-col items-end gap-1">
-            <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full border ${
-              done
-                ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/50'
-                : 'bg-black/40 text-purple-300 border-purple-600/40'
-            }">${done ? '✅ Descubierta' : '🔒 Por cocinar'}</span>
-            ${
-              done
-                ? `<span class="text-[10px] text-amber-200 font-bold">🧺 ×${inBag}${goldenCount > 0 ? ` · ✨${goldenCount}` : ''}</span>`
-                : ''
-            }
-          </div>
-        </div>
-      </div>`;
-    }).join('');
-
-    this.cookbookModal.classList.remove('hidden');
-    this.cookbookModal.classList.add('flex');
-    this._notifyOverlayChange();
+        </div>`;
+      })
+      .join('');
   }
 
   playPortalWarp({ nextLevelNumber = 2, nextLevelName = 'Nuevo Reino', onPeak = null, onDone = null } = {}) {
@@ -1491,6 +1840,7 @@ export class ModalsView {
       this.cookbookModal,
       this.mapModal,
       this.statsModal,
+      this.equipmentModal,
       this.backpackModal,
     ];
     return modals.some((m) => m && !m.classList.contains('hidden'));
@@ -1509,6 +1859,8 @@ export class ModalsView {
     this.mapModal?.classList.remove('flex');
     this.statsModal?.classList.add('hidden');
     this.statsModal?.classList.remove('flex');
+    this.equipmentModal?.classList.add('hidden');
+    this.equipmentModal?.classList.remove('flex');
     this.backpackModal?.classList.add('hidden');
     this.backpackModal?.classList.remove('flex');
     this.storyModal?.classList.add('hidden');

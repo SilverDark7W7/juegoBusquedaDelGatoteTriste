@@ -354,13 +354,17 @@ export class CombatView {
     const effDef = player.getEffectiveDef ? player.getEffectiveDef() : (player.def ?? 3);
     if (this.susanaLvlText) this.susanaLvlText.textContent = `Nv.${player.level}`;
     if (this.susanaAtkText) {
-      const atkDisp =
-        combatModel.susanaAtkBuffTurns > 0 ? Math.round(effAtk * 1.45) : effAtk;
+      const atkMult =
+        (combatModel.susanaAtkBuffTurns > 0 ? combatModel.susanaAtkBuffMult || 1.45 : 1.0) *
+        (combatModel.susanaAtkDebuffTurns > 0 ? 0.75 : 1.0);
+      const atkDisp = Math.round(effAtk * atkMult);
       this.susanaAtkText.textContent = `⚔️ ATQ ${atkDisp}`;
     }
     if (this.susanaDefText) {
       const defDisp =
-        combatModel.susanaDefBuffTurns > 0 ? Math.round(effDef * 1.4) : effDef;
+        combatModel.susanaDefBuffTurns > 0
+          ? Math.round(effDef * ((combatModel.susanaDefBuffMult || 0.58) <= 0.45 ? 1.6 : 1.4))
+          : effDef;
       this.susanaDefText.textContent = `🛡️ DEF ${defDisp}`;
     }
     if (this.susanaHpText) this.susanaHpText.textContent = `${player.hp}/${player.maxHp}`;
@@ -381,9 +385,20 @@ export class CombatView {
     if (this.susanaLivesText) this.susanaLivesText.textContent = `❤️ ${player.lives}/${player.maxLives}`;
 
     const buffs = [];
-    if (combatModel.susanaAtkBuffTurns > 0) buffs.push({ text: `⚔️+45% (${combatModel.susanaAtkBuffTurns}t)`, cls: 'bg-amber-500/25 border-amber-300/60 text-amber-100' });
-    if (combatModel.susanaDefBuffTurns > 0) buffs.push({ text: `🛡️Escudo (${combatModel.susanaDefBuffTurns}t)`, cls: 'bg-sky-500/25 border-sky-300/60 text-sky-100' });
-    if (combatModel.susanaCritBuffTurns > 0) buffs.push({ text: `⚡+CRIT (${combatModel.susanaCritBuffTurns}t)`, cls: 'bg-yellow-500/25 border-yellow-300/60 text-yellow-100' });
+    if (combatModel.susanaAtkBuffTurns > 0) {
+      const pct = Math.round(((combatModel.susanaAtkBuffMult || 1.45) - 1) * 100);
+      buffs.push({ text: `⚔️+${pct}% (${combatModel.susanaAtkBuffTurns}t)`, cls: 'bg-amber-500/25 border-amber-300/60 text-amber-100' });
+    }
+    if (combatModel.susanaDefBuffTurns > 0) {
+      const fort = (combatModel.susanaDefBuffMult || 0.58) <= 0.45;
+      buffs.push({ text: `${fort ? '🛡️Fortaleza' : '🛡️Escudo'} (${combatModel.susanaDefBuffTurns}t)`, cls: 'bg-sky-500/25 border-sky-300/60 text-sky-100' });
+    }
+    if (combatModel.susanaCritBuffTurns > 0) {
+      const critPct = Math.round((combatModel.susanaCritBuffBonus || 0.35) * 100);
+      buffs.push({ text: `⚡+${critPct}% CRIT (${combatModel.susanaCritBuffTurns}t)`, cls: 'bg-yellow-500/25 border-yellow-300/60 text-yellow-100' });
+    }
+    if (combatModel.susanaFragileTurns > 0) buffs.push({ text: `💔Frágil (${combatModel.susanaFragileTurns}t)`, cls: 'bg-rose-600/35 border-rose-300/70 text-rose-100' });
+    if (combatModel.susanaAtkDebuffTurns > 0) buffs.push({ text: `😴-25% ATQ (${combatModel.susanaAtkDebuffTurns}t)`, cls: 'bg-purple-700/35 border-purple-300/65 text-purple-100' });
     if (combatModel.susanaSilencedTurns > 0) buffs.push({ text: '🔇Magia sellada', cls: 'bg-rose-500/30 border-rose-300/60 text-rose-100' });
     this.susanaBuffTag.innerHTML = buffs
       .map((b) => `<span class="px-1.5 py-0.5 rounded border leading-none ${b.cls}">${b.text}</span>`)
@@ -434,17 +449,39 @@ export class CombatView {
   renderFoodPanel(player, onUseFood) {
     const cap = player.getMaxFoodCapacity();
     const total = player.getTotalFoodCount();
-    const itemsHtml = RECIPE_KEYS.map((key) => {
-      const count = player.foods[key];
-      const goldenCount = player.goldenFoods?.[key] || 0;
-      const f = RECIPES_DATA[key];
-      const goldBadge = goldenCount > 0 ? `<span class="text-yellow-300">✨${goldenCount}</span>` : '';
-      return `<button data-food="${key}" ${count <= 0 || this.locked ? 'disabled' : ''} class="food-use-btn pad-btn py-1.5 px-2 text-[10px] font-bold text-left ${count <= 0 ? 'opacity-35' : goldenCount > 0 ? 'border-yellow-300' : 'border-amber-300/60'}">
-        <div class="flex justify-between"><span>${f.emoji} ${f.name.split(' ')[0]} ${goldBadge}</span><span class="text-amber-200">x${count}</span></div>
-        <div class="text-[9px] text-emerald-200/90 mt-0.5">${f.shortEffect}</div>
-      </button>`;
-    }).join('');
+    const ownedKeys = RECIPE_KEYS.filter((key) => (player.foods[key] || 0) > 0);
 
+    const itemsHtml =
+      ownedKeys.length === 0
+        ? `<div class="col-span-2 sm:col-span-4 text-center py-2 px-3 rounded-xl bg-black/35 border border-purple-400/25 text-[11px] text-purple-200/85">
+            🧺 No llevas comida ahora mismo · cocina en un fogón 🍳 para llenar tu ${player.hasBackpack ? 'mochila' : 'cesta'}.
+          </div>`
+        : ownedKeys
+            .map((key) => {
+              const count = player.foods[key] || 0;
+              const goldenCount = player.goldenFoods?.[key] || 0;
+              const f = RECIPES_DATA[key];
+              const isOp = f.tier === 'overpowered';
+              const goldBadge = goldenCount > 0 ? `<span class="text-yellow-300">✨${goldenCount}</span>` : '';
+              const opTag = isOp
+                ? '<span class="food-badge-op ml-1">🔥 ROTA</span>'
+                : '';
+              const borderCls = goldenCount > 0
+                ? 'border-yellow-300'
+                : isOp
+                  ? 'border-orange-400/80'
+                  : 'border-amber-300/60';
+              return `<button data-food="${key}" ${this.locked ? 'disabled' : ''} class="food-use-btn pad-btn py-1.5 px-2 text-[10px] font-bold text-left ${borderCls}">
+                <div class="flex items-center justify-between gap-1">
+                  <span class="truncate">${f.emoji} ${f.name} ${goldBadge}${opTag}</span>
+                  <span class="text-amber-200 shrink-0">×${count}</span>
+                </div>
+                <div class="text-[9px] text-emerald-200/95 mt-0.5 truncate">${f.shortEffect}</div>
+              </button>`;
+            })
+            .join('');
+
+    this.foodPanel.classList.add('max-h-[30dvh]', 'overflow-y-auto');
     this.foodPanel.innerHTML = `
       <div class="col-span-2 sm:col-span-4 flex justify-between text-[10px] text-amber-200/90 font-bold px-1">
         <span>${player.hasBackpack ? '🎒 Mochila equipada' : '🧺 Sin mochila (máx 2)'}</span>

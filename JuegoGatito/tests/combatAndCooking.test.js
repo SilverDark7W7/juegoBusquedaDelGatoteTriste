@@ -262,4 +262,166 @@ describe('CookingModel (3-phase immersive recipes)', () => {
     expect(pull.hit).toBe(true);
     expect(pull.snapshot.completed).toBe(true);
   });
+
+  it('regulates fire smoothly in Chocolate, Huevos, and Lasaña without teleporting out of the green zone', () => {
+    const cooking = new CookingModel(new EventBus());
+    cooking.start('chocolate');
+    [0, 1, 2].forEach((i) => cooking.addChocolateBar(i));
+    cooking.pourMilk(100);
+    expect(cooking.phase).toBe(2);
+
+    // En Fuego Bajo no teletransporta a 28° sino que enfría suavemente desde el valor actual
+    cooking.state.heat = 72;
+    cooking.stokeChocolateFire('low');
+    expect(cooking.state.flameLevel).toBe('low');
+    expect(cooking.state.heat).toBeGreaterThan(60);
+    expect(cooking.state.heat).toBeLessThan(72);
+
+    const beforeCool = cooking.state.heat;
+    for (let i = 0; i < 6; i++) cooking.tickChocolate();
+    expect(cooking.state.heat).toBeLessThan(beforeCool);
+    expect(cooking.state.heat).toBeGreaterThan(44);
+
+    // En Fuego Alto no teletransporta a 84° sino que calienta progresivamente hacia arriba
+    cooking.state.heat = 38;
+    cooking.stokeChocolateFire('high');
+    expect(cooking.state.flameLevel).toBe('high');
+    expect(cooking.state.heat).toBeGreaterThan(38);
+    expect(cooking.state.heat).toBeLessThan(50);
+
+    for (let i = 0; i < 10; i++) cooking.tickChocolate();
+    expect(cooking.state.heat).toBeGreaterThanOrEqual(48);
+    expect(cooking.state.heat).toBeLessThanOrEqual(74);
+
+    // En Fuego Medio estabiliza suavemente dentro de la zona verde
+    cooking.stokeChocolateFire('medium');
+    for (let i = 0; i < 12; i++) cooking.tickChocolate();
+    expect(cooking.state.heat).toBeGreaterThanOrEqual(44);
+    expect(cooking.state.heat).toBeLessThanOrEqual(74);
+
+    // Huevos fase 3 soporta Bajo (lento para salvar porciones), Suave y Rápido
+    cooking.start('huevos');
+    for (let i = 0; i < 3; i++) {
+      cooking.state.sweetPos = 50;
+      cooking.crackEggPrecision();
+    }
+    cooking.whiskEggs(100);
+    cooking.addEggSeasoning('salt');
+    cooking.addEggSeasoning('butter');
+    expect(cooking.phase).toBe(3);
+
+    cooking.stokePanHeat('low');
+    const spotBeforeLow = cooking.state.panSpots[0].cook;
+    cooking.tickHuevos();
+    const lowDelta = cooking.state.panSpots[0].cook - spotBeforeLow;
+
+    cooking.stokePanHeat('fast');
+    const spotBeforeFast = cooking.state.panSpots[0].cook;
+    cooking.tickHuevos();
+    const fastDelta = cooking.state.panSpots[0].cook - spotBeforeFast;
+    expect(fastDelta).toBeGreaterThan(lowDelta * 3);
+
+    // Lasaña fase 3 soporta modo explícito 'low' / 'high' y zona verde unificada 64-86%
+    cooking.start('lasana');
+    LASANA_SEQUENCE.forEach((step) => cooking.applyLasanaLayerAction(step.key, 100));
+    cooking.grateCheese(100);
+    expect(cooking.phase).toBe(3);
+
+    cooking.toggleOvenFlame('low');
+    expect(cooking.state.ovenHigh).toBe(false);
+    const bakeBeforeSlow = cooking.state.bake;
+    cooking.tickLasanaOven();
+    const slowRate = cooking.state.bake - bakeBeforeSlow;
+
+    cooking.toggleOvenFlame('high');
+    expect(cooking.state.ovenHigh).toBe(true);
+    const bakeBeforeHigh = cooking.state.bake;
+    cooking.tickLasanaOven();
+    const highRate = cooking.state.bake - bakeBeforeHigh;
+    expect(highRate).toBeGreaterThan(slowRate * 2);
+
+    cooking.state.bake = 65;
+    expect(cooking.pullLasanaFromOven().hit).toBe(true);
+  });
+
+  it('supports Colombian & Guatemalan balanced and OP risk-reward foods, cooking templates, and equipment unequip', () => {
+    const bus = new EventBus();
+    const player = new PlayerModel(bus);
+    const combat = new CombatModel(bus);
+    const cooking = new CookingModel(bus);
+
+    // Equipar y desequipar correctamente en el nuevo menú de equipamiento
+    const baseMaxHp = player.maxHp;
+    const baseAtk = player.getEffectiveAtk();
+    player.acquireEquipment('sun_greatsword', { autoEquip: true });
+    expect(player.equipped.weapon).toBe('sun_greatsword');
+    expect(player.maxHp).toBeGreaterThan(baseMaxHp);
+    expect(player.getEffectiveAtk()).toBeGreaterThan(baseAtk);
+
+    const un = player.unequipSlot('weapon');
+    expect(un.changed).toBe(true);
+    expect(player.equipped.weapon).toBeNull();
+    expect(player.ownedEquipment).toContain('sun_greatsword');
+    expect(player.maxHp).toBe(baseMaxHp);
+    expect(player.getEffectiveAtk()).toBe(baseAtk);
+
+    // Arepa con Queso (🇨🇴 equilibrada): cura veneno y suma poco estreñimiento
+    player.grantBackpack();
+    player.applyPoison(6);
+    player.completeRecipe('arepa_queso');
+    const arepa = player.consumeFood('arepa_queso');
+    expect(arepa.curedPoison).toBe(true);
+    expect(player.isPoisoned).toBe(false);
+    expect(player.constipation).toBe(20);
+
+    // Kak'ik Cobanero Bravo (🇬🇹 ROTA): +100% ATQ, rival vulnerable, pero -25% HP y Frágil 2t
+    combat.start({
+      id: 'boss-food',
+      key: 'celos',
+      name: 'Los Celos',
+      hp: 250,
+      maxHp: 250,
+      atk: 14,
+      def: 2,
+      xp: 30,
+      isBoss: false,
+      quotes: ['...'],
+    });
+    player.completeRecipe('kakik_bravo');
+    const hpBeforeKakik = player.hp;
+    const kakikRes = combat.performFoodPhase('kakik_bravo', player);
+    expect(kakikRes.outcome).toBe('player_done');
+    expect(player.hp).toBeLessThan(hpBeforeKakik);
+    expect(player.hp).toBeGreaterThanOrEqual(1);
+    expect(combat.susanaAtkBuffTurns).toBe(3);
+    expect(combat.susanaAtkBuffMult).toBe(2.0);
+    expect(combat.enemyVulnerableTurns).toBe(3);
+    expect(combat.susanaFragileTurns).toBe(2);
+
+    // Bandeja Paisa Suprema (🇨🇴 ROTA): full HP/MP/PP + 1.85x ATQ, pero +75 estreñimiento y Silencio 1t
+    player.constipation = 0;
+    player.completeRecipe('bandeja_paisa');
+    combat.performFoodPhase('bandeja_paisa', player);
+    expect(player.hp).toBe(player.maxHp);
+    expect(player.constipation).toBeGreaterThanOrEqual(75);
+    expect(combat.susanaSilencedTurns).toBe(1);
+
+    // Tamal Chapín (🇬🇹 ROTA): Fortaleza 0.4 + aturde enemigo, pero -50% MP y -25% ATQ
+    player.mp = 40;
+    player.completeRecipe('tamal_guate');
+    combat.performFoodPhase('tamal_guate', player);
+    expect(combat.susanaDefBuffMult).toBe(0.4);
+    expect(combat.enemyStunned).toBe(true);
+    expect(player.mp).toBe(20);
+    expect(combat.susanaAtkDebuffTurns).toBe(2);
+
+    // Las nuevas recetas se pueden cocinar usando sus plantillas 3D sin errores
+    const snap = cooking.start('bandeja_paisa');
+    expect(snap.recipeKey).toBe('bandeja_paisa');
+    expect(snap.template).toBe('lasana');
+    LASANA_SEQUENCE.forEach((step) => {
+      expect(cooking.applyLasanaLayerAction(step.key, 100).valid).toBe(true);
+    });
+    expect(cooking.phase).toBe(2);
+  });
 });

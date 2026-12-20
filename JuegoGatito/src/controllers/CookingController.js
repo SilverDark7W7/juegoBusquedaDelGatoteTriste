@@ -104,21 +104,22 @@ export class CookingController {
   mountCurrentPhase(snapshot) {
     this.clearTimer();
     this.scene3D?.syncCooking3D(snapshot);
-    const { recipeKey, phase } = snapshot;
+    const { phase } = snapshot;
+    const tpl = snapshot.template || snapshot.recipeKey;
 
-    if (recipeKey === 'chocolate') {
+    if (tpl === 'chocolate') {
       if (phase === 1) this.mountChocolatePhase1(snapshot);
       else if (phase === 2) this.mountChocolatePhase2(snapshot);
       else this.mountChocolatePhase3(snapshot);
-    } else if (recipeKey === 'huevos') {
+    } else if (tpl === 'huevos') {
       if (phase === 1) this.mountHuevosPhase1(snapshot);
       else if (phase === 2) this.mountHuevosPhase2(snapshot);
       else this.mountHuevosPhase3(snapshot);
-    } else if (recipeKey === 'atun') {
+    } else if (tpl === 'atun') {
       if (phase === 1) this.mountAtunPhase1(snapshot);
       else if (phase === 2) this.mountAtunPhase2(snapshot);
       else this.mountAtunPhase3(snapshot);
-    } else if (recipeKey === 'lasana') {
+    } else if (tpl === 'lasana') {
       if (phase === 1) this.mountLasanaPhase1(snapshot);
       else if (phase === 2) this.mountLasanaPhase2(snapshot);
       else this.mountLasanaPhase3(snapshot);
@@ -148,6 +149,7 @@ export class CookingController {
   }
 
   mountChocolatePhase2(snapshot) {
+    this.clearTimer();
     this.view.renderChocolatePhase2(snapshot, {
       onStokeFire: (level) => {
         const res = this.model.stokeChocolateFire(level);
@@ -176,6 +178,7 @@ export class CookingController {
   }
 
   mountChocolatePhase3(snapshot) {
+    this.clearTimer();
     this.view.renderChocolatePhase3(snapshot, {
       onStokeFire: (level) => {
         const res = this.model.stokeChocolateFire(level);
@@ -192,8 +195,7 @@ export class CookingController {
         if (res.snapshot.completed) {
           this.finishRecipe(res.snapshot);
         } else {
-          this.mountChocolatePhase3(res.snapshot);
-          if (res.melted) this.view.updateChocolateLive(res.snapshot, true);
+          this.view.updateChocolatePhase3Live(res.snapshot, res.melted);
         }
       },
     });
@@ -209,6 +211,7 @@ export class CookingController {
 
   // --- Huevos Revueltos ---
   mountHuevosPhase1(snapshot) {
+    this.clearTimer();
     this.view.renderHuevosPhase1(snapshot, {
       onCrack: () => {
         const res = this.model.crackEggPrecision();
@@ -256,6 +259,7 @@ export class CookingController {
   }
 
   mountHuevosPhase3(snapshot) {
+    this.clearTimer();
     this.view.renderHuevosPhase3(snapshot, {
       onFoldSpot: (id) => {
         const res = this.model.foldPanSpot(id);
@@ -321,6 +325,7 @@ export class CookingController {
   }
 
   mountAtunPhase3(snapshot) {
+    this.clearTimer();
     this.view.renderAtunPhase3(snapshot, {
       onSaute: () => {
         const res = this.model.attemptAtunSaute();
@@ -379,9 +384,10 @@ export class CookingController {
   }
 
   mountLasanaPhase3(snapshot) {
+    this.clearTimer();
     this.view.renderLasanaPhase3(snapshot, {
-      onToggleFlame: () => {
-        const res = this.model.toggleOvenFlame();
+      onToggleFlame: (mode) => {
+        const res = this.model.toggleOvenFlame(mode);
         if (!res) return;
         this.audio.playSfx(res.sfx);
         this.scene3D?.syncCooking3D(res.snapshot, 'fire');

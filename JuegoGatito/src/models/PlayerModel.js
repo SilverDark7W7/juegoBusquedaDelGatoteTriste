@@ -144,9 +144,9 @@ export class PlayerModel {
       trust: MOVES_DATA.trust.maxPp,
     };
 
-    this.foods = { chocolate: 0, huevos: 0, atun: 0, lasana: 0 };
-    this.goldenFoods = { chocolate: 0, huevos: 0, atun: 0, lasana: 0 };
-    this.cooked = { chocolate: false, huevos: false, atun: false, lasana: false };
+    this.foods = Object.fromEntries(RECIPE_KEYS.map((k) => [k, 0]));
+    this.goldenFoods = Object.fromEntries(RECIPE_KEYS.map((k) => [k, 0]));
+    this.cooked = Object.fromEntries(RECIPE_KEYS.map((k) => [k, false]));
 
     this.bondGauge = 0;
     this.spices = 0;
@@ -683,6 +683,25 @@ export class PlayerModel {
     return { item, prevItem, changed: true };
   }
 
+  unequipSlot(slot) {
+    if (!['weapon', 'armor', 'accessory'].includes(slot)) return null;
+    const prevId = this.equipped?.[slot];
+    if (!prevId) return { item: null, changed: false };
+    const prevItem = EQUIPMENT_CATALOG[prevId] || null;
+    this.equipped[slot] = null;
+    if (prevItem?.maxHp) {
+      this.maxHp = Math.max(40, this.maxHp - prevItem.maxHp);
+      this.hp = Math.max(1, Math.min(this.maxHp, this.hp));
+    }
+    if (prevItem?.maxMp) {
+      this.maxMp = Math.max(20, this.maxMp - prevItem.maxMp);
+      this.mp = Math.max(0, Math.min(this.maxMp, this.mp));
+    }
+    this.emitChange();
+    this.bus?.emit('player:equipmentChanged', { equipped: { ...this.equipped }, item: null, removed: prevItem });
+    return { item: prevItem, changed: true };
+  }
+
   acquireEquipment(itemId, { autoEquip = true } = {}) {
     const item = EQUIPMENT_CATALOG[itemId];
     if (!item) return null;
@@ -781,18 +800,48 @@ export class PlayerModel {
       wasGolden = true;
     }
     const mult = wasGolden ? 1.35 : 1.0;
-    this.hp = Math.min(this.maxHp, this.hp + Math.round(recipe.hp * mult));
-    this.mp = Math.min(this.maxMp, this.mp + Math.round(recipe.mp * mult));
+    const hpHeal = Math.round((recipe.hp || 0) * mult);
+    const mpHeal = Math.round((recipe.mp || 0) * mult);
+    if (hpHeal > 0) this.hp = Math.min(this.maxHp, this.hp + hpHeal);
+    if (mpHeal > 0) this.mp = Math.min(this.maxMp, this.mp + mpHeal);
+
+    let curedPoison = false;
+    if (recipe.curesPoison || wasGolden) {
+      curedPoison = this.curePoison(false);
+    }
+
+    // Contras de comidas muy rotas (riesgo/recompensa)
+    let hpPaid = 0;
+    let mpPaid = 0;
+    if (recipe.drawback?.hpCostPct) {
+      const wanted = Math.max(1, Math.round(this.maxHp * recipe.drawback.hpCostPct));
+      const before = this.hp;
+      this.hp = Math.max(1, this.hp - wanted);
+      hpPaid = before - this.hp;
+    }
+    if (recipe.drawback?.mpCostPct) {
+      const wanted = Math.round(this.mp * recipe.drawback.mpCostPct);
+      const before = this.mp;
+      this.mp = Math.max(0, this.mp - wanted);
+      mpPaid = before - this.mp;
+    }
+
     if (recipe.ppRestore) {
       this.restorePp(recipe.ppRestore + (wasGolden ? 1 : 0), recipe.ppMoves || null, false);
     }
-    const bondGain = (wasGolden ? 14 : 0) + (this.hasPerk('master_chef') ? 12 : 0);
+    const bondGain =
+      (recipe.bondGain || 0) + (wasGolden ? 14 : 0) + (this.hasPerk('master_chef') ? 12 : 0);
     if (bondGain > 0) {
       this.bondGauge = Math.min(100, this.bondGauge + bondGain);
     }
     const wasAlreadyConstipated = this.isConstipated;
     const satietyBefore = this.getSatietyPct();
-    const constipationGain = satietyBefore >= 65 ? 40 : 34;
+    const constipationGain =
+      typeof recipe.constipationGain === 'number'
+        ? recipe.constipationGain
+        : satietyBefore >= 65
+          ? 40
+          : 34;
     this.constipation = Math.min(100, (this.constipation || 0) + constipationGain);
     const becameConstipated = !wasAlreadyConstipated && this.isConstipated;
 
@@ -801,6 +850,11 @@ export class PlayerModel {
     return {
       ...recipe,
       wasGolden,
+      hpPaid,
+      mpPaid,
+      curedPoison,
+      bondGained: bondGain,
+      constipationGain,
       becameConstipated,
       isConstipated: this.isConstipated,
       constipation: this.constipation,
@@ -928,24 +982,9 @@ export class PlayerModel {
       trust: data.pp?.trust ?? MOVES_DATA.trust.maxPp,
     };
 
-    this.foods = {
-      chocolate: data.foods?.chocolate ?? 0,
-      huevos: data.foods?.huevos ?? 0,
-      atun: data.foods?.atun ?? 0,
-      lasana: data.foods?.lasana ?? 0,
-    };
-    this.goldenFoods = {
-      chocolate: data.goldenFoods?.chocolate ?? 0,
-      huevos: data.goldenFoods?.huevos ?? 0,
-      atun: data.goldenFoods?.atun ?? 0,
-      lasana: data.goldenFoods?.lasana ?? 0,
-    };
-    this.cooked = {
-      chocolate: Boolean(data.cooked?.chocolate),
-      huevos: Boolean(data.cooked?.huevos),
-      atun: Boolean(data.cooked?.atun),
-      lasana: Boolean(data.cooked?.lasana),
-    };
+    this.foods = Object.fromEntries(RECIPE_KEYS.map((k) => [k, data.foods?.[k] ?? 0]));
+    this.goldenFoods = Object.fromEntries(RECIPE_KEYS.map((k) => [k, data.goldenFoods?.[k] ?? 0]));
+    this.cooked = Object.fromEntries(RECIPE_KEYS.map((k) => [k, Boolean(data.cooked?.[k])]));
 
     this.bondGauge = Math.max(0, Math.min(100, data.bondGauge ?? 0));
     this.spices = data.spices ?? 0;

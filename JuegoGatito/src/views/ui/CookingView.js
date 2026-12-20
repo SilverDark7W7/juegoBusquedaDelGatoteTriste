@@ -296,20 +296,28 @@ export class CookingView {
 
     const leftHtml = `
       <div class="cook-meter-box">
-        <div class="flex justify-between text-[9px] sm:text-[10px] font-bold mb-1">
-          <span class="text-sky-300">❄️</span>
-          <span id="choc-combo-badge" class="text-emerald-300">✨ IDEAL (44–74°)</span>
-          <span class="text-rose-400">🔥</span>
+        <div class="flex items-center justify-between text-[9px] sm:text-[10px] font-bold mb-1 gap-1">
+          <span id="choc-temp-readout" class="tabular-nums text-amber-100">🌡️ ${Math.round(snapshot.state.heat)}°</span>
+          <span id="choc-combo-badge" class="text-emerald-300 truncate">✨ IDEAL (44–74°)</span>
         </div>
         <div class="relative h-4 rounded-full bg-slate-900 border border-amber-400/55 overflow-hidden">
-          <div class="absolute top-0 bottom-0 left-[44%] w-[30%] bg-emerald-400/35 border-x-2 border-emerald-300"></div>
-          <div id="choc-heat-bar" class="h-full bg-gradient-to-r from-orange-500 to-amber-300 transition-all duration-75" style="width:${snapshot.state.heat}%"></div>
+          <div class="absolute top-0 bottom-0 left-[44%] w-[30%] bg-emerald-400/35 border-x-2 border-emerald-300 z-10 pointer-events-none"></div>
+          <div id="choc-heat-bar" class="h-full bg-gradient-to-r from-emerald-500 to-amber-300 transition-all duration-75" style="width:${snapshot.state.heat}%"></div>
         </div>
       </div>
       <div class="grid grid-cols-3 gap-1">
-        <button data-flame="low" class="choc-flame-btn pad-btn py-1.5 text-[9px] sm:text-[10px] font-bold">❄️ Bajo</button>
-        <button data-flame="medium" class="choc-flame-btn pad-btn py-1.5 text-[9px] sm:text-[10px] font-bold border-emerald-300/80 text-emerald-200">✨ Medio</button>
-        <button data-flame="high" class="choc-flame-btn pad-btn py-1.5 text-[9px] sm:text-[10px] font-bold">🔥 Alto</button>
+        <button type="button" data-flame="low" class="choc-flame-btn pad-btn py-1.5 px-1 text-[9px] sm:text-[10px] font-bold flex flex-col items-center leading-tight">
+          <span>❄️ Bajo</span>
+          <span class="text-[8px] opacity-75 font-semibold">Enfría</span>
+        </button>
+        <button type="button" data-flame="medium" class="choc-flame-btn pad-btn py-1.5 px-1 text-[9px] sm:text-[10px] font-bold border-emerald-300/80 text-emerald-200 flex flex-col items-center leading-tight">
+          <span>✨ Medio</span>
+          <span class="text-[8px] opacity-75 font-semibold">Estable</span>
+        </button>
+        <button type="button" data-flame="high" class="choc-flame-btn pad-btn py-1.5 px-1 text-[9px] sm:text-[10px] font-bold flex flex-col items-center leading-tight">
+          <span>🔥 Alto</span>
+          <span class="text-[8px] opacity-75 font-semibold">Calienta</span>
+        </button>
       </div>
     `;
 
@@ -386,20 +394,28 @@ export class CookingView {
 
     const leftHtml = `
       <div class="cook-meter-box">
-        <div class="flex justify-between text-[9px] sm:text-[10px] font-bold mb-1">
-          <span class="text-sky-300">❄️</span>
-          <span class="text-emerald-300">✨ IDEAL (44–76°)</span>
-          <span class="text-rose-400">🔥</span>
+        <div class="flex items-center justify-between text-[9px] sm:text-[10px] font-bold mb-1 gap-1">
+          <span id="choc-temp-readout" class="tabular-nums text-amber-100">🌡️ ${Math.round(heat)}°</span>
+          <span id="choc-combo-badge" class="text-emerald-300 truncate">✨ IDEAL (44–76°)</span>
         </div>
         <div class="relative h-4 rounded-full bg-slate-900 border border-amber-400/55 overflow-hidden">
-          <div class="absolute top-0 bottom-0 left-[44%] w-[32%] bg-emerald-400/35 border-x-2 border-emerald-300"></div>
-          <div id="choc-heat-bar" class="h-full bg-gradient-to-r from-orange-500 to-amber-300 transition-all duration-75" style="width:${heat}%"></div>
+          <div class="absolute top-0 bottom-0 left-[44%] w-[32%] bg-emerald-400/35 border-x-2 border-emerald-300 z-10 pointer-events-none"></div>
+          <div id="choc-heat-bar" class="h-full bg-gradient-to-r from-emerald-500 to-amber-300 transition-all duration-75" style="width:${heat}%"></div>
         </div>
       </div>
       <div class="grid grid-cols-3 gap-1">
-        <button data-flame="low" class="choc-flame-btn pad-btn py-1.5 text-[9px] sm:text-[10px] font-bold">❄️ Bajo</button>
-        <button data-flame="medium" class="choc-flame-btn pad-btn py-1.5 text-[9px] sm:text-[10px] font-bold border-emerald-300/80 text-emerald-200">✨ Medio</button>
-        <button data-flame="high" class="choc-flame-btn pad-btn py-1.5 text-[9px] sm:text-[10px] font-bold">🔥 Alto</button>
+        <button type="button" data-flame="low" class="choc-flame-btn pad-btn py-1.5 px-1 text-[9px] sm:text-[10px] font-bold flex flex-col items-center leading-tight">
+          <span>❄️ Bajo</span>
+          <span class="text-[8px] opacity-75 font-semibold">Enfría</span>
+        </button>
+        <button type="button" data-flame="medium" class="choc-flame-btn pad-btn py-1.5 px-1 text-[9px] sm:text-[10px] font-bold border-emerald-300/80 text-emerald-200 flex flex-col items-center leading-tight">
+          <span>✨ Medio</span>
+          <span class="text-[8px] opacity-75 font-semibold">Estable</span>
+        </button>
+        <button type="button" data-flame="high" class="choc-flame-btn pad-btn py-1.5 px-1 text-[9px] sm:text-[10px] font-bold flex flex-col items-center leading-tight">
+          <span>🔥 Alto</span>
+          <span class="text-[8px] opacity-75 font-semibold">Calienta</span>
+        </button>
       </div>
     `;
 
@@ -417,13 +433,13 @@ export class CookingView {
         ${Array.from({ length: cheeseTarget })
           .map((_, idx) => {
             const done = idx < cheeseMelted;
-            return `<button class="cheese-cube-btn cook-ing-card py-1.5 ${done ? 'is-done' : 'is-ready'}" ${done ? 'disabled' : ''}>
+            return `<button type="button" data-cheese-idx="${idx}" class="cheese-cube-btn cook-ing-card py-1.5 ${done ? 'is-done' : 'is-ready'}" ${done ? 'disabled' : ''}>
               <span class="text-lg leading-none">${done ? '✅' : '🧀'}</span>
             </button>`;
           })
           .join('')}
       </div>
-      <button id="btn-drop-cheese" class="rose-btn px-3 py-2 text-xs">🧀 Sumergir (${cheeseMelted}/${cheeseTarget})</button>
+      <button type="button" id="btn-drop-cheese" class="rose-btn px-3 py-2 text-xs">🧀 Sumergir (${cheeseMelted}/${cheeseTarget})</button>
     `;
 
     this.stageEl.innerHTML = wrapWorkspace({
@@ -451,6 +467,32 @@ export class CookingView {
     this.updateChocolateLive(snapshot);
   }
 
+  updateChocolatePhase3Live(snapshot, shakePot = false) {
+    const { cheeseMelted, cheeseTarget } = snapshot.state;
+    const pot = this.stageEl.querySelector('#choc-cheese-pot');
+    if (pot) {
+      pot.innerHTML =
+        cheeseMelted > 0
+          ? Array.from({ length: cheeseMelted })
+              .map(() => '<span class="text-2xl animate-pulse">🧀</span>')
+              .join('')
+          : '<span class="text-[10px] text-amber-200/85 font-bold">Olla lista</span>';
+    }
+    this.stageEl.querySelectorAll('.cheese-cube-btn').forEach((btn) => {
+      const idx = Number(btn.dataset.cheeseIdx);
+      const done = idx < cheeseMelted;
+      btn.disabled = done;
+      btn.classList.toggle('is-done', done);
+      btn.classList.toggle('is-ready', !done);
+      btn.innerHTML = `<span class="text-lg leading-none">${done ? '✅' : '🧀'}</span>`;
+    });
+    const dropBtn = this.stageEl.querySelector('#btn-drop-cheese');
+    if (dropBtn) {
+      dropBtn.textContent = `🧀 Sumergir (${cheeseMelted}/${cheeseTarget})`;
+    }
+    this.updateChocolateLive(snapshot, shakePot);
+  }
+
   updateChocolateLive(snapshot, shakePot = false) {
     this.syncHeader(snapshot);
     const { heat, foam, flameLevel = 'medium', combo = 0 } = snapshot.state;
@@ -460,7 +502,22 @@ export class CookingView {
     const inSweet = !isCold && !isHot;
 
     const bar = this.stageEl.querySelector('#choc-heat-bar');
-    if (bar) bar.style.width = `${heat}%`;
+    if (bar) {
+      bar.style.width = `${heat}%`;
+      bar.className = `h-full transition-all duration-75 ${
+        isCold
+          ? 'bg-gradient-to-r from-sky-500 to-cyan-300'
+          : isHot
+            ? 'bg-gradient-to-r from-orange-500 to-rose-500'
+            : 'bg-gradient-to-r from-emerald-500 to-amber-300'
+      }`;
+    }
+
+    const tempEl = this.stageEl.querySelector('#choc-temp-readout');
+    if (tempEl) {
+      tempEl.textContent = `${isCold ? '❄️' : isHot ? '🔥' : '🌡️'} ${Math.round(heat)}°`;
+      tempEl.className = `tabular-nums ${isCold ? 'text-sky-300' : isHot ? 'text-rose-300' : 'text-emerald-200'}`;
+    }
 
     const foamRing = this.stageEl.querySelector('#choc-foam-ring');
     const foamPct = this.stageEl.querySelector('#choc-foam-pct');
@@ -468,14 +525,33 @@ export class CookingView {
     if (foamRing) foamRing.style.opacity = `${foam / 100}`;
     if (foamPct) foamPct.textContent = `${Math.round(foam)}%`;
     if (comboBadge) {
-      comboBadge.textContent = combo >= 2 ? `🔥 COMBO x${combo}` : '✨ IDEAL (44–74°)';
+      if (snapshot.phase === 2 && combo >= 2) {
+        comboBadge.textContent = `🔥 COMBO x${combo}`;
+        comboBadge.className = 'text-amber-300 truncate';
+      } else if (isCold) {
+        comboBadge.textContent = '❄️ MUY FRÍO';
+        comboBadge.className = 'text-sky-300 truncate';
+      } else if (isHot) {
+        comboBadge.textContent = '🔥 ¡HIERVE!';
+        comboBadge.className = 'text-rose-300 truncate';
+      } else {
+        comboBadge.textContent = `✨ IDEAL (44–${maxSweet}°)`;
+        comboBadge.className = 'text-emerald-300 truncate';
+      }
     }
 
+    const flameRing = {
+      low: 'ring-sky-300',
+      medium: 'ring-emerald-300',
+      high: 'ring-orange-300',
+    };
     this.stageEl.querySelectorAll('.choc-flame-btn').forEach((btn) => {
-      const selected = btn.dataset.flame === flameLevel;
+      const lvl = btn.dataset.flame;
+      const selected = lvl === flameLevel;
       btn.classList.toggle('active', selected);
       btn.classList.toggle('ring-2', selected);
-      btn.classList.toggle('ring-amber-200', selected);
+      btn.classList.remove('ring-sky-300', 'ring-emerald-300', 'ring-orange-300', 'ring-amber-200');
+      if (selected) btn.classList.add(flameRing[lvl] || 'ring-amber-200');
     });
 
     const actionBtn =
@@ -487,9 +563,19 @@ export class CookingView {
     }
 
     if (isCold) {
-      this.setLiveHint('❄️ Muy frío: sube a 🔥 Alto un instante y vuelve a ✨ Medio', 'sky');
+      this.setLiveHint(
+        flameLevel === 'high'
+          ? '🔥 Calentando… cambia a ✨ Medio cuando entre a la zona verde'
+          : '❄️ Muy frío: pon 🔥 Alto para subir el calor a la zona verde',
+        'sky'
+      );
     } else if (isHot) {
-      this.setLiveHint('🔥 ¡Casi hierve! Baja a ❄️ Bajo para cuidar la calidad', 'rose');
+      this.setLiveHint(
+        flameLevel === 'low'
+          ? '❄️ Enfriando… cambia a ✨ Medio cuando vuelva a la zona verde'
+          : '🔥 ¡Muy caliente! Pon ❄️ Bajo para enfriar sin quemar el chocolate',
+        'rose'
+      );
     } else if (snapshot.phase === 2) {
       this.setLiveHint(
         combo >= 2
@@ -740,10 +826,13 @@ export class CookingView {
     const rightHtml = `
       <div class="cook-meter-box text-center">
         <div class="text-[9px] text-amber-200 font-bold">Sartén</div>
-        <div id="pan-heat-val" class="text-base font-black text-amber-100">${Math.round(panHeat)}°</div>
+        <div id="pan-heat-val" class="text-base font-black text-amber-100 tabular-nums">${Math.round(panHeat)}°</div>
       </div>
-      <button data-pan-mode="gentle" class="pan-mode-btn pad-btn py-1.5 text-[10px] font-bold border-emerald-300/80 text-emerald-200">✨ Fuego Suave</button>
-      <button data-pan-mode="fast" class="pan-mode-btn pad-btn py-1.5 text-[10px] font-bold">🔥 Fuego Rápido</button>
+      <div class="grid grid-cols-3 sm:grid-cols-1 gap-1">
+        <button type="button" data-pan-mode="low" class="pan-mode-btn pad-btn py-1.5 text-[9px] sm:text-[10px] font-bold text-sky-200">❄️ Bajo</button>
+        <button type="button" data-pan-mode="gentle" class="pan-mode-btn pad-btn py-1.5 text-[9px] sm:text-[10px] font-bold border-emerald-300/80 text-emerald-200">✨ Suave</button>
+        <button type="button" data-pan-mode="fast" class="pan-mode-btn pad-btn py-1.5 text-[9px] sm:text-[10px] font-bold text-orange-200">🔥 Rápido</button>
+      </div>
     `;
 
     this.stageEl.innerHTML = wrapWorkspace({
@@ -1255,10 +1344,13 @@ export class CookingView {
 
   renderLasanaPhase3(snapshot, { onToggleFlame, onPullOven }) {
     this.syncHeader(snapshot);
-    const { bake, ovenHigh } = snapshot.state;
+    const { bake } = snapshot.state;
 
     const leftHtml = `
-      <button id="btn-oven-flame" class="rose-btn px-3 py-2.5 text-xs w-full">${ovenHigh ? '🔥 Horno Rápido' : '🕯️ Horno Lento'}</button>
+      <div class="grid grid-cols-2 sm:grid-cols-1 gap-1.5">
+        <button type="button" data-oven-mode="low" class="oven-mode-btn pad-btn px-2 py-2 text-[10px] sm:text-xs font-bold text-sky-200 w-full">🕯️ Horno Lento</button>
+        <button type="button" data-oven-mode="high" class="oven-mode-btn pad-btn px-2 py-2 text-[10px] sm:text-xs font-bold text-orange-200 w-full">🔥 Horno Rápido</button>
+      </div>
       <div class="text-[9px] text-amber-200/85 text-center">Cambia a 🕯️ Lento cerca del verde</div>
     `;
 
@@ -1269,18 +1361,18 @@ export class CookingView {
           Horneando...
         </div>
         <div class="relative w-full h-4 bg-slate-900 rounded-full border border-amber-400/55 overflow-hidden">
-          <div class="absolute top-0 bottom-0 left-[66%] w-[18%] bg-emerald-400/60 border-x-2 border-emerald-200"></div>
+          <div class="absolute top-0 bottom-0 left-[64%] w-[22%] bg-emerald-400/60 border-x-2 border-emerald-200 z-10 pointer-events-none"></div>
           <div id="oven-bake-bar" class="h-full bg-gradient-to-r from-amber-300 via-orange-400 to-rose-500 transition-all duration-75" style="width:${bake}%"></div>
         </div>
       </div>
     `;
 
     const rightHtml = `
-      <button id="btn-oven-pull" class="gold-btn px-3 py-3 text-xs transition-transform w-full">🧤 ¡Sacar Gratinada!</button>
+      <button type="button" id="btn-oven-pull" class="gold-btn px-3 py-3 text-xs transition-transform w-full">🧤 ¡Sacar Gratinada!</button>
     `;
 
     this.stageEl.innerHTML = wrapWorkspace({
-      hint: '⏳ Usa 🕯️ Lento a la izquierda y saca la lasaña en la zona verde (66–84%)',
+      hint: '⏳ Usa 🕯️ Lento a la izquierda y saca la lasaña en la zona verde (64–86%)',
       hintTone: 'amber',
       leftTitle: '🔥 Velocidad',
       leftHtml,
@@ -1289,23 +1381,25 @@ export class CookingView {
       rightHtml,
     });
 
-    this.stageEl.querySelector('#btn-oven-flame').addEventListener('click', onToggleFlame);
+    this.stageEl.querySelectorAll('.oven-mode-btn').forEach((btn) => {
+      btn.addEventListener('click', () => onToggleFlame(btn.dataset.ovenMode));
+    });
     this.stageEl.querySelector('#btn-oven-pull').addEventListener('click', onPullOven);
     this.updateLasanaOvenLive(snapshot);
   }
 
   getBakeColor(bake) {
     if (bake < 45) return '#fff3c4';
-    if (bake < 66) return '#f6c86e';
-    if (bake <= 84) return '#e5922b';
+    if (bake < 64) return '#f6c86e';
+    if (bake <= 86) return '#e5922b';
     return '#6e2c14';
   }
 
   updateLasanaOvenLive(snapshot) {
     this.syncHeader(snapshot);
     const { bake, ovenHigh } = snapshot.state;
-    const inSweet = bake >= 66 && bake <= 84;
-    const tooHot = bake > 84;
+    const inSweet = bake >= 64 && bake <= 86;
+    const tooHot = bake > 86;
 
     const bar = this.stageEl.querySelector('#oven-bake-bar');
     if (bar) bar.style.width = `${bake}%`;
@@ -1320,8 +1414,13 @@ export class CookingView {
           : `Horno ${Math.round(bake)}%`;
     }
 
-    const flameBtn = this.stageEl.querySelector('#btn-oven-flame');
-    if (flameBtn) flameBtn.textContent = ovenHigh ? '🔥 Horno Rápido' : '🕯️ Horno Lento';
+    this.stageEl.querySelectorAll('.oven-mode-btn').forEach((btn) => {
+      const isHighBtn = btn.dataset.ovenMode === 'high';
+      const selected = isHighBtn === Boolean(ovenHigh);
+      btn.classList.toggle('active', selected);
+      btn.classList.toggle('ring-2', selected);
+      btn.classList.toggle('ring-amber-200', selected);
+    });
 
     const pullBtn = this.stageEl.querySelector('#btn-oven-pull');
     if (pullBtn) {
@@ -1337,7 +1436,7 @@ export class CookingView {
     } else if (tooHot) {
       this.setLiveHint('🔥 ¡Se pasó! Espera la siguiente pasada en modo 🕯️ Lento', 'rose');
     } else {
-      this.setLiveHint('⏳ Espera la zona verde (66–84%) · usa 🕯️ Lento para precisión', 'amber');
+      this.setLiveHint('⏳ Espera la zona verde (64–86%) · usa 🕯️ Lento para precisión', 'amber');
     }
   }
 
