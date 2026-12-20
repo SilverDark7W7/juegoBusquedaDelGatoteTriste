@@ -48,6 +48,7 @@ export class HudView {
     this.btnStealth = document.getElementById('btn-stealth');
 
     this.stealthVignette = document.getElementById('stealth-vignette');
+    this.poisonVignette = document.getElementById('poison-vignette');
     this.dashFlash = document.getElementById('dash-flash');
     this.areaBanner = document.getElementById('area-discovery-banner');
     this.areaBannerEyebrow = document.getElementById('area-banner-eyebrow');
@@ -153,6 +154,12 @@ export class HudView {
     }
     if (this.stealthVignette) {
       this.stealthVignette.style.opacity = player.isCrouching ? '1' : '0';
+    }
+    if (this.poisonVignette) {
+      this.poisonVignette.style.opacity = player.isPoisoned ? '1' : '0';
+    }
+    if (this.hpBar) {
+      this.hpBar.style.filter = player.isPoisoned ? 'hue-rotate(95deg) saturate(1.4)' : '';
     }
   }
 

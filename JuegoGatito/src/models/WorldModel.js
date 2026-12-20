@@ -24,6 +24,8 @@ export class WorldModel {
     this.map = [];
     this.visited = [];
     this.objects = [];
+    this.projectiles = [];
+    this._nextProjectileId = 1;
     this.doorCoords = { gx: 0, gz: 0 };
     this.goalCoords = { gx: 0, gz: 0 };
     this.spawn = { gx: 1, gz: 1, yaw: -Math.PI / 2 };
@@ -77,6 +79,7 @@ export class WorldModel {
     this.pawHints = data.pawHints.map(([x, z]) => [x, z]);
     this.decorations = (data.decorations || []).map((d) => ({ ...d }));
     this.isFinalLevel = Boolean(data.isFinalLevel);
+    this.projectiles = [];
 
     const entities = [
       ...data.cookingStations.map((s) => ({ ...s })),
@@ -87,6 +90,17 @@ export class WorldModel {
         ? [{ ...data.backpack, collected: false }]
         : []),
       ...(data.ak47 && !this.ak47Collected ? [{ ...data.ak47, collected: false }] : []),
+      ...(data.monkey
+        ? [
+            {
+              ...data.monkey,
+              yaw: 0,
+              throwCooldown: 1.5,
+              throwAnim: 0,
+              announced: false,
+            },
+          ]
+        : []),
       ...(data.spices || []).map((sp) => ({ ...sp, collected: false })),
       ...(data.magicProps || []).map((p) => ({ ...p })),
       { ...data.fountain },
@@ -742,6 +756,89 @@ export class WorldModel {
     }
 
     return newlyAlerted;
+  }
+
+  /**
+   * Actualiza a los Monos Traviesos del mapa y sus bolitas de popó voladoras.
+   * Al impactar a Susana no inicia combate: solo la ralentiza y la envenena temporalmente.
+   */
+  updateMonkeysAndProjectiles(dt, player, rng = Math.random) {
+    if (!dt || dt <= 0) return { thrownBy: [], hitPlayer: false };
+    const thrownBy = [];
+    let hitPlayer = false;
+
+    for (const obj of this.objects) {
+      if (obj.type !== 'monkey') continue;
+      if ((obj.throwAnim || 0) > 0) {
+        obj.throwAnim = Math.max(0, obj.throwAnim - dt);
+      }
+      if ((obj.throwCooldown || 0) > 0) {
+        obj.throwCooldown = Math.max(0, obj.throwCooldown - dt);
+      }
+      if (!player) continue;
+
+      const dx = player.x - obj.wx;
+      const dz = player.z - obj.wz;
+      const dist = Math.hypot(dx, dz);
+
+      if (dist < 13.5 && dist > 0.45 && this.hasLineOfSight(obj.wx, obj.wz, player.x, player.z)) {
+        obj.yaw = Math.atan2(dx, dz);
+        if (obj.throwCooldown <= 0 && dist < 12.2) {
+          const speed = 7.4;
+          const tof = Math.max(0.28, Math.min(1.5, dist / speed));
+          const vy = 0.5 * 5.8 * tof + 0.12;
+          const nx = dx / dist;
+          const nz = dz / dist;
+
+          this.projectiles.push({
+            id: `poop-${this._nextProjectileId++}`,
+            type: 'poop_ball',
+            x: obj.wx + nx * 0.45,
+            y: 1.38,
+            z: obj.wz + nz * 0.45,
+            vx: nx * speed,
+            vy,
+            vz: nz * speed,
+            life: 2.8,
+            spin: 0,
+          });
+          obj.throwCooldown = 2.6 + rng() * 1.4;
+          obj.throwAnim = 0.48;
+          thrownBy.push(obj);
+        }
+      }
+    }
+
+    const isDashing = (player?.dashActiveTimer || 0) > 0;
+    const remaining = [];
+    for (const p of this.projectiles) {
+      p.x += p.vx * dt;
+      p.z += p.vz * dt;
+      p.vy -= 5.8 * dt;
+      p.y += p.vy * dt;
+      p.life -= dt;
+      p.spin = (p.spin || 0) + dt * 11;
+
+      if (p.life <= 0 || p.y <= 0.14) continue;
+      if (this.isSolid(Math.round(p.x / this.tileSize), Math.round(p.z / this.tileSize))) {
+        continue;
+      }
+
+      if (
+        player &&
+        !isDashing &&
+        Math.hypot(p.x - player.x, p.z - player.z) < 0.92 &&
+        p.y < 2.1
+      ) {
+        hitPlayer = true;
+        continue;
+      }
+
+      remaining.push(p);
+    }
+    this.projectiles = remaining;
+
+    return { thrownBy, hitPlayer };
   }
 
   findNearby(px, pz, rescued = false, player = null) {

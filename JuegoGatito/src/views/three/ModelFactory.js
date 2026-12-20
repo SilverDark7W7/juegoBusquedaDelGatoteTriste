@@ -3192,4 +3192,163 @@ export function buildAk47PickupMesh(gx, gz) {
   return group;
 }
 
+/**
+ * Mono Travieso 3D (cel-shaded) que aparece rara vez en los mapas y lanza bolitas de popó.
+ */
+export function buildMonkeyMesh(gx, gz) {
+  const group = new THREE.Group();
+  const bodyRoot = new THREE.Group();
+  group.add(bodyRoot);
+
+  const furBrown = new THREE.MeshStandardMaterial({ color: 0x7c4a24, roughness: 0.72 });
+  const furLight = new THREE.MeshStandardMaterial({ color: 0xe6be91, roughness: 0.68 });
+  const darkMat = new THREE.MeshStandardMaterial({ color: 0x261509, roughness: 0.4 });
+  const poopMat = new THREE.MeshStandardMaterial({ color: 0x5c3614, roughness: 0.55 });
+  const stinkMat = new THREE.MeshBasicMaterial({
+    color: 0x84cc16,
+    transparent: true,
+    opacity: 0.7,
+  });
+
+  // Torso travieso y pancita clara
+  const torso = new THREE.Mesh(new THREE.SphereGeometry(0.4, 14, 12), furBrown);
+  torso.scale.set(0.92, 1.15, 0.85);
+  torso.position.y = 0.85;
+  bodyRoot.add(torso);
+
+  const belly = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 10), furLight);
+  belly.scale.set(0.88, 1.05, 0.55);
+  belly.position.set(0, 0.82, 0.22);
+  bodyRoot.add(belly);
+
+  // Patitas cortas
+  [-1, 1].forEach((side) => {
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.08, 0.44, 8), furBrown);
+    leg.position.set(side * 0.2, 0.26, 0.04);
+    bodyRoot.add(leg);
+    const foot = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), furLight);
+    foot.scale.set(0.95, 0.55, 1.35);
+    foot.position.set(side * 0.2, 0.08, 0.12);
+    bodyRoot.add(foot);
+  });
+
+  // Cabeza de monito con orejas grandes, hocico claro y sonrisa pícara
+  const headGroup = new THREE.Group();
+  headGroup.position.set(0, 1.48, 0.06);
+  bodyRoot.add(headGroup);
+
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.36, 14, 12), furBrown);
+  headGroup.add(head);
+
+  const faceMask = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 10), furLight);
+  faceMask.scale.set(1.06, 0.82, 0.55);
+  faceMask.position.set(0, -0.05, 0.22);
+  headGroup.add(faceMask);
+
+  // Orejas redondas bien visibles
+  [-1, 1].forEach((side) => {
+    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), furBrown);
+    ear.scale.set(0.55, 1.0, 0.9);
+    ear.position.set(side * 0.36, 0.04, 0);
+    headGroup.add(ear);
+    const innerEar = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 8), furLight);
+    innerEar.scale.set(0.4, 0.85, 0.7);
+    innerEar.position.set(side * 0.37, 0.04, 0.06);
+    headGroup.add(innerEar);
+
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), darkMat);
+    eye.position.set(side * 0.12, 0.08, 0.33);
+    headGroup.add(eye);
+  });
+
+  // Sonrisa traviesa
+  const smile = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.02, 6, 12, Math.PI), darkMat);
+  smile.rotation.z = Math.PI;
+  smile.position.set(0, -0.09, 0.35);
+  headGroup.add(smile);
+
+  // Brazo izquierdo apoyado
+  const leftArm = new THREE.Group();
+  leftArm.position.set(-0.4, 1.12, 0.04);
+  const lLimb = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.065, 0.54, 8), furBrown);
+  lLimb.position.y = -0.24;
+  lLimb.rotation.z = 0.25;
+  leftArm.add(lLimb);
+  bodyRoot.add(leftArm);
+
+  // Brazo derecho lanzador con una bolita de popó lista en la mano
+  const rightArm = new THREE.Group();
+  rightArm.position.set(0.4, 1.16, 0.05);
+  const rLimb = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.065, 0.56, 8), furBrown);
+  rLimb.position.set(0.04, 0.22, 0.06);
+  rLimb.rotation.z = -0.2;
+  rightArm.add(rLimb);
+
+  const heldPoop = new THREE.Mesh(new THREE.DodecahedronGeometry(0.14, 0), poopMat);
+  heldPoop.position.set(0.08, 0.54, 0.12);
+  rightArm.add(heldPoop);
+
+  const stinkRing = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.02, 6, 14), stinkMat);
+  stinkRing.position.copy(heldPoop.position);
+  stinkRing.userData.skipToon = true;
+  rightArm.add(stinkRing);
+  bodyRoot.add(rightArm);
+
+  // Cola larga enrollada atrás
+  const tail = new THREE.Group();
+  tail.position.set(0, 0.65, -0.35);
+  const tailStem = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.055, 0.65, 7), furBrown);
+  tailStem.rotation.x = -0.8;
+  tailStem.position.set(0, 0.18, -0.22);
+  tail.add(tailStem);
+  const tailCurl = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.04, 7, 14, Math.PI * 1.4), furBrown);
+  tailCurl.position.set(0, 0.48, -0.45);
+  tailCurl.rotation.y = Math.PI / 2;
+  tail.add(tailCurl);
+  bodyRoot.add(tail);
+
+  stylizeGroupToon(bodyRoot, {
+    outlineColor: 0x221008,
+    outlineThickness: 0.045,
+    addOutlines: true,
+    maxOutlineMeshes: 16,
+  });
+
+  group.add(createContactShadow(0.68, 0.45));
+  group.userData = { bodyRoot, headGroup, rightArm, tail, heldPoop, stinkRing };
+  group.position.set(gx * TILE_SIZE, 0, gz * TILE_SIZE);
+  return group;
+}
+
+/**
+ * Proyectil 3D: bolita de popó voladora con halo apestoso verdoso.
+ */
+export function buildPoopBallMesh() {
+  const group = new THREE.Group();
+  const core = new THREE.Mesh(
+    new THREE.DodecahedronGeometry(0.22, 0),
+    createToonMaterial({ color: 0x5c3412, emissive: 0x2d4a0a, emissiveIntensity: 0.35 })
+  );
+  group.add(core);
+
+  const bump = new THREE.Mesh(
+    new THREE.SphereGeometry(0.12, 8, 6),
+    createToonMaterial({ color: 0x6f4118 })
+  );
+  bump.position.set(0.08, 0.14, 0.04);
+  group.add(bump);
+
+  const stinkGlow = new THREE.Sprite(
+    new THREE.SpriteMaterial({
+      map: createGlowTexture('rgba(145,235,55,0.9)'),
+      transparent: true,
+      opacity: 0.85,
+    })
+  );
+  stinkGlow.scale.set(1.25, 1.25, 1);
+  group.add(stinkGlow);
+
+  return group;
+}
+
 export { getAlertTex };

@@ -165,6 +165,10 @@ export class PlayerModel {
     this.dashActiveTimer = 0;
     this.brazierWarmthBonus = 0;
 
+    // Estado de veneno / ralentización (por bolita de popó de Mono Travieso)
+    this.poisonTimer = 0;
+    this.poisonTickAccum = 0;
+
     this.hasKey = false;
     this.hasBow = false;
     this.hasThread = false;
@@ -282,6 +286,7 @@ export class PlayerModel {
     this.mp = this.maxMp;
     this.restoreAllPp(false);
     this.resetHunger(false);
+    this.curePoison(false);
     if (spawn) {
       this.x = spawn.gx * TILE_SIZE;
       this.z = spawn.gz * TILE_SIZE;
@@ -343,6 +348,7 @@ export class PlayerModel {
     this.dashCooldown = 0;
     this.dashActiveTimer = 0;
     this.brazierWarmthBonus = 0;
+    this.curePoison(false);
     if (resetKey) this.hasKey = false;
     if (recoverRatio > 0) {
       this.hp = Math.min(this.maxHp, this.hp + Math.round(this.maxHp * recoverRatio));
@@ -386,7 +392,57 @@ export class PlayerModel {
     this.hp = this.maxHp;
     this.mp = this.maxMp;
     this.restoreAllPp(false);
+    this.curePoison(false);
     this.emitChange();
+  }
+
+  get isPoisoned() {
+    return (this.poisonTimer || 0) > 0;
+  }
+
+  applyPoison(duration = 8.5) {
+    this.poisonTimer = Math.max(this.poisonTimer || 0, duration);
+    this.poisonTickAccum = 0;
+    this.emitChange();
+    return this.poisonTimer;
+  }
+
+  curePoison(emit = true) {
+    const wasPoisoned = (this.poisonTimer || 0) > 0;
+    this.poisonTimer = 0;
+    this.poisonTickAccum = 0;
+    if (emit && wasPoisoned) this.emitChange();
+    return wasPoisoned;
+  }
+
+  tickPoison(dt) {
+    if (!dt || dt <= 0 || (this.poisonTimer || 0) <= 0) {
+      return { status: 'none', dmg: 0 };
+    }
+    this.poisonTimer = Math.max(0, this.poisonTimer - dt);
+    this.poisonTickAccum = (this.poisonTickAccum || 0) + dt;
+
+    if (this.poisonTickAccum >= 1.6) {
+      this.poisonTickAccum -= 1.6;
+      const dmg = Math.max(3, Math.round(this.maxHp * 0.05));
+      this.hp = Math.max(0, this.hp - dmg);
+      if (this.hp <= 0) {
+        this.poisonTimer = 0;
+        this.poisonTickAccum = 0;
+        this.emitChange();
+        return { status: 'faint', dmg };
+      }
+      this.emitChange();
+      return { status: 'tick', dmg, remaining: this.poisonTimer };
+    }
+
+    if (this.poisonTimer <= 0) {
+      this.poisonTickAccum = 0;
+      this.emitChange();
+      return { status: 'cured', dmg: 0 };
+    }
+
+    return { status: 'active', dmg: 0, remaining: this.poisonTimer };
   }
 
   takeDamage(amount) {

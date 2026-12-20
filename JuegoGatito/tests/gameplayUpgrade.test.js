@@ -291,4 +291,59 @@ describe('Perks, Golden Spices, Enemy Vision AI, Dash & Ambush', () => {
     expect(wildCat.lockedChase).toBe(false);
     expect(wildCat.aiState).toBe('patrol');
   });
+
+  it('spawns rare Mischievous Monkeys across any map, throws poop balls that poison & slow Susana, and damages HP over time', () => {
+    // 1. Verificar aparición rara/aleatoria con baja probabilidad en todos los mapas
+    let spawnedAcrossSamples = 0;
+    const totalMapSamples = 50; // 5 semillas x 10 niveles
+    for (let s = 1; s <= 5; s++) {
+      const c = createCampaignLevels(s * 7777);
+      spawnedAcrossSamples += c.levels.filter((l) => Boolean(l.monkey)).length;
+    }
+    expect(spawnedAcrossSamples).toBeGreaterThan(0);
+    expect(spawnedAcrossSamples).toBeLessThan(totalMapSamples * 0.65);
+
+    // 2. Forzar mono en el Mapa 1 para probar lanzamiento e impacto determinista
+    const bus = new EventBus();
+    const world = new WorldModel(bus, { runSeed: 42424 });
+    const forced = createCampaignLevels(42424, { forceMonkeyLevels: [0, 9] });
+    expect(forced.levels[0].monkey).toBeTruthy();
+    expect(forced.levels[9].monkey).toBeTruthy();
+    world.levels = forced.levels;
+    world.loadLevel(0);
+
+    const monkey = world.objects.find((o) => o.type === 'monkey');
+    expect(monkey).toBeTruthy();
+    monkey.throwCooldown = 0;
+
+    // Susana frente al mono dentro de línea de visión
+    const player = new PlayerModel(bus);
+    player.x = monkey.wx;
+    player.z = monkey.wz + 2.4;
+
+    const throwStep = world.updateMonkeysAndProjectiles(0.05, player, () => 0.5);
+    expect(throwStep.thrownBy).toHaveLength(1);
+    expect(world.projectiles).toHaveLength(1);
+
+    // Simular vuelo hasta que la bolita golpee a Susana
+    let hit = false;
+    for (let i = 0; i < 40 && !hit; i++) {
+      const res = world.updateMonkeysAndProjectiles(0.05, player, () => 0.5);
+      if (res.hitPlayer) hit = true;
+    }
+    expect(hit).toBe(true);
+
+    // Aplicar veneno y verificar bajada progresiva de HP y curación
+    player.applyPoison(5.0);
+    expect(player.isPoisoned).toBe(true);
+    const hpBefore = player.hp;
+    const tick1 = player.tickPoison(1.7);
+    expect(tick1.status).toBe('tick');
+    expect(tick1.dmg).toBeGreaterThan(0);
+    expect(player.hp).toBe(hpBefore - tick1.dmg);
+
+    // La fuente cura el veneno de inmediato
+    player.fullRestore();
+    expect(player.isPoisoned).toBe(false);
+  });
 });

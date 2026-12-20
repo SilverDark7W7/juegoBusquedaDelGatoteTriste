@@ -15,6 +15,8 @@ export class ExplorationController {
     onItemGet,
     onLevelUp,
     onHungerFaint,
+    onPoisonFaint,
+    onPoopHitFx,
     onAutoSave,
   }) {
     this.gameState = gameState;
@@ -32,6 +34,8 @@ export class ExplorationController {
     this.onItemGet = onItemGet;
     this.onLevelUp = onLevelUp;
     this.onHungerFaint = onHungerFaint;
+    this.onPoisonFaint = onPoisonFaint;
+    this.onPoopHitFx = onPoopHitFx;
     this.onAutoSave = onAutoSave;
 
     this.nearbyInteractable = null;
@@ -156,8 +160,28 @@ export class ExplorationController {
     const isIce = curBiome?.key === 'ice_ruins';
     const isDashing = (this.player.dashActiveTimer || 0) > 0;
 
+    // Monos Traviesos y bolitas de popó voladoras
+    const monkeyRes = this.world.updateMonkeysAndProjectiles?.(dt, this.player);
+    if (monkeyRes?.thrownBy?.length > 0) {
+      this.audio.playSfx('monkeyThrow');
+      const firstUnannounced = monkeyRes.thrownBy.find((m) => !m.announced);
+      if (firstUnannounced) {
+        firstUnannounced.announced = true;
+        this.hud.showToast('🐒💩 ¡Un Mono Travieso te lanza bolitas de popó! Esquívalas con Dash [Shift].');
+        this.hud.setLog('🐒 ¡Cuidado! Hay un <strong>Mono Travieso</strong> arrojando bolitas de popó por este pasillo.');
+      }
+    }
+    if (monkeyRes?.hitPlayer) {
+      this.audio.playSfx('poopSplat');
+      this.player.applyPoison(8.5);
+      this.onPoopHitFx?.(this.player.x, this.player.z);
+      this.hud.showToast('💩🤢 ¡Te dio una bolita de popó! Quedas lenta y envenenada (8s).');
+      this.hud.setLog('💩🤢 ¡Guácala! La bolita de popó del mono <strong>ralentizó y envenenó</strong> a Susana por unos segundos (la Fuente ⛲ lo cura).');
+    }
+
     let maxSpeed = sprint ? this.player.sprintSpeed : this.player.speed;
     if (this.player.isCrouching) maxSpeed = this.player.speed * 0.56;
+    if (this.player.isPoisoned) maxSpeed *= 0.56;
     if (isIce && !this.player.isCrouching) maxSpeed *= 1.12;
 
     if (!isDashing) {
@@ -211,6 +235,22 @@ export class ExplorationController {
         if (this.player.mp < this.player.maxMp) this.player.restoreMp(1);
       } else if (curBiome?.key === 'star_library') {
         if (this.player.mp < this.player.maxMp) this.player.restoreMp(2);
+      }
+    }
+
+    // Daño por veneno de la bolita de popó del Mono Travieso
+    if (!this.gameState.rescued && this.player.tickPoison) {
+      const poison = this.player.tickPoison(dt);
+      if (poison.status === 'tick') {
+        this.hud.setLog(
+          `🤢 El veneno apestoso baja <strong>-${poison.dmg} HP</strong> a Susana (quedan ${Math.max(1, Math.ceil(poison.remaining))}s).`
+        );
+      } else if (poison.status === 'cured') {
+        this.hud.showToast('✨ Se pasó el efecto apestoso. ¡Susana vuelve a moverse ágil!');
+      } else if (poison.status === 'faint') {
+        this.resetVelocity();
+        this.onPoisonFaint?.();
+        return false;
       }
     }
 

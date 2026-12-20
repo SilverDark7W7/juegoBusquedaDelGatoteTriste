@@ -283,6 +283,18 @@ export class AudioView {
           this.tone(n, n * 0.86, 0.16, 'sine', 0.085, i * 0.085)
         );
         break;
+      case 'monkeyThrow':
+        // Chillidito travieso de mono + silbido de lanzamiento
+        this.tone(540, 820, 0.08, 'triangle', 0.08, 0);
+        this.tone(680, 960, 0.09, 'triangle', 0.08, 0.08);
+        this.tone(420, 210, 0.14, 'sine', 0.06, 0.14);
+        break;
+      case 'poopSplat':
+        // Splat cómico + zumbido verdoso de veneno
+        this.tone(180, 62, 0.16, 'sawtooth', 0.11, 0);
+        this.tone(240, 130, 0.22, 'square', 0.06, 0.07);
+        this.tone(310, 220, 0.26, 'sine', 0.07, 0.16);
+        break;
       case 'fanfare':
         [523, 659, 784, 987, 1046, 1318, 1568].forEach((n, i) =>
           this.tone(n, n * 1.01, 0.44, 'triangle', 0.1, i * 0.14)

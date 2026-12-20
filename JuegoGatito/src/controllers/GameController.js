@@ -139,6 +139,11 @@ export class GameController {
       onItemGet: (payload) => this.showZeldaItemGet(payload),
       onLevelUp: () => this.openPendingPerkChoice(),
       onHungerFaint: () => this.handleHungerFaint(),
+      onPoisonFaint: () => this.handlePoisonFaint(),
+      onPoopHitFx: (x, z) => {
+        this.scene3D.spawnMagicBurst3D(x, 1.0, z, 0x84cc16, 18);
+        this.scene3D.spawnShockwaveRing3D(x, 0.08, z, 0x6b3e14);
+      },
       onAutoSave: () => this.saveGame({ silent: true }),
     });
 
@@ -392,6 +397,22 @@ export class GameController {
       remainingLives,
       maxLives: this.player.maxLives,
       reason: 'hunger',
+    });
+  }
+
+  handlePoisonFaint() {
+    this.input.exitPointerLock();
+    this.input.clearInputs();
+    this.modals.closeOverlays();
+    this.audio.playSfx('faint');
+    const remainingLives = this.player.loseLife();
+    this.gameState.setPhase(GAME_PHASES.DEFEAT);
+    this.hud.setVisible(false);
+    this.modals.openDefeat({
+      hasSave: Boolean(this.saveModel.hasSave()),
+      remainingLives,
+      maxLives: this.player.maxLives,
+      reason: 'poison',
     });
   }
 

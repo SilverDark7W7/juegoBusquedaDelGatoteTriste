@@ -24,6 +24,8 @@ import {
   buildLevelPortalMesh,
   buildMagicBrazierMesh,
   buildMagicCrystalMesh,
+  buildMonkeyMesh,
+  buildPoopBallMesh,
   buildReunionHearts3D,
   buildRuneSwitchMesh,
   buildSadCatSanctuary,
@@ -107,6 +109,7 @@ export class Scene3DView {
     this.mistSprites = [];
     this.fountainParticles = null;
     this.objectMeshes = new Map();
+    this.projectileMeshes = new Map();
 
     this.init();
   }
@@ -592,6 +595,7 @@ export class Scene3DView {
     this.portalMesh = null;
     this.heart3DGroup = null;
     this.objectMeshes.clear();
+    this.projectileMeshes.clear();
     this.currentGoalCoords = { ...worldModel.goalCoords };
 
     // Aplicar atmósfera visual propia del nivel (Cel-Shaded con cielo ilustrado)
@@ -989,6 +993,10 @@ export class Scene3DView {
         const mesh = buildAk47PickupMesh(obj.gx, obj.gz);
         mesh.userData.interactId = obj.id;
         mesh.userData.interactType = 'ak47';
+        this.worldGroup.add(mesh);
+        this.objectMeshes.set(obj.id, mesh);
+      } else if (obj.type === 'monkey') {
+        const mesh = buildMonkeyMesh(obj.gx, obj.gz);
         this.worldGroup.add(mesh);
         this.objectMeshes.set(obj.id, mesh);
       } else if (obj.type === 'chest') {
@@ -1507,8 +1515,49 @@ export class Scene3DView {
         }
       } else if (obj.type === 'enemy' && !obj.defeated) {
         this.animateEnemyMesh(mesh, obj, now, dt, i);
+      } else if (obj.type === 'monkey') {
+        const u = mesh.userData;
+        mesh.rotation.y = obj.yaw || 0;
+        if (u.bodyRoot) {
+          u.bodyRoot.position.y = Math.abs(Math.sin(now * 0.006 + i)) * 0.14;
+        }
+        if (u.tail) {
+          u.tail.rotation.z = Math.sin(now * 0.008 + i) * 0.25;
+        }
+        if (u.rightArm) {
+          if ((obj.throwAnim || 0) > 0) {
+            const p = 1 - obj.throwAnim / 0.48;
+            u.rightArm.rotation.x = -0.9 + p * 2.4;
+          } else {
+            u.rightArm.rotation.x = -0.35 + Math.sin(now * 0.005 + i) * 0.22;
+          }
+        }
+        if (u.stinkRing) {
+          u.stinkRing.rotation.z = now * 0.004;
+        }
       }
     });
+
+    // Sincronizar proyectiles 3D activos (bolitas de popó lanzadas por Monos Traviesos)
+    const activeProjIds = new Set();
+    for (const p of world.projectiles || []) {
+      activeProjIds.add(p.id);
+      let pMesh = this.projectileMeshes.get(p.id);
+      if (!pMesh) {
+        pMesh = buildPoopBallMesh();
+        this.worldGroup.add(pMesh);
+        this.projectileMeshes.set(p.id, pMesh);
+      }
+      pMesh.position.set(p.x, p.y, p.z);
+      pMesh.rotation.x = p.spin || 0;
+      pMesh.rotation.z = (p.spin || 0) * 0.7;
+    }
+    for (const [id, pMesh] of this.projectileMeshes.entries()) {
+      if (!activeProjIds.has(id)) {
+        this.worldGroup.remove(pMesh);
+        this.projectileMeshes.delete(id);
+      }
+    }
 
     this.lanternLights.forEach((l, i) => {
       l.intensity = 0.82 + Math.sin(now * 0.006 + i * 2) * 0.12;

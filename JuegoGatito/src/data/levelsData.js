@@ -704,6 +704,7 @@ function buildLevelData(
     runSeed = 0,
     includeBackpack = false,
     includeAk47 = false,
+    includeMonkey = false,
     roamingBossKey = null,
     letterTemplate = null,
   } = {}
@@ -976,6 +977,26 @@ function buildLevelData(
     }
   }
 
+  // Mono Travieso aleatorio (baja probabilidad en cualquier mapa): lanza bolitas de popó que ralentizan y envenenan
+  let monkey = null;
+  if (includeMonkey) {
+    const monkeyPos = pickFarthestCell(
+      safeCells,
+      [spawn, doorCoords, keyPos, ...cookingStations, fountainPos],
+      used,
+      rng
+    );
+    if (monkeyPos) {
+      monkey = {
+        id: `monkey-l${spec.number}`,
+        type: 'monkey',
+        name: 'Mono Travieso',
+        gx: monkeyPos.gx,
+        gz: monkeyPos.gz,
+      };
+    }
+  }
+
   const secretPos = pickFarthestCell(
     safeCells,
     [spawn, doorCoords, keyPos, ...propAvoid.slice(-2)],
@@ -1060,6 +1081,7 @@ function buildLevelData(
     secretChest,
     backpack,
     ak47,
+    monkey,
     spices,
     magicProps,
     decorations,
@@ -1071,7 +1093,10 @@ function buildLevelData(
   };
 }
 
-export function createCampaignLevels(runSeed = generateRunSeed(), { forceAk47LevelIndex = undefined } = {}) {
+export function createCampaignLevels(
+  runSeed = generateRunSeed(),
+  { forceAk47LevelIndex = undefined, forceMonkeyLevels = undefined } = {}
+) {
   const seed = (Number(runSeed) >>> 0) || 1337;
   const campaignRng = mulberry32(seed ^ 0x9e3779b9);
   // La ÚNICA mochila del juego aparece aleatoriamente en el Mapa 1 (index 0) o Mapa 2 (index 1)
@@ -1119,15 +1144,19 @@ export function createCampaignLevels(runSeed = generateRunSeed(), { forceAk47Lev
     campaignRng
   );
 
-  const levels = LEVEL_SPECS.map((spec) =>
-    buildLevelData(spec, {
+  const levels = LEVEL_SPECS.map((spec) => {
+    const includeMonkey = Array.isArray(forceMonkeyLevels)
+      ? forceMonkeyLevels.includes(spec.index)
+      : campaignRng() < 0.28;
+    return buildLevelData(spec, {
       runSeed: seed,
       includeBackpack: spec.index === backpackLevelIndex,
       includeAk47: spec.index === ak47LevelIndex,
+      includeMonkey,
       roamingBossKey: roamingBossByLevel[spec.index] || null,
       letterTemplate: spec.isFinalLevel ? finalLetter : deckFirstNine[spec.index],
-    })
-  );
+    });
+  });
   return { runSeed: seed, backpackLevelIndex, ak47LevelIndex, levels };
 }
 
