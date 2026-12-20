@@ -246,7 +246,7 @@ export class ExplorationController {
       obj.type === 'crystal' || obj.type === 'brazier' || obj.type === 'rune_switch' ? 11.5 : 5.2;
 
     if (dist > maxDist) {
-      this.hud.showToast('🐾 Acércate un poquito más para tocarlo en 3D.');
+      this.hud.showToast('🐾 Acércate un poquito más para alcanzarlo.');
       return;
     }
     this.interactWithObject(obj);

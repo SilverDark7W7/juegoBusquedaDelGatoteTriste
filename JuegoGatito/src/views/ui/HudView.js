@@ -171,27 +171,27 @@ export class HudView {
     }
 
     const labels = {
-      cook: `🔥 [E] o clic 3D para cocinar: ${interactable.title}`,
-      chest: '🎁 [E] / Clic 3D para abrir cofre',
+      cook: `🔥 [E] Cocinar en el fogón: ${interactable.title}`,
+      chest: '🎁 [E] Abrir cofre del tesoro',
       secret_chest: interactable.sealed
-        ? '🔒 Cofre Secreto Rúnico (presiona los Botones Rúnicos 🪨 para romper el sello)'
-        : '💖 [E] / Clic 3D para abrir el Cofre Secreto Rúnico (+1 ❤️ Vida y poder)',
-      backpack: '🎒 [E] / Clic 3D para recoger la Mochila (lleva hasta 10 comidas)',
-      crystal: '🔮 [E] / Clic 3D en el Cristal Lunar (+8 MP, +1 PP, revela mapa)',
-      brazier: '🕯️ [E] / Clic 3D para encender Brasero Lunar (+10 HP, +6 XP)',
-      rune_switch: '🪨 [E] / Clic 3D para presionar Botón Rúnico (revela Llave)',
-      letter: '💌 [E] / Clic 3D para leer Cartita del Corazón',
-      spice: `✨ [E] / Clic 3D para recoger Especia: ${interactable.name || 'Especia Mágica'}`,
-      fountain: '⛲ [E] / Tocar para beber de la Fuente',
-      portal: `🌀 [E] / Clic 3D para avanzar al Nivel ${interactable.nextLevelNumber}/10`,
+        ? '🔒 Cofre Secreto Rúnico · Activa las Piedras Rúnicas 🪨 para romper el sello'
+        : '💖 [E] Abrir el Cofre Secreto Rúnico (+1 ❤️ Vida y bendición)',
+      backpack: '🎒 [E] Equipar Mochila Aventurera (guarda hasta 10 platillos)',
+      crystal: '🔮 [E] Tocar Cristal de Eco Lunar (+8 MP, +1 PP y despeja el mapa)',
+      brazier: '🕯️ [E] Encender Brasero Lunar (ilumina el sendero, +10 HP y +6 XP)',
+      rune_switch: '🪨 [E] Presionar Piedra Rúnica (despierta secretos del mapa)',
+      letter: '💌 [E] Leer Cartita del Corazón',
+      spice: `✨ [E] Recoger Especia Mágica: ${interactable.name || 'Sazón Lunar'}`,
+      fountain: '⛲ [E] Beber de la Fuente de los Buenos Recuerdos (restaura todo)',
+      portal: `🌀 [E] Cruzar el Portal Estelar al Reino ${interactable.nextLevelNumber}/10`,
       door: hasKey
         ? interactable.isFinalLevel
-          ? '🔑 [E] / Tocar para abrir la Puerta del Santuario'
-          : '🔑 [E] / Tocar para abrir la Puerta del Nivel'
+          ? '🔑 [E] Abrir la Puerta del Santuario'
+          : '🔑 [E] Abrir la Puerta del Reino'
         : interactable.isFinalLevel
-          ? '🔒 Puerta del Santuario (Necesitas la Llave de la Confianza)'
-          : '🔒 Puerta sellada (Busca la Llave del Nivel en un cofre)',
-      sadcat: '🖤💖 [E] / Tocar para abrazar a tu Gatote Negro',
+          ? '🔒 Puerta del Santuario · Necesitas la Llave de la Confianza 🔑'
+          : '🔒 Puerta sellada · Busca la Llave del Reino en un cofre 🔑',
+      sadcat: '🖤💖 [E] Abrazar a tu Gatote Negro',
     };
 
     this.interactPrompt.textContent = labels[interactable.type] || '✨ [E] Interactuar';

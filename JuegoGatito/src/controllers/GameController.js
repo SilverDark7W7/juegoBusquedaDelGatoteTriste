@@ -285,7 +285,7 @@ export class GameController {
     document.getElementById('btn-bloom')?.addEventListener('click', (e) => {
       const enabled = this.scene3D.toggleBloom();
       e.currentTarget.classList.toggle('opacity-45', !enabled);
-      this.hud.showToast(enabled ? '✨ Brillo mágico (Bloom) activado' : '✨ Brillo mágico desactivado');
+      this.hud.showToast(enabled ? '✨ Resplandor mágico activado' : '✨ Resplandor mágico desactivado');
     });
 
     document.getElementById('btn-quality')?.addEventListener('click', (e) => {

@@ -309,31 +309,31 @@ export class ModalsView {
         have: (player.spices || 0) > 0,
         icon: '✨',
         name: `Especias Mágicas (×${player.spices || 0})`,
-        desc: 'Al cocinar, transforman tu platillo en Dorado (+35% curación, purifica silencio y +30% Vínculo)',
+        desc: 'Al cocinar, convierten tus platillos en Dorados (+35% curación, purifican silencio y llenan +30% Vínculo).',
       },
       {
         have: player.hasBackpack,
         icon: '🎒',
         name: 'Mochila Aventurera',
-        desc: 'Amplía tu capacidad de 2 a 10 comidas',
+        desc: 'Te permite cargar hasta 10 platillos caseros para los caminos largos.',
       },
       {
         have: player.hasKey,
         icon: '🔑',
-        name: 'Llave del Nivel',
-        desc: 'Abre la puerta sellada al sureste del mapa actual',
+        name: 'Llave del Reino',
+        desc: 'Desbloquea la puerta sellada al sureste para enfrentar al guardián y avanzar.',
       },
       {
         have: player.hasBow,
         icon: '🎀',
         name: 'Moño de Promesa',
-        desc: '+5 Defensa permanente',
+        desc: 'Un lazo tejido con cariño que protege a Susana (+5 Defensa permanente).',
       },
       {
         have: player.hasThread,
         icon: '🧵',
         name: 'Hilo Rojo del Corazón',
-        desc: '+6 Valentía (ATQ) permanente',
+        desc: 'Une a Susana con su Gatote y fortalece cada golpe (+6 Valentía permanente).',
       },
     ];
 
@@ -539,8 +539,8 @@ export class ModalsView {
     }
     if (this.defeatDesc) {
       this.defeatDesc.innerHTML = isGameOver
-        ? 'Susana se quedó sin sus 7 vidas. <strong>Debes recargar tu última partida guardada</strong> (o iniciar una nueva aventura con mapas procedurales nuevos).'
-        : `Las sombras vencieron a Susana, pero aún le quedan <strong>${remainingLives} de ${maxLives} vidas</strong>. Puedes reaparecer al inicio del mapa actual o cargar tu último guardado.`;
+        ? 'Susana se quedó sin sus 7 vidas. <strong>Puedes retomar tu último guardado</strong> o comenzar una nueva aventura por caminos distintos.'
+        : `Las sombras vencieron a Susana, pero aún le quedan <strong>${remainingLives} de ${maxLives} vidas</strong>. Puedes recuperar fuerzas en la entrada de este reino o cargar tu último guardado.`;
     }
 
     if (this.btnReviveLife) {

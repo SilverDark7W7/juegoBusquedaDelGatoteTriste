@@ -16,7 +16,7 @@
             <div class="text-5xl animate-pulse">📱🔄</div>
             <h2 class="font-title text-lg font-bold text-amber-200">Mejor en modo horizontal</h2>
             <p class="text-xs text-purple-100/90 leading-relaxed">
-                Gira tu teléfono de lado para explorar el jardín 3D con joystick y cámara más cómodos.
+                Gira tu teléfono de lado para recorrer el jardín nocturno con joystick y cámara más cómodos.
             </p>
             <button id="btn-dismiss-rotate" class="rose-btn px-4 py-2 text-xs">Seguir en vertical</button>
         </div>
@@ -120,8 +120,8 @@
                         <button id="btn-journal" title="Diario de Cartitas (J)" class="pad-btn px-2 py-1 text-[10px] sm:text-[11px] font-bold">💌 Cartitas</button>
                         <button id="btn-music" title="Cajita de música" class="pad-btn px-1.5 py-1 text-xs font-bold">🎵</button>
                         <button id="btn-sfx" title="Sonidos" class="pad-btn px-1.5 py-1 text-xs font-bold">🔊</button>
-                        <button id="btn-bloom" title="Activar/Desactivar Brillo Mágico 3D" class="pad-btn px-1.5 py-1 text-xs font-bold">✨</button>
-                        <button id="btn-quality" title="Calidad gráfica (Alto / Medio / Ligero)" class="pad-btn px-2 py-1 text-[10px] font-bold">⚡ Alto</button>
+                        <button id="btn-bloom" title="Activar o desactivar resplandor mágico" class="pad-btn px-1.5 py-1 text-xs font-bold">✨</button>
+                        <button id="btn-quality" title="Ajustar nivel visual (Alto / Medio / Ligero)" class="pad-btn px-2 py-1 text-[10px] font-bold">⚡ Alto</button>
                         <button id="btn-fullscreen" title="Pantalla completa" class="pad-btn px-1.5 py-1 text-xs font-bold">⛶</button>
                     </div>
                     <div id="btn-open-map" role="button" tabindex="0" title="Toca para abrir el mapa completo (M)" class="hud-minimap-card glass-panel p-1.5 flex flex-col items-center shrink-0 cursor-pointer hover:brightness-110 transition-all">
@@ -153,7 +153,7 @@
             <!-- Centro: Registro compacto -->
             <div class="hud-log-box glass-panel px-3 py-1.5 pointer-events-auto flex-1 max-w-xl mx-1">
                 <p id="rpg-log" class="text-[11px] sm:text-xs text-purple-100 leading-snug line-clamp-2">
-                    Susana entra al jardín nocturno. Usa <strong>WASD</strong> o el <strong>joystick</strong>, desliza a la derecha para mirar 360° y busca los <strong>fogoncitos 🍳</strong>.
+                    Susana entra al jardín nocturno bajo la luna. Explora con <strong>WASD</strong> o el <strong>joystick</strong>, maúlla con <strong>F</strong> para guiarte y busca los <strong>fogones 🍳</strong>.
                 </p>
             </div>
 
@@ -183,7 +183,7 @@
         <div class="cooking-dock glass-panel pointer-events-auto w-full max-w-2xl mx-auto px-3 py-2 sm:px-4 sm:py-2.5">
             <div class="flex items-center justify-between gap-2">
                 <div class="flex items-center gap-2 min-w-0">
-                    <span class="text-[10px] sm:text-[11px] uppercase tracking-widest text-amber-300 font-bold shrink-0">🔥 Cocina 3D</span>
+                    <span class="text-[10px] sm:text-[11px] uppercase tracking-widest text-amber-300 font-bold shrink-0">🔥 Fogón Mágico</span>
                     <div id="cook-steps-badge" class="flex items-center gap-1 shrink-0"></div>
                     <h2 id="cook-title" class="font-title text-sm sm:text-lg font-bold text-amber-100 truncate">Chocolate con Queso</h2>
                 </div>
@@ -436,7 +436,7 @@
             <div class="flex flex-wrap justify-center gap-2">
                 <button id="btn-revive-life" class="hidden gold-btn px-5 py-2.5 text-sm">✨ Continuar (-1 vida)</button>
                 <button id="btn-retry-load" class="hidden gold-btn px-5 py-2.5 text-sm">💾 Cargar último guardado</button>
-                <button id="btn-retry" class="rose-btn px-5 py-2.5 text-sm">🔄 Nueva aventura (mapas nuevos)</button>
+                <button id="btn-retry" class="rose-btn px-5 py-2.5 text-sm">🔄 Nueva aventura (caminos nuevos)</button>
             </div>
         </div>
     </div>
@@ -448,13 +448,13 @@
             <h1 class="font-display text-xl sm:text-3xl font-black text-amber-200 tracking-wide mb-0.5">Susana y su Gatote Triste</h1>
             <h2 class="font-title text-[11px] sm:text-sm text-pink-300 tracking-widest uppercase mb-2.5">Sabores del Corazón</h2>
             <p class="text-xs sm:text-sm text-purple-100/90 leading-relaxed mb-3">
-                Eres <strong>Susana</strong>, una valiente gatita blanca con moño rosa. Supera <strong>10 laberintos procedurales variados con 8 biomas</strong>, busca tu <strong>mochila única</strong>, cocina en los pocos <strong>fogoncitos 🍳</strong>, enfrenta a <strong>16 sombras emocionales</strong> en batallas estilo Pokémon con PP y 7 vidas, y abraza a tu <strong>Gatote Negro Triste</strong>.
+                Eres <strong>Susana</strong>, una valiente gatita blanca con moño rosa. Recorre <strong>10 reinos encantados</strong> llenos de secretos, encuentra tu <strong>mochila aventurera</strong>, cocina platillos con cariño en los <strong>fogones del camino 🍳</strong>, enfrenta a las <strong>sombras del corazón</strong> con ritmo y combos, y vuelve a abrazar a tu <strong>Gatote Negro Triste</strong>.
             </p>
             <div class="grid grid-cols-2 gap-1.5 text-[10px] sm:text-xs text-amber-200/90 bg-black/35 rounded-xl p-2.5 mb-3.5 border border-pink-400/30 text-left">
-                <div>🕹️ <strong>PC:</strong> WASD + Mouse / ←→</div>
-                <div>⚡ <strong>Shift / X:</strong> Dash Felino y Sigilo</div>
-                <div>⚔️ <strong>Combate Activo:</strong> Ritmo, Parry y Combos</div>
-                <div>✨ <strong>Arte Cel-Shaded:</strong> Sombras y 8 Biomas</div>
+                <div>🕹️ <strong>Explorar:</strong> WASD + Mouse o joystick</div>
+                <div>⚡ <strong>Agilidad:</strong> Dash [Shift] y Sigilo [X]</div>
+                <div>⚔️ <strong>Batallas:</strong> Ritmo, Bloqueo y Combos</div>
+                <div>🌙 <strong>Aventura:</strong> 8 biomas mágicos y secretos</div>
             </div>
 
             <!-- Panel Continuar Partida Guardada -->

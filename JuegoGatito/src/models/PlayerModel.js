@@ -11,37 +11,37 @@ export const PERKS_DATA = Object.freeze({
     key: 'agile_paws',
     emoji: '⚡',
     name: 'Patitas Relámpago',
-    desc: '+15% velocidad al explorar y -30% enfriamiento de Dash Felino.',
+    desc: 'Corre 15% más rápido por los pasillos y recarga tu Dash Felino mucho antes.',
   },
   warm_heart: {
     key: 'warm_heart',
     emoji: '💖',
     name: 'Corazón Radiante',
-    desc: '+22 HP Máx inmediato y Ronroneo cura +20% adicional.',
+    desc: 'Aumenta +22 tu Corazón Máximo y vuelve mucho más sanador tu Ronroneo.',
   },
   sharp_timing: {
     key: 'sharp_timing',
     emoji: '🌟',
     name: 'Ritmo Perfecto',
-    desc: '+12% Crítico y zona más amplia para Golpe/Bloqueo Perfecto.',
+    desc: '+12% de golpe crítico y una zona dorada más generosa para ataques y bloqueos perfectos.',
   },
   arcane_meow: {
     key: 'arcane_meow',
     emoji: '🔮',
     name: 'Eco Arcano',
-    desc: '+16 MP Máx y +25% daño extra en Combos Emocionales.',
+    desc: '+16 Calma Máxima y +25% de daño adicional al detonar Combos Emocionales.',
   },
   iron_purr: {
     key: 'iron_purr',
     emoji: '🛡️',
     name: 'Escudo de Terciopelo',
-    desc: '+4 DEF y el Bloqueo Perfecto refleja un contraataque más fuerte.',
+    desc: '+4 Defensa permanente y tus Bloqueos Perfectos devuelven un contraataque más fuerte.',
   },
   master_chef: {
     key: 'master_chef',
     emoji: '✨',
     name: 'Sazón Estelar',
-    desc: 'Obtienes +2 Especias Mágicas y comer platillos llena +25% Vínculo.',
+    desc: 'Recibes 2 Especias Mágicas al instante y cada comida llena +25% de tu barra de Vínculo.',
   },
 });
 
@@ -59,7 +59,7 @@ export const MOVES_DATA = Object.freeze({
     accuracy: 100,
     maxPp: 10,
     mpCost: 0,
-    desc: 'Golpe físico confiable que nunca falla',
+    desc: 'Zarpazo cariñoso que nunca falla y deja 🧡 Calidez para encadenar combos',
   },
   words: {
     key: 'words',
@@ -72,7 +72,7 @@ export const MOVES_DATA = Object.freeze({
     accuracy: 90,
     maxPp: 6,
     mpCost: 6,
-    desc: 'Ataque especial sincero con gran potencia',
+    desc: 'Mensaje sincero que detona 🧡 Calidez en 💖 Combo Corazón y vuelve vulnerable al rival',
   },
   purr: {
     key: 'purr',
@@ -86,7 +86,7 @@ export const MOVES_DATA = Object.freeze({
     accuracy: 100,
     maxPp: 5,
     mpCost: 8,
-    desc: 'Recupera Corazón (HP) y activa Escudo',
+    desc: 'Alivia tu Corazón (HP) y te envuelve en un escudo protector',
   },
   trust: {
     key: 'trust',
@@ -99,7 +99,7 @@ export const MOVES_DATA = Object.freeze({
     accuracy: 78,
     maxPp: 3,
     mpCost: 12,
-    desc: 'Golpe luminoso devastador que baja ATQ rival',
+    desc: 'Destello lunar que debilita al rival y detona 🎯 Vulnerable con gran fuerza',
   },
 });
 
