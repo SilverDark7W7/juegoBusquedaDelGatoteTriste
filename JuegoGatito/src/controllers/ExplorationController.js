@@ -17,6 +17,9 @@ export class ExplorationController {
     onHungerFaint,
     onPoisonFaint,
     onPoopHitFx,
+    onScammerCatEvent,
+    onAddictCatEvent,
+    onLitterboxFx,
     onAutoSave,
   }) {
     this.gameState = gameState;
@@ -36,6 +39,9 @@ export class ExplorationController {
     this.onHungerFaint = onHungerFaint;
     this.onPoisonFaint = onPoisonFaint;
     this.onPoopHitFx = onPoopHitFx;
+    this.onScammerCatEvent = onScammerCatEvent;
+    this.onAddictCatEvent = onAddictCatEvent;
+    this.onLitterboxFx = onLitterboxFx;
     this.onAutoSave = onAutoSave;
 
     this.nearbyInteractable = null;
@@ -139,6 +145,14 @@ export class ExplorationController {
       }
     }
 
+    // Aplicar giro de cámara táctil/mouse suavizado sincronizado con cada frame
+    if (this.input.consumeSmoothLook) {
+      const { yawStep, pitchStep } = this.input.consumeSmoothLook(dt);
+      if (yawStep !== 0 || pitchStep !== 0) {
+        this.player.rotate(yawStep, pitchStep, 1);
+      }
+    }
+
     const { turn, forward, strafe, sprint } = this.input.getMovementAxes();
 
     const targetTurn = turn * this.player.turnSpeed;
@@ -179,9 +193,18 @@ export class ExplorationController {
       this.hud.setLog('💩🤢 ¡Guácala! La bolita de popó del mono <strong>ralentizó y envenenó</strong> a Susana por unos segundos (la Fuente ⛲ lo cura).');
     }
 
+    // Actualizar gatos NPC (Estafador huyendo y Gato Mareado al acercarse)
+    const npcRes = this.world.updateNpcCats?.(dt, this.player);
+    if (npcRes?.triggeredAddict) {
+      this.resetVelocity();
+      this.onAddictCatEvent?.(npcRes.triggeredAddict);
+      return false;
+    }
+
     let maxSpeed = sprint ? this.player.sprintSpeed : this.player.speed;
     if (this.player.isCrouching) maxSpeed = this.player.speed * 0.56;
     if (this.player.isPoisoned) maxSpeed *= 0.56;
+    if (this.player.isConstipated) maxSpeed *= 0.5;
     if (isIce && !this.player.isCrouching) maxSpeed *= 1.12;
 
     if (!isDashing) {
@@ -598,13 +621,34 @@ export class ExplorationController {
       this.nearbyInteractable = null;
       this.hud.setInteractPrompt(null, this.player.hasKey);
       this.onItemGet?.({
-        badge: `✦ CARTITA DEL CORAZÓN #${count}/10 ✦`,
+        badge: `✦ CARTITA DEL CORAZÓN #${count}/${this.world.totalLevels} ✦`,
         icon: '💌',
         title: 'Recuerdo del Gatote',
         desc: `<em>${obj.text}</em>`,
         effect: '📖 Guardada en tu Diario de Cartitas [J]',
         buttonLabel: '💖 Guardar en el diario',
       });
+    } else if (obj.type === 'litterbox') {
+      const res = this.player.useLitterbox();
+      this.audio.playSfx('litterRelief');
+      this.onLitterboxFx?.(obj.wx, obj.wz);
+      this.onAutoSave?.();
+      if (res.wasConstipated) {
+        this.hud.showToast('🪣✨ ¡Qué alivio! Se quitó el estreñimiento y recuperaste tu velocidad (+10 HP, +6 MP).');
+        this.hud.setLog('🪣 Susana usó el <strong>Arenero</strong> y se siente ligerita de nuevo. ¡Ya puede correr normal!');
+      } else if (res.hadAny) {
+        this.hud.showToast('🪣✨ ¡Arenero usado! Estreñimiento en 0% (+10 HP, +6 MP).');
+        this.hud.setLog('🪣 Susana pasó por el <strong>Arenero</strong> a tiempo para prevenir el estreñimiento.');
+      } else {
+        this.hud.showToast('🪣 Arenero limpiecito. Susana ya se sentía bien (+10 HP, +6 MP).');
+        this.hud.setLog('🪣 Susana revisó el <strong>Arenero</strong> del mapa por si lo necesita después.');
+      }
+    } else if (obj.type === 'scammer_cat' && !obj.resolved && !obj.fleeing) {
+      this.resetVelocity();
+      this.onScammerCatEvent?.(obj);
+    } else if (obj.type === 'addict_cat' && !obj.resolved) {
+      this.resetVelocity();
+      this.onAddictCatEvent?.(obj);
     } else if (obj.type === 'fountain') {
       this.player.fullRestore();
       this.audio.playSfx('heal');

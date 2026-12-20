@@ -22,6 +22,7 @@ export class Interactive3DManager {
     this.downX = 0;
     this.downY = 0;
     this.downTime = 0;
+    this._lastHoverCheck = 0;
 
     this.bindEvents();
   }
@@ -51,10 +52,18 @@ export class Interactive3DManager {
     });
 
     this.canvas.addEventListener('pointermove', (e) => {
+      // En táctil o mientras se arrastra la cámara no hacer raycast costoso en cada frame
+      if (e.pointerType === 'touch' || e.buttons !== 0) {
+        if (this.hoveredId) this.setHover(null);
+        return;
+      }
       if (!this.canInteract()) {
         this.setHover(null);
         return;
       }
+      const now = performance.now();
+      if (now - this._lastHoverCheck < 90) return;
+      this._lastHoverCheck = now;
       const hit =
         document.pointerLockElement === this.canvas
           ? this.pickAtNdc(0, 0)

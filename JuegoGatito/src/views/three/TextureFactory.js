@@ -642,7 +642,12 @@ export function createBiomeTextures(biome = 'garden') {
   };
 }
 
+const glowTextureCache = new Map();
+
 export function createGlowTexture(color = 'rgba(255,215,140,0.85)') {
+  const cached = glowTextureCache.get(color);
+  if (cached) return cached;
+
   const { c, ctx } = makeCanvas(128);
 
   const grad = ctx.createRadialGradient(64, 64, 4, 64, 64, 62);
@@ -652,7 +657,9 @@ export function createGlowTexture(color = 'rgba(255,215,140,0.85)') {
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 128, 128);
 
-  return new THREE.CanvasTexture(c);
+  const tex = new THREE.CanvasTexture(c);
+  glowTextureCache.set(color, tex);
+  return tex;
 }
 
 /**

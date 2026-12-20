@@ -12,10 +12,24 @@ export const DEFAULT_SETTINGS = Object.freeze({
   bloom: true,
 });
 
+function isMobileViewport() {
+  if (typeof window === 'undefined') return false;
+  return Boolean(
+    window.matchMedia?.('(pointer: coarse)')?.matches ||
+      Math.min(window.innerWidth || 9999, window.innerHeight || 9999) <= 540
+  );
+}
+
 export class SettingsModel {
   constructor(storage = typeof window !== 'undefined' ? window.localStorage : null) {
     this.storage = storage;
-    this.data = { ...DEFAULT_SETTINGS };
+    const mobile = isMobileViewport();
+    this.data = {
+      ...DEFAULT_SETTINGS,
+      // En móvil iniciar en modo fluido (sin Bloom pesado ni sombras 2K) para 60 FPS reales
+      quality: mobile ? 'medium' : DEFAULT_SETTINGS.quality,
+      bloom: mobile ? false : DEFAULT_SETTINGS.bloom,
+    };
     this.load();
   }
 

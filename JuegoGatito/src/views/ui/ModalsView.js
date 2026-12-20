@@ -78,6 +78,13 @@ export class ModalsView {
     this.btnItemGetOk = document.getElementById('btn-item-get-ok');
     this._itemGetCleanup = null;
 
+    this.npcEventModal = document.getElementById('npc-event-modal');
+    this.npcEventBadge = document.getElementById('npc-event-badge');
+    this.npcEventIcon = document.getElementById('npc-event-icon');
+    this.npcEventTitle = document.getElementById('npc-event-title');
+    this.npcEventDesc = document.getElementById('npc-event-desc');
+    this.npcEventActions = document.getElementById('npc-event-actions');
+
     this.reunionModal = document.getElementById('reunion-modal');
     this.reunionIllustration = document.getElementById('reunion-illustration');
     this.reunionDialogue = document.getElementById('reunion-dialogue');
@@ -207,7 +214,7 @@ export class ModalsView {
         <span class="text-[10px] px-2 py-0.5 rounded-full bg-black/40 border border-amber-300/35 text-amber-100/90">Guardado a las ${timeStr}</span>
       </div>
       <div class="flex flex-wrap items-center justify-center gap-1.5 text-[11px] font-bold">
-        <span class="px-2.5 py-1 rounded-lg bg-black/40 border border-amber-400/35 text-amber-100">🗺️ Reino ${summary.stageNumber || 1}/10</span>
+        <span class="px-2.5 py-1 rounded-lg bg-black/40 border border-amber-400/35 text-amber-100">🗺️ Reino ${summary.stageNumber || 1}/15</span>
         <span class="px-2.5 py-1 rounded-lg bg-black/40 border border-rose-400/35 text-rose-200">❤️ ${summary.lives ?? 7}/7</span>
         <span class="px-2.5 py-1 rounded-lg bg-black/40 border border-violet-400/35 text-violet-200">⭐ Nv.${summary.level}</span>
         <span class="px-2.5 py-1 rounded-lg bg-black/40 border border-pink-400/35 text-pink-200">${summary.hasBackpack ? '🎒 Mochila' : '🧺 Cesta'}</span>
@@ -253,10 +260,10 @@ export class ModalsView {
               <span class="text-[9px] text-amber-200/80">${timeStr}</span>
             </div>
             <div class="text-[10px] text-purple-100/95 font-bold mt-1">
-              🗺️ Reino ${summary.stageNumber}/10 · Nv.${summary.level}
+              🗺️ Reino ${summary.stageNumber}/15 · Nv.${summary.level}
             </div>
             <div class="text-[10px] text-pink-200/90 mt-0.5">
-              ❤️ ${summary.lives}/7 · 🍳 ${summary.cookedCount}/4 · 💌 ${summary.lettersCount}/10
+              ❤️ ${summary.lives}/7 · 🍳 ${summary.cookedCount}/4 · 💌 ${summary.lettersCount}/15
             </div>
           </div>
           <div class="flex items-center gap-1">
@@ -479,7 +486,7 @@ export class ModalsView {
             <div class="text-[10px] text-purple-100/90 mt-0.5">
               ${
                 summary
-                  ? `🗺️ Reino ${summary.stageNumber}/10 · Nv.${summary.level} · ❤️ ${summary.lives}/7 · 🍳 ${summary.cookedCount}/4 · 💌 ${summary.lettersCount}/10`
+                  ? `🗺️ Reino ${summary.stageNumber}/15 · Nv.${summary.level} · ❤️ ${summary.lives}/7 · 🍳 ${summary.cookedCount}/4 · 💌 ${summary.lettersCount}/15`
                   : '<span class="italic text-purple-300/65">Ranura vacía</span>'
               }
             </div>
@@ -573,9 +580,14 @@ export class ModalsView {
     if (player.isPoisoned) {
       statusBadges.push('<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-lime-950/80 border border-lime-400/70 text-lime-200">🤢 Envenenada</span>');
     }
+    if (player.isConstipated) {
+      statusBadges.push('<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-950/80 border border-amber-400/70 text-amber-200">😖 Estreñida (-50% vel.)</span>');
+    }
     if (player.isCrouching) {
       statusBadges.push('<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-cyan-950/80 border border-cyan-400/60 text-cyan-200">🤫 En Sigilo</span>');
     }
+    const satietyPct = player.getSatietyPct ? player.getSatietyPct() : 100;
+    const constipPct = player.getConstipationPct ? player.getConstipationPct() : 0;
 
     const movesHtml = MOVE_KEYS.map((k) => {
       const m = player.getMoveInfo ? player.getMoveInfo(k) : MOVES_DATA[k];
@@ -660,6 +672,23 @@ export class ModalsView {
         <div class="stat-tile border-amber-400/35">
           <div class="text-[9px] font-bold text-amber-200">🌟 Vínculo</div>
           <div class="font-extrabold text-amber-100 text-xs sm:text-sm tabular-nums">${Math.round(player.bondGauge || 0)}%</div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2">
+        <div class="menu-surface p-2.5 border-emerald-400/30">
+          <div class="flex justify-between text-[10px] font-bold text-emerald-200 mb-1">
+            <span>🍽️ Saciedad (Hambre)</span>
+            <span class="tabular-nums">${satietyPct}%</span>
+          </div>
+          <div class="bar-bg h-2"><div class="h-full ${satietyPct <= 25 ? 'bg-rose-500' : 'bg-gradient-to-r from-emerald-500 to-lime-300'}" style="width:${satietyPct}%"></div></div>
+        </div>
+        <div class="menu-surface p-2.5 border-amber-400/30">
+          <div class="flex justify-between text-[10px] font-bold text-amber-200 mb-1">
+            <span>🚽 Estreñimiento</span>
+            <span class="tabular-nums">${constipPct}%</span>
+          </div>
+          <div class="bar-bg h-2"><div class="h-full ${player.isConstipated ? 'bg-rose-600' : 'bg-gradient-to-r from-amber-700 to-amber-400'}" style="width:${constipPct}%"></div></div>
         </div>
       </div>
 
@@ -901,7 +930,7 @@ export class ModalsView {
     this.closeOverlays();
     this.setInGameMenuNavVisible(true);
 
-    const total = 10;
+    const total = 15;
     const found = letters.length;
     const pct = Math.min(100, Math.round((found / total) * 100));
     if (this.journalProgressText) {
@@ -1006,7 +1035,7 @@ export class ModalsView {
     }
 
     if (this.portalWarpEyebrow) {
-      this.portalWarpEyebrow.textContent = `✦ VIAJANDO AL REINO ${nextLevelNumber} DE 10 ✦`;
+      this.portalWarpEyebrow.textContent = `✦ VIAJANDO AL REINO ${nextLevelNumber} DE 15 ✦`;
     }
     if (this.portalWarpTitle) {
       this.portalWarpTitle.textContent = nextLevelName;
@@ -1035,7 +1064,7 @@ export class ModalsView {
       return;
     }
 
-    const romans = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
+    const romans = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV'];
     const biomeEmblems = {
       garden: '🌸',
       mist: '🌫️',
@@ -1081,7 +1110,27 @@ export class ModalsView {
         '<strong class="text-amber-200">Eco del Gatote 🖤:</strong> “<em>…Ya puedo ver el brillo de tu moño rosa a través de la escarcha…</em>”',
       ],
       10: [
-        '<strong class="text-pink-300">Susana 🤍🎀:</strong> “La Catedral Final. Detrás de La Soledad estás tú esperándome bajo la luna llena. ¡Allá voy, mi amor!”',
+        '<strong class="text-pink-300">Susana 🤍🎀:</strong> “Espejos por todas partes… ¡no dejaré que el autosabotaje nuble lo que siento!”',
+        '<strong class="text-amber-200">Eco del Gatote 🖤:</strong> “<em>…Mira tu reflejo como yo te veo, Susana: valiente, dulce y única…</em>”',
+      ],
+      11: [
+        '<strong class="text-pink-300">Susana 🤍🎀:</strong> “Esta selva lunar es inmensa, pero tu cascabel resuena cada vez más cerca.”',
+        '<strong class="text-amber-200">Eco del Gatote 🖤:</strong> “<em>…Cada paso entre estas raíces nos acerca más a nuestro abrazo…</em>”',
+      ],
+      12: [
+        '<strong class="text-pink-300">Susana 🤍🎀:</strong> “Cristales rotos brillando en la oscuridad… ¡juntos podemos sanar cualquier grieta!”',
+        '<strong class="text-amber-200">Eco del Gatote 🖤:</strong> “<em>…No temas fallar, mi amor… siempre estaré orgulloso de ti…</em>”',
+      ],
+      13: [
+        '<strong class="text-pink-300">Susana 🤍🎀:</strong> “La Forja de las Promesas arde fuerte, ¡pero mi cariño por ti brilla aún más!”',
+        '<strong class="text-amber-200">Eco del Gatote 🖤:</strong> “<em>…Siento el calor de tu valentía atravesando los muros…</em>”',
+      ],
+      14: [
+        '<strong class="text-pink-300">Susana 🤍🎀:</strong> “El penúltimo puente bajo el eclipse. ¡Solo un reino más para llegar hasta ti!”',
+        '<strong class="text-amber-200">Eco del Gatote 🖤:</strong> “<em>…Ya casi puedo ver el brillo de tu moño rosa a lo lejos…</em>”',
+      ],
+      15: [
+        '<strong class="text-pink-300">Susana 🤍🎀:</strong> “La inmensa Catedral Final. Detrás de La Soledad estás tú esperándome bajo la luna llena. ¡Allá voy, mi amor!”',
         '<strong class="text-amber-200">Eco del Gatote 🖤:</strong> “<em>…Aquí estoy, Susana… te espero en el corazón del Santuario…</em>”',
       ],
     };
@@ -1092,7 +1141,7 @@ export class ModalsView {
 
     const chapterRoman = romans[levelData.number - 1] || String(levelData.number);
     if (this.storyBadge) {
-      this.storyBadge.textContent = `✦ CAPÍTULO ${chapterRoman} · REINO ${levelData.number} DE 10 ✦`;
+      this.storyBadge.textContent = `✦ CAPÍTULO ${chapterRoman} · REINO ${levelData.number} DE 15 ✦`;
     }
     if (this.storyEmblem) {
       this.storyEmblem.textContent = biomeEmblems[levelData.biome] || '🌀';
@@ -1156,7 +1205,7 @@ export class ModalsView {
       <span class="px-2.5 py-1 rounded-full bg-black/40 border border-amber-400/45">⭐ Nivel <strong>${player.level}</strong></span>
       <span class="px-2.5 py-1 rounded-full bg-black/40 border border-rose-400/45 text-rose-200">❤️ <strong>${player.lives}/${player.maxLives}</strong></span>
       <span class="px-2.5 py-1 rounded-full bg-black/40 border border-emerald-400/45 text-emerald-200">🍳 <strong>${cookedNames.length}/4</strong></span>
-      <span class="px-2.5 py-1 rounded-full bg-black/40 border border-pink-400/45 text-pink-200">💌 <strong>${player.letters.length}/10</strong></span>
+      <span class="px-2.5 py-1 rounded-full bg-black/40 border border-pink-400/45 text-pink-200">💌 <strong>${player.letters.length}/15</strong></span>
       <span class="px-2.5 py-1 rounded-full bg-black/40 border border-purple-400/45 text-purple-200">⚔️ <strong>${player.defeated}</strong> sombras</span>
     `;
 
@@ -1304,6 +1353,47 @@ export class ModalsView {
     this.controlsModal.classList.add('flex');
     this._notifyOverlayChange();
     return true;
+  }
+
+  openNpcEvent({
+    badge = '✦ ENCUENTRO INESPERADO ✦',
+    icon = '🐱',
+    title = 'Gato misterioso',
+    desc = '',
+    actions = [],
+  } = {}) {
+    if (!this.npcEventModal) return;
+    if (this.npcEventBadge) this.npcEventBadge.textContent = badge;
+    if (this.npcEventIcon) this.npcEventIcon.textContent = icon;
+    if (this.npcEventTitle) this.npcEventTitle.textContent = title;
+    if (this.npcEventDesc) this.npcEventDesc.innerHTML = desc;
+
+    if (this.npcEventActions) {
+      this.npcEventActions.innerHTML = actions
+        .map(
+          (a, idx) =>
+            `<button type="button" data-npc-act="${idx}" class="${a.style || 'gold-btn'} px-4 py-2 text-xs sm:text-sm flex-1">${a.label}</button>`
+        )
+        .join('');
+
+      this.npcEventActions.querySelectorAll('[data-npc-act]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const idx = Number(btn.dataset.npcAct);
+          this.closeNpcEvent();
+          actions[idx]?.onClick?.();
+        });
+      });
+    }
+
+    this.npcEventModal.classList.remove('hidden');
+    this.npcEventModal.classList.add('flex');
+    this._notifyOverlayChange();
+  }
+
+  closeNpcEvent() {
+    this.npcEventModal?.classList.add('hidden');
+    this.npcEventModal?.classList.remove('flex');
+    this._notifyOverlayChange();
   }
 
   /**

@@ -1,4 +1,5 @@
 import { TILE_SIZE, TILE_TYPES } from '../data/mapData.js';
+import { createEnemyInstance } from '../data/enemiesData.js';
 import {
   BIOME_META,
   createCampaignLevels,
@@ -98,6 +99,31 @@ export class WorldModel {
               throwCooldown: 1.5,
               throwAnim: 0,
               announced: false,
+            },
+          ]
+        : []),
+      ...(data.litterbox ? [{ ...data.litterbox }] : []),
+      ...(data.scammerCat
+        ? [
+            {
+              ...data.scammerCat,
+              yaw: 0,
+              fleeing: false,
+              fleeTimer: 0,
+              fleeDirX: 0,
+              fleeDirZ: 0,
+              collected: false,
+            },
+          ]
+        : []),
+      ...(data.addictCat
+        ? [
+            {
+              ...data.addictCat,
+              yaw: 0,
+              resolved: false,
+              collected: false,
+              cooldown: 0,
             },
           ]
         : []),
@@ -208,18 +234,13 @@ export class WorldModel {
   }
 
   collidesAt(nx, nz, radius = 0.62) {
-    const corners = [
-      [nx - radius, nz - radius],
-      [nx + radius, nz - radius],
-      [nx - radius, nz + radius],
-      [nx + radius, nz + radius],
-    ];
-    for (const [cx, cz] of corners) {
-      if (this.isSolid(Math.round(cx / this.tileSize), Math.round(cz / this.tileSize))) {
-        return true;
-      }
-    }
-    return false;
+    const inv = 1 / this.tileSize;
+    return (
+      this.isSolid(Math.round((nx - radius) * inv), Math.round((nz - radius) * inv)) ||
+      this.isSolid(Math.round((nx + radius) * inv), Math.round((nz - radius) * inv)) ||
+      this.isSolid(Math.round((nx - radius) * inv), Math.round((nz + radius) * inv)) ||
+      this.isSolid(Math.round((nx + radius) * inv), Math.round((nz + radius) * inv))
+    );
   }
 
   revealAt(wx, wz, radius = 1) {
@@ -841,6 +862,91 @@ export class WorldModel {
     return { thrownBy, hitPlayer };
   }
 
+  /**
+   * Crea una instancia de Jefe Opcional (Gata Mafiosa Luz o Perro Callejero Robinson)
+   * escalada al nivel actual (invocada por el evento del Gato Mareado).
+   */
+  createOptionalBoss(bossKey, nearObj = null) {
+    const gx = nearObj?.gx ?? this.spawn.gx;
+    const gz = nearObj?.gz ?? this.spawn.gz;
+    return createEnemyInstance({
+      id: `optional-boss-l${this.levelNumber}-${bossKey}-${Date.now()}`,
+      key: bossKey,
+      gx,
+      gz,
+      levelIndex: this.levelIndex,
+      isBoss: false,
+      isGuardian: false,
+      isRoamingBoss: true,
+    });
+  }
+
+  /**
+   * Hace que el Gato Estafador salga corriendo por el pasillo antes de desaparecer.
+   */
+  triggerScammerFlee(scammerId, playerX, playerZ) {
+    const obj = this.getObjectById(scammerId);
+    if (!obj || obj.type !== 'scammer_cat') return;
+    obj.resolved = true;
+    obj.fleeing = true;
+    obj.fleeTimer = 2.6;
+    const dx = obj.wx - playerX;
+    const dz = obj.wz - playerZ;
+    const dist = Math.max(0.01, Math.hypot(dx, dz));
+    obj.fleeDirX = dx / dist;
+    obj.fleeDirZ = dz / dist;
+    obj.yaw = Math.atan2(obj.fleeDirX, obj.fleeDirZ);
+  }
+
+  /**
+   * Actualiza los gatos NPC (huida del Gato Estafador y detección de cercanía del Gato Mareado).
+   */
+  updateNpcCats(dt, player) {
+    if (!dt || dt <= 0) return { triggeredAddict: null };
+    let triggeredAddict = null;
+
+    for (const obj of this.objects) {
+      if (obj.collected) continue;
+
+      if (obj.type === 'scammer_cat') {
+        if (obj.fleeing) {
+          obj.fleeTimer -= dt;
+          const spd = 8.4;
+          const nx = obj.wx + obj.fleeDirX * spd * dt;
+          const nz = obj.wz + obj.fleeDirZ * spd * dt;
+          if (!this.collidesAt(nx, obj.wz, 0.4)) obj.wx = nx;
+          else obj.fleeDirX *= -1;
+          if (!this.collidesAt(obj.wx, nz, 0.4)) obj.wz = nz;
+          else obj.fleeDirZ *= -1;
+          obj.yaw = Math.atan2(obj.fleeDirX, obj.fleeDirZ);
+          if (obj.fleeTimer <= 0) {
+            obj.fleeing = false;
+            obj.collected = true;
+            this.bus?.emit('world:objectRemoved', { id: obj.id, object: obj });
+          }
+        } else if (player) {
+          const dx = player.x - obj.wx;
+          const dz = player.z - obj.wz;
+          if (Math.hypot(dx, dz) < 10) obj.yaw = Math.atan2(dx, dz);
+        }
+      } else if (obj.type === 'addict_cat') {
+        if ((obj.cooldown || 0) > 0) obj.cooldown = Math.max(0, obj.cooldown - dt);
+        if (player && !obj.resolved) {
+          const dx = player.x - obj.wx;
+          const dz = player.z - obj.wz;
+          const dist = Math.hypot(dx, dz);
+          if (dist < 10) obj.yaw = Math.atan2(dx, dz);
+          // Al acercarse lo suficiente, el Gato Mareado dispara su evento (o al interactuar con [E])
+          if (dist < 3.4 && (obj.cooldown || 0) <= 0 && !triggeredAddict) {
+            triggeredAddict = obj;
+          }
+        }
+      }
+    }
+
+    return { triggeredAddict };
+  }
+
   findNearby(px, pz, rescued = false, player = null) {
     let interactable = null;
     const isDashing = (player?.dashActiveTimer || 0) > 0;
@@ -882,6 +988,9 @@ export class WorldModel {
         obj.type === 'secret_chest' ||
         obj.type === 'backpack' ||
         obj.type === 'ak47' ||
+        obj.type === 'litterbox' ||
+        (obj.type === 'scammer_cat' && !obj.resolved && !obj.fleeing) ||
+        (obj.type === 'addict_cat' && !obj.resolved) ||
         obj.type === 'letter' ||
         obj.type === 'spice' ||
         obj.type === 'fountain' ||
@@ -953,6 +1062,9 @@ export class WorldModel {
       activatedProps: this.objects
         .filter((o) => o.activated || o.lit || o.pressed)
         .map((o) => o.id),
+      resolvedNpcs: this.objects
+        .filter((o) => (o.type === 'scammer_cat' || o.type === 'addict_cat') && (o.resolved || o.collected))
+        .map((o) => o.id),
     };
   }
 
@@ -988,6 +1100,7 @@ export class WorldModel {
     const spiceSet = new Set(data.collectedSpices || []);
     const defeatedSet = new Set(data.defeatedEnemies || []);
     const activatedSet = new Set(data.activatedProps || []);
+    const resolvedNpcSet = new Set(data.resolvedNpcs || []);
 
     for (const obj of this.objects) {
       if ((obj.type === 'chest' || obj.type === 'secret_chest') && openedSet.has(obj.id)) {
@@ -1004,6 +1117,10 @@ export class WorldModel {
       if (obj.type === 'crystal' && activatedSet.has(obj.id)) obj.activated = true;
       if (obj.type === 'brazier' && activatedSet.has(obj.id)) obj.lit = true;
       if (obj.type === 'rune_switch' && activatedSet.has(obj.id)) obj.pressed = true;
+      if ((obj.type === 'scammer_cat' || obj.type === 'addict_cat') && resolvedNpcSet.has(obj.id)) {
+        obj.resolved = true;
+        obj.collected = true;
+      }
     }
   }
 }

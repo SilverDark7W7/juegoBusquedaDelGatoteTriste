@@ -3641,4 +3641,271 @@ export function buildPoopBallMesh() {
   return group;
 }
 
+/**
+ * Arenero 3D aleatorio (1 por mapa) para que Susana alivie el estreñimiento.
+ */
+export function buildLitterboxMesh(gx, gz) {
+  const group = new THREE.Group();
+  const tubMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.45 });
+  const rimMat = new THREE.MeshStandardMaterial({ color: 0xe0f2fe, roughness: 0.35 });
+  const sandMat = new THREE.MeshStandardMaterial({
+    color: 0xe6c88a,
+    emissive: 0x4f3b16,
+    emissiveIntensity: 0.25,
+    roughness: 0.85,
+  });
+  const scoopMat = new THREE.MeshStandardMaterial({ color: 0xff77b7, roughness: 0.4 });
+
+  // Bandeja exterior
+  const base = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.36, 1.02), tubMat);
+  base.position.y = 0.2;
+  group.add(base);
+
+  // Borde superior redondeado
+  const rim = new THREE.Mesh(new THREE.BoxGeometry(1.44, 0.08, 1.1), rimMat);
+  rim.position.y = 0.4;
+  group.add(rim);
+
+  // Arena limpia con montañitas
+  const sand = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.16, 0.9), sandMat);
+  sand.position.y = 0.34;
+  group.add(sand);
+
+  const mound = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), sandMat);
+  mound.scale.set(1.3, 0.55, 1.1);
+  mound.position.set(-0.22, 0.42, 0.04);
+  group.add(mound);
+
+  // Palita rosa apoyada en la esquina
+  const scoopHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.46, 6), scoopMat);
+  scoopHandle.position.set(0.54, 0.56, -0.32);
+  scoopHandle.rotation.z = -0.35;
+  group.add(scoopHandle);
+
+  const scoopHead = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.06, 0.24), scoopMat);
+  scoopHead.position.set(0.42, 0.44, -0.32);
+  group.add(scoopHead);
+
+  stylizeGroupToon(group, {
+    outlineColor: 0x162238,
+    outlineThickness: 0.04,
+    addOutlines: true,
+    maxOutlineMeshes: 10,
+  });
+
+  const glow = new THREE.Sprite(
+    new THREE.SpriteMaterial({
+      map: createGlowTexture('rgba(160,235,255,0.85)'),
+      transparent: true,
+      opacity: 0.72,
+    })
+  );
+  glow.scale.set(2.3, 2.3, 1);
+  glow.position.y = 0.85;
+  group.add(glow);
+
+  group.add(createContactShadow(0.92, 0.42));
+  group.position.set(gx * TILE_SIZE, 0, gz * TILE_SIZE);
+  return group;
+}
+
+/**
+ * Gato Estafador 3D: gato pícaro con gabardina oscura, lentes dorados y saco de botín a la espalda.
+ */
+export function buildScammerCatMesh(gx, gz) {
+  const group = new THREE.Group();
+  const root = new THREE.Group();
+  group.add(root);
+
+  const coatMat = new THREE.MeshStandardMaterial({ color: 0x2c2440, roughness: 0.58 });
+  const furMat = new THREE.MeshStandardMaterial({ color: 0xc2935b, roughness: 0.65 });
+  const scarfMat = new THREE.MeshStandardMaterial({ color: 0xe11d48, roughness: 0.45 });
+  const goldMat = new THREE.MeshStandardMaterial({
+    color: 0xfacc15,
+    emissive: 0x854d0e,
+    emissiveIntensity: 0.55,
+    metalness: 0.72,
+    roughness: 0.25,
+  });
+  const bagMat = new THREE.MeshStandardMaterial({ color: 0x78552b, roughness: 0.78 });
+
+  const coat = new THREE.Mesh(new THREE.ConeGeometry(0.46, 1.05, 9), coatMat);
+  coat.position.y = 0.66;
+  root.add(coat);
+
+  const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.065, 8, 16), scarfMat);
+  scarf.rotation.x = Math.PI / 2;
+  scarf.position.y = 1.15;
+  root.add(scarf);
+
+  // Saco de botín en la espalda
+  const lootBag = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), bagMat);
+  lootBag.scale.set(0.95, 1.18, 0.85);
+  lootBag.position.set(0, 0.96, -0.34);
+  root.add(lootBag);
+
+  const headGroup = new THREE.Group();
+  headGroup.position.set(0, 1.48, 0.05);
+  root.add(headGroup);
+
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.32, 14, 12), furMat);
+  head.scale.set(1.06, 0.92, 0.96);
+  headGroup.add(head);
+
+  [-1, 1].forEach((side) => {
+    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.26, 4), furMat);
+    ear.position.set(side * 0.22, 0.28, 0);
+    ear.rotation.z = side * -0.25;
+    headGroup.add(ear);
+
+    // Lentes oscuros con marco dorado sospechoso
+    const glass = new THREE.Mesh(
+      new THREE.BoxGeometry(0.16, 0.085, 0.05),
+      new THREE.MeshBasicMaterial({ color: 0x110b1c })
+    );
+    glass.position.set(side * 0.13, 0.04, 0.3);
+    headGroup.add(glass);
+
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.1, 0.03), goldMat);
+    frame.position.set(side * 0.13, 0.04, 0.29);
+    headGroup.add(frame);
+  });
+
+  // Sonrisa ladina
+  const smirk = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.02, 6, 12, Math.PI), goldMat);
+  smirk.rotation.z = Math.PI + 0.22;
+  smirk.position.set(0.02, -0.1, 0.3);
+  headGroup.add(smirk);
+
+  // Moneda dorada flotando en su mano para tentar a Susana
+  const coin = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.035, 14), goldMat);
+  coin.rotation.x = Math.PI / 2;
+  coin.position.set(0.42, 1.08, 0.36);
+  root.add(coin);
+
+  stylizeGroupToon(root, {
+    outlineColor: 0x1a0d26,
+    outlineThickness: 0.044,
+    addOutlines: true,
+    maxOutlineMeshes: 16,
+  });
+
+  const glow = new THREE.Sprite(
+    new THREE.SpriteMaterial({
+      map: createGlowTexture('rgba(255,215,85,0.85)'),
+      transparent: true,
+      opacity: 0.65,
+    })
+  );
+  glow.scale.set(2.4, 2.4, 1);
+  glow.position.y = 1.15;
+  group.add(glow);
+
+  group.add(createContactShadow(0.7, 0.44));
+  group.userData = { root, headGroup, coin };
+  group.position.set(gx * TILE_SIZE, 0, gz * TILE_SIZE);
+  return group;
+}
+
+/**
+ * Gato Mareado / Drogadicto 3D: gato despeinado de ojos espirales abiertos y aura temblorosa.
+ */
+export function buildAddictCatMesh(gx, gz) {
+  const group = new THREE.Group();
+  const root = new THREE.Group();
+  group.add(root);
+
+  const furMat = new THREE.MeshStandardMaterial({ color: 0x6b5b7b, roughness: 0.82 });
+  const tuftMat = new THREE.MeshStandardMaterial({ color: 0x3f334d, roughness: 0.85 });
+  const eyeWhite = new THREE.MeshBasicMaterial({ color: 0xfff0f5 });
+  const eyeRed = new THREE.MeshBasicMaterial({ color: 0xf43f5e });
+  const swirlMat = new THREE.MeshBasicMaterial({ color: 0xc084fc });
+
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.38, 12, 10), furMat);
+  body.scale.set(0.95, 1.22, 0.88);
+  body.position.y = 0.72;
+  root.add(body);
+
+  // Mechones despeinados en la espalda
+  for (let i = 0; i < 4; i++) {
+    const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.24, 4), tuftMat);
+    tuft.position.set((i - 1.5) * 0.14, 1.02 + (i % 2) * 0.08, -0.22);
+    tuft.rotation.x = -0.6;
+    root.add(tuft);
+  }
+
+  const headGroup = new THREE.Group();
+  headGroup.position.set(0, 1.38, 0.06);
+  root.add(headGroup);
+
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.33, 14, 12), furMat);
+  head.scale.set(1.04, 0.96, 0.94);
+  headGroup.add(head);
+
+  [-1, 1].forEach((side) => {
+    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.3, 4), tuftMat);
+    ear.position.set(side * 0.23, 0.3, 0);
+    ear.rotation.z = side * (side < 0 ? 0.45 : -0.15); // Orejas chuecas
+    headGroup.add(ear);
+
+    // Ojos muy abiertos asimétricos y enrojecidos
+    const eye = new THREE.Mesh(
+      new THREE.SphereGeometry(side < 0 ? 0.1 : 0.075, 10, 8),
+      eyeWhite
+    );
+    eye.position.set(side * 0.14, 0.05, 0.29);
+    headGroup.add(eye);
+
+    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 8), eyeRed);
+    pupil.position.set(side * 0.14, 0.05, 0.36);
+    headGroup.add(pupil);
+  });
+
+  // Boca abierta lista para maullar fuerte
+  const mouth = new THREE.Mesh(
+    new THREE.SphereGeometry(0.085, 8, 8),
+    new THREE.MeshBasicMaterial({ color: 0x3b0724 })
+  );
+  mouth.scale.set(1.1, 1.35, 0.5);
+  mouth.position.set(0, -0.11, 0.31);
+  headGroup.add(mouth);
+
+  // Aro mareado giratorio sobre la cabeza
+  const dizzyGroup = new THREE.Group();
+  dizzyGroup.position.set(0, 1.94, 0.06);
+  const dizzyRing = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.03, 6, 18), swirlMat);
+  dizzyRing.rotation.x = Math.PI / 2 + 0.2;
+  dizzyGroup.add(dizzyRing);
+  for (let i = 0; i < 3; i++) {
+    const a = (i / 3) * Math.PI * 2;
+    const pip = new THREE.Mesh(new THREE.OctahedronGeometry(0.06, 0), eyeRed);
+    pip.position.set(Math.cos(a) * 0.32, 0, Math.sin(a) * 0.32);
+    dizzyGroup.add(pip);
+  }
+  root.add(dizzyGroup);
+
+  stylizeGroupToon(root, {
+    outlineColor: 0x1a0826,
+    outlineThickness: 0.045,
+    addOutlines: true,
+    maxOutlineMeshes: 16,
+  });
+
+  const glow = new THREE.Sprite(
+    new THREE.SpriteMaterial({
+      map: createGlowTexture('rgba(192,132,252,0.88)'),
+      transparent: true,
+      opacity: 0.72,
+    })
+  );
+  glow.scale.set(2.5, 2.5, 1);
+  glow.position.y = 1.25;
+  group.add(glow);
+
+  group.add(createContactShadow(0.7, 0.46));
+  group.userData = { root, headGroup, dizzyGroup };
+  group.position.set(gx * TILE_SIZE, 0, gz * TILE_SIZE);
+  return group;
+}
+
 export { getAlertTex };

@@ -67,10 +67,22 @@ export class BattleScene3D {
 
     this.buildArena();
     this.buildSusanaFighter();
+    this.onResize();
   }
 
   onResize() {
-    this.camera.aspect = window.innerWidth / window.innerHeight;
+    const w = window.innerWidth || 1280;
+    const h = window.innerHeight || 720;
+    const aspect = w / Math.max(1, h);
+    this.camera.aspect = aspect;
+    // En móvil vertical u horizontal bajo, abrir el FOV para que ambos luchadores 3D se vean completos
+    if (aspect < 0.95) {
+      this.camera.fov = 64;
+    } else if (h <= 540 || w <= 820) {
+      this.camera.fov = 54;
+    } else {
+      this.camera.fov = 48;
+    }
     this.camera.updateProjectionMatrix();
   }
 

@@ -12,6 +12,7 @@ import {
 } from './TextureFactory.js';
 import {
   buildAk47PickupMesh,
+  buildAddictCatMesh,
   buildBackpackMesh,
   buildBiomeDecorMesh,
   buildChestMesh,
@@ -22,6 +23,7 @@ import {
   buildLanternPostMesh,
   buildLetterMesh,
   buildLevelPortalMesh,
+  buildLitterboxMesh,
   buildMagicBrazierMesh,
   buildMagicCrystalMesh,
   buildMonkeyMesh,
@@ -29,6 +31,7 @@ import {
   buildReunionHearts3D,
   buildRuneSwitchMesh,
   buildSadCatSanctuary,
+  buildScammerCatMesh,
   buildSecretChestMesh,
   buildSpicePickupMesh,
   buildSusanaModel,
@@ -109,6 +112,13 @@ export class Scene3DView {
     this.heart3DGroup = null;
 
     this.lanternLights = [];
+    this.lanternEntries = [];
+    this.pointLightPool = [];
+    this.virtualPointLights = [];
+    this._lightPoolTimer = 0;
+    this._cullTimer = 0;
+    this._activeProjIds = new Set();
+    this._tmpVec = new THREE.Vector3();
     this.cookingFires = [];
     this.cookingSteams = [];
     this.godRays = [];
@@ -137,12 +147,23 @@ export class Scene3DView {
     this.fpPawsGroup = this.fpPaws.group;
     this.camera.add(this.fpPawsGroup);
 
-    this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true });
+    this.isMobileDevice = Boolean(
+      typeof window !== 'undefined' &&
+        (window.matchMedia?.('(pointer: coarse)')?.matches ||
+          Math.min(window.innerWidth || 9999, window.innerHeight || 9999) <= 540)
+    );
+    this.renderer = new THREE.WebGLRenderer({
+      canvas: this.canvas,
+      antialias: !this.isMobileDevice,
+      powerPreference: 'high-performance',
+    });
     this.renderer.setSize(window.innerWidth, window.innerHeight);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.setPixelRatio(
+      this.isMobileDevice ? Math.min(window.devicePixelRatio || 1, 1.15) : Math.min(window.devicePixelRatio || 1, 2)
+    );
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.2;
-    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.enabled = !this.isMobileDevice;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
     // Post-procesado mágico (Bloom de ensueño + Color Grading de cuento ilustrado)
@@ -173,8 +194,8 @@ export class Scene3DView {
     this.scene.add(this.hemiLight);
     this.moonDirLight = new THREE.DirectionalLight(0xfff2dc, 1.15);
     this.moonDirLight.position.set(16, 26, 14);
-    this.moonDirLight.castShadow = true;
-    this.moonDirLight.shadow.mapSize.set(2048, 2048);
+    this.moonDirLight.castShadow = !this.isMobileDevice;
+    this.moonDirLight.shadow.mapSize.set(this.isMobileDevice ? 1024 : 2048, this.isMobileDevice ? 1024 : 2048);
     this.moonDirLight.shadow.camera.near = 2;
     this.moonDirLight.shadow.camera.far = 72;
     const d = 22;
@@ -189,6 +210,16 @@ export class Scene3DView {
 
     this.playerLight = new THREE.PointLight(0xffe0a6, 1.55, 20);
     this.scene.add(this.playerLight);
+
+    // Pool fijo de PointLights dinámicas (en lugar de 25+ luces simultáneas en el shader WebGL)
+    const poolSize = this.isMobileDevice ? 2 : 4;
+    this.pointLightPool = [];
+    for (let i = 0; i < poolSize; i++) {
+      const pl = new THREE.PointLight(0xffd278, 0, 16);
+      pl.position.set(0, -100, 0);
+      this.scene.add(pl);
+      this.pointLightPool.push(pl);
+    }
 
     this.buildSkyAndAmbient();
 
@@ -257,17 +288,23 @@ export class Scene3DView {
       this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
       if (this.weatherParticles) this.weatherParticles.visible = true;
       if (this.decorGroup) this.decorGroup.visible = true;
+      if (this.petals) this.petals.visible = true;
     } else if (mode === 'medium') {
-      this.renderer.shadowMap.enabled = true;
+      // En móvil, modo Medio omite sombras dinámicas y usa DPR 1.0 para 60 FPS fluidos
+      const allowShadows = !this.isMobileDevice;
+      this.renderer.shadowMap.enabled = allowShadows;
       if (this.moonDirLight) {
-        this.moonDirLight.castShadow = true;
-        this.moonDirLight.shadow.mapSize.set(1024, 1024);
-        this.moonDirLight.shadow.map?.dispose?.();
-        this.moonDirLight.shadow.map = null;
+        this.moonDirLight.castShadow = allowShadows;
+        if (allowShadows) {
+          this.moonDirLight.shadow.mapSize.set(1024, 1024);
+          this.moonDirLight.shadow.map?.dispose?.();
+          this.moonDirLight.shadow.map = null;
+        }
       }
-      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.25));
-      if (this.weatherParticles) this.weatherParticles.visible = true;
+      this.renderer.setPixelRatio(this.isMobileDevice ? 1 : Math.min(window.devicePixelRatio || 1, 1.25));
+      if (this.weatherParticles) this.weatherParticles.visible = !this.isMobileDevice;
       if (this.decorGroup) this.decorGroup.visible = true;
+      if (this.petals) this.petals.visible = !this.isMobileDevice;
     } else {
       this.bloomEnabled = false;
       this.renderer.shadowMap.enabled = false;
@@ -275,7 +312,13 @@ export class Scene3DView {
       this.renderer.setPixelRatio(1);
       if (this.weatherParticles) this.weatherParticles.visible = false;
       if (this.decorGroup) this.decorGroup.visible = false;
+      if (this.petals) this.petals.visible = false;
+      for (const pl of this.pointLightPool) {
+        pl.intensity = 0;
+      }
     }
+    this._cullTimer = 999;
+    this._lightPoolTimer = 999;
     this.onResize();
   }
 
@@ -603,13 +646,177 @@ export class Scene3DView {
     this.cookingScene3D?.syncFromSnapshot(snapshot, actionKind);
   }
 
-  rebuildWorld(worldModel) {
+  _disposeWorldGroup() {
+    const sharedMats = new Set();
+    if (this.biomeMats) {
+      for (const bm of Object.values(this.biomeMats)) {
+        if (bm.stone) sharedMats.add(bm.stone);
+        if (bm.hedge) sharedMats.add(bm.hedge);
+        if (bm.floor) sharedMats.add(bm.floor);
+      }
+    }
+    const disposedGeos = new Set();
+    const disposedMats = new Set();
+    this.worldGroup.traverse((node) => {
+      if (node.geometry && !disposedGeos.has(node.geometry)) {
+        disposedGeos.add(node.geometry);
+        node.geometry.dispose();
+      }
+      const mats = Array.isArray(node.material) ? node.material : node.material ? [node.material] : [];
+      for (const m of mats) {
+        if (m && !sharedMats.has(m) && !disposedMats.has(m)) {
+          disposedMats.add(m);
+          m.dispose();
+        }
+      }
+    });
     while (this.worldGroup.children.length > 0) {
       this.worldGroup.remove(this.worldGroup.children[0]);
     }
+  }
+
+  _extractWorldPointLights() {
+    this.virtualPointLights = [];
+    this.worldGroup.updateMatrixWorld(true);
+    const toDetach = [];
+    this.worldGroup.traverse((node) => {
+      if (node.isPointLight) {
+        toDetach.push(node);
+      }
+    });
+    for (let i = 0; i < toDetach.length; i++) {
+      const light = toDetach[i];
+      const parent = light.parent;
+      const isDirectWorld = !parent || parent === this.worldGroup;
+      const worldPos = new THREE.Vector3();
+      light.getWorldPosition(worldPos);
+      const localPos = light.position.clone();
+      const isLantern = this.lanternLights.includes(light);
+      if (parent) parent.remove(light);
+      this.virtualPointLights.push({
+        light,
+        owner: isDirectWorld ? null : parent,
+        localPos,
+        worldPos,
+        isLantern,
+        phase: i * 1.7,
+      });
+    }
+    for (const pl of this.pointLightPool) {
+      pl.intensity = 0;
+    }
+    this._lightPoolTimer = 999;
+  }
+
+  _getCullDistSq() {
+    if (this.qualityMode === 'low') return 28 * 28;
+    if (this.isMobileDevice) return this.qualityMode === 'medium' ? 34 * 34 : 42 * 42;
+    return this.qualityMode === 'medium' ? 46 * 46 : 64 * 64;
+  }
+
+  _updatePooledPointLights(player, now) {
+    const pool = this.pointLightPool;
+    if (!pool || pool.length === 0) return;
+    if (this.qualityMode === 'low' || this.virtualPointLights.length === 0) {
+      for (let i = 0; i < pool.length; i++) pool[i].intensity = 0;
+      return;
+    }
+
+    const maxRangeSq = 26 * 26;
+    const picked = [];
+    for (let i = 0; i < this.virtualPointLights.length; i++) {
+      const entry = this.virtualPointLights[i];
+      if (entry.owner && !entry.owner.parent) continue;
+      if (entry.light.intensity <= 0.04) continue;
+      let wx = entry.worldPos.x;
+      let wy = entry.worldPos.y;
+      let wz = entry.worldPos.z;
+      if (entry.owner) {
+        wx = entry.owner.position.x + entry.localPos.x;
+        wy = entry.owner.position.y + entry.localPos.y;
+        wz = entry.owner.position.z + entry.localPos.z;
+      }
+      const dx = wx - player.x;
+      const dz = wz - player.z;
+      const dSq = dx * dx + dz * dz;
+      if (dSq > maxRangeSq) continue;
+
+      if (picked.length < pool.length) {
+        picked.push({ entry, wx, wy, wz, dSq });
+      } else {
+        let worstIdx = 0;
+        for (let j = 1; j < picked.length; j++) {
+          if (picked[j].dSq > picked[worstIdx].dSq) worstIdx = j;
+        }
+        if (dSq < picked[worstIdx].dSq) {
+          picked[worstIdx] = { entry, wx, wy, wz, dSq };
+        }
+      }
+    }
+
+    for (let i = 0; i < pool.length; i++) {
+      const pl = pool[i];
+      const item = picked[i];
+      if (!item) {
+        pl.intensity = 0;
+        continue;
+      }
+      const src = item.entry.light;
+      pl.position.set(item.wx, item.wy, item.wz);
+      pl.color.copy(src.color);
+      pl.distance = src.distance || 15;
+      pl.intensity = item.entry.isLantern
+        ? 0.85 + Math.sin(now * 0.006 + item.entry.phase) * 0.12
+        : src.intensity;
+    }
+  }
+
+  _updateDistanceCulling(player) {
+    const cullSq = this._getCullDistSq();
+    const px = player.x;
+    const pz = player.z;
+
+    if (this.decorGroup && this.decorGroup.visible) {
+      const children = this.decorGroup.children;
+      for (let i = 0; i < children.length; i++) {
+        const c = children[i];
+        const dx = c.position.x - px;
+        const dz = c.position.z - pz;
+        c.visible = dx * dx + dz * dz <= cullSq;
+      }
+    }
+
+    for (let i = 0; i < this.lanternEntries.length; i++) {
+      const le = this.lanternEntries[i];
+      const dx = le.wx - px;
+      const dz = le.wz - pz;
+      const vis = dx * dx + dz * dz <= cullSq;
+      le.post.visible = vis;
+      le.halo.visible = vis;
+    }
+
+    for (let i = 0; i < this.godRays.length; i++) {
+      const ray = this.godRays[i];
+      const dx = ray.position.x - px;
+      const dz = ray.position.z - pz;
+      ray.visible = dx * dx + dz * dz <= cullSq;
+    }
+
+    for (let i = 0; i < this.mistSprites.length; i++) {
+      const sp = this.mistSprites[i];
+      const dx = sp.userData.originX - px;
+      const dz = sp.position.z - pz;
+      sp.visible = dx * dx + dz * dz <= cullSq;
+    }
+  }
+
+  rebuildWorld(worldModel) {
+    this._disposeWorldGroup();
     this.modelLoader.clearMixers();
     this.setHoveredObject(null);
     this.lanternLights = [];
+    this.lanternEntries = [];
+    this.virtualPointLights = [];
     this.cookingFires = [];
     this.cookingSteams = [];
     this.godRays = [];
@@ -621,6 +828,8 @@ export class Scene3DView {
     this.heart3DGroup = null;
     this.objectMeshes.clear();
     this.projectileMeshes.clear();
+    this._cullTimer = 999;
+    this._lightPoolTimer = 999;
     this.currentGoalCoords = { ...worldModel.goalCoords };
 
     // Aplicar atmósfera visual propia del nivel (Cel-Shaded con cielo ilustrado)
@@ -984,23 +1193,23 @@ export class Scene3DView {
 
     const haloTex = createGlowTexture('rgba(255,212,124,0.85)');
     const haloMat = new THREE.SpriteMaterial({ map: haloTex, transparent: true });
-    (worldModel.lanterns || []).forEach(([lx, lz], idx) => {
+    (worldModel.lanterns || []).forEach(([lx, lz]) => {
       const wx = lx * TILE_SIZE - 1.3;
       const wz = lz * TILE_SIZE - 1.3;
-      this.worldGroup.add(buildLanternPostMesh(wx, wz, 0xffd278));
+      const post = buildLanternPostMesh(wx, wz, 0xffd278);
+      this.worldGroup.add(post);
 
       const halo = new THREE.Sprite(haloMat);
       halo.scale.set(2.1, 2.1, 1);
       halo.position.set(wx + 0.4, 2.04, wz);
       this.worldGroup.add(halo);
+      this.lanternEntries.push({ post, halo, wx, wz });
 
-      // Limitar luces puntuales simultáneas para mantener altos FPS en WebGL
-      if (idx < 8) {
-        const light = new THREE.PointLight(0xffc26b, 1.0, 15);
-        light.position.set(wx + 0.4, 2.08, wz);
-        this.worldGroup.add(light);
-        this.lanternLights.push(light);
-      }
+      // Luz virtual gestionada por el pool dinámico (mantiene solo 2-4 PointLights reales en WebGL)
+      const light = new THREE.PointLight(0xffc26b, 0.95, 15);
+      light.position.set(wx + 0.4, 2.08, wz);
+      this.worldGroup.add(light);
+      this.lanternLights.push(light);
     });
 
     worldModel.objects.forEach((obj) => {
@@ -1035,6 +1244,24 @@ export class Scene3DView {
         this.objectMeshes.set(obj.id, mesh);
       } else if (obj.type === 'monkey') {
         const mesh = buildMonkeyMesh(obj.gx, obj.gz);
+        this.worldGroup.add(mesh);
+        this.objectMeshes.set(obj.id, mesh);
+      } else if (obj.type === 'litterbox') {
+        const mesh = buildLitterboxMesh(obj.gx, obj.gz);
+        mesh.userData.interactId = obj.id;
+        mesh.userData.interactType = 'litterbox';
+        this.worldGroup.add(mesh);
+        this.objectMeshes.set(obj.id, mesh);
+      } else if (obj.type === 'scammer_cat') {
+        const mesh = buildScammerCatMesh(obj.gx, obj.gz);
+        mesh.userData.interactId = obj.id;
+        mesh.userData.interactType = 'scammer_cat';
+        this.worldGroup.add(mesh);
+        this.objectMeshes.set(obj.id, mesh);
+      } else if (obj.type === 'addict_cat') {
+        const mesh = buildAddictCatMesh(obj.gx, obj.gz);
+        mesh.userData.interactId = obj.id;
+        mesh.userData.interactType = 'addict_cat';
         this.worldGroup.add(mesh);
         this.objectMeshes.set(obj.id, mesh);
       } else if (obj.type === 'chest') {
@@ -1122,6 +1349,9 @@ export class Scene3DView {
     });
     this.decorGroup.visible = this.qualityMode !== 'low';
     this.worldGroup.add(this.decorGroup);
+
+    // Convertir todas las PointLights estáticas del mapa a luces virtuales alimentadas por el pool fijo
+    this._extractWorldPointLights();
   }
 
   removeObjectMesh(id) {
@@ -1481,10 +1711,26 @@ export class Scene3DView {
         this.skyDome.userData.uniforms.uTime.value = now * 0.001;
       }
     }
-    if (this.moonDirLight) {
+    if (this.moonMesh) {
+      this.moonMesh.position.set(player.x + 62, 34, player.z + 62);
+      this.moonHalo?.position.copy(this.moonMesh.position);
+    }
+    if (this.moonDirLight && this.moonDirLight.castShadow) {
       this.moonDirLight.position.set(player.x + 14, 24, player.z + 12);
       this.moonDirLight.target.position.set(player.x, 0, player.z);
       this.moonDirLight.target.updateMatrixWorld();
+    }
+
+    // Pool dinámico de PointLights + Culling por distancia para 60 FPS en mapas grandes (hasta 47x47)
+    this._lightPoolTimer += dt;
+    if (this._lightPoolTimer >= 0.08) {
+      this._lightPoolTimer = 0;
+      this._updatePooledPointLights(player, now);
+    }
+    this._cullTimer += dt;
+    if (this._cullTimer >= 0.12) {
+      this._cullTimer = 0;
+      this._updateDistanceCulling(player);
     }
 
     // Transición suave del color de niebla + clima 3D propio de cada bioma
@@ -1535,9 +1781,17 @@ export class Scene3DView {
       }
     }
 
+    const objCullSq = this._getCullDistSq();
     world.objects.forEach((obj, i) => {
       const mesh = this.objectMeshes.get(obj.id);
       if (!mesh) return;
+      const ox = obj.wx - player.x;
+      const oz = obj.wz - player.z;
+      if (ox * ox + oz * oz > objCullSq) {
+        if (mesh.visible) mesh.visible = false;
+        return;
+      }
+      if (!mesh.visible) mesh.visible = true;
       if ((obj.type === 'chest' || obj.type === 'secret_chest') && !obj.opened) {
         mesh.rotation.y = Math.sin(now * 0.002 + i) * 0.25;
         if (mesh.userData?.sealDome && mesh.userData.sealed) {
@@ -1606,37 +1860,71 @@ export class Scene3DView {
         if (u.stinkRing) {
           u.stinkRing.rotation.z = now * 0.004;
         }
+      } else if (obj.type === 'scammer_cat' && !obj.collected) {
+        const u = mesh.userData;
+        mesh.position.x = obj.wx;
+        mesh.position.z = obj.wz;
+        mesh.rotation.y = obj.yaw || 0;
+        if (u.root) {
+          u.root.position.y = obj.fleeing
+            ? Math.abs(Math.sin(now * 0.025)) * 0.26
+            : Math.sin(now * 0.004 + i) * 0.05;
+          u.root.rotation.z = obj.fleeing ? Math.sin(now * 0.025) * 0.14 : 0;
+        }
+        if (u.coin) {
+          u.coin.rotation.y = now * 0.006;
+          u.coin.position.y = 1.08 + Math.sin(now * 0.007) * 0.08;
+        }
+      } else if (obj.type === 'addict_cat' && !obj.collected) {
+        const u = mesh.userData;
+        mesh.rotation.y = obj.yaw || 0;
+        if (u.root) {
+          // Temblor nervioso constante del Gato Mareado
+          u.root.position.x = Math.sin(now * 0.032 + i) * 0.045;
+          u.root.position.y = Math.abs(Math.sin(now * 0.012 + i)) * 0.09;
+        }
+        if (u.headGroup) {
+          u.headGroup.rotation.z = Math.sin(now * 0.014) * 0.22;
+        }
+        if (u.dizzyGroup) {
+          u.dizzyGroup.rotation.y = now * 0.007;
+        }
       }
     });
 
-    // Sincronizar proyectiles 3D activos (bolitas de popó lanzadas por Monos Traviesos)
-    const activeProjIds = new Set();
-    for (const p of world.projectiles || []) {
-      activeProjIds.add(p.id);
-      let pMesh = this.projectileMeshes.get(p.id);
-      if (!pMesh) {
-        pMesh = buildPoopBallMesh();
-        this.worldGroup.add(pMesh);
-        this.projectileMeshes.set(p.id, pMesh);
+    // Sincronizar proyectiles 3D activos sin asignar memoria cuando no hay proyectiles
+    const projs = world.projectiles;
+    if ((projs && projs.length > 0) || this.projectileMeshes.size > 0) {
+      this._activeProjIds.clear();
+      if (projs) {
+        for (let i = 0; i < projs.length; i++) {
+          const p = projs[i];
+          this._activeProjIds.add(p.id);
+          let pMesh = this.projectileMeshes.get(p.id);
+          if (!pMesh) {
+            pMesh = buildPoopBallMesh();
+            this.worldGroup.add(pMesh);
+            this.projectileMeshes.set(p.id, pMesh);
+          }
+          pMesh.position.set(p.x, p.y, p.z);
+          pMesh.rotation.x = p.spin || 0;
+          pMesh.rotation.z = (p.spin || 0) * 0.7;
+        }
       }
-      pMesh.position.set(p.x, p.y, p.z);
-      pMesh.rotation.x = p.spin || 0;
-      pMesh.rotation.z = (p.spin || 0) * 0.7;
-    }
-    for (const [id, pMesh] of this.projectileMeshes.entries()) {
-      if (!activeProjIds.has(id)) {
-        this.worldGroup.remove(pMesh);
-        this.projectileMeshes.delete(id);
+      for (const [id, pMesh] of this.projectileMeshes.entries()) {
+        if (!this._activeProjIds.has(id)) {
+          this.worldGroup.remove(pMesh);
+          this.projectileMeshes.delete(id);
+        }
       }
     }
 
-    this.lanternLights.forEach((l, i) => {
-      l.intensity = 0.82 + Math.sin(now * 0.006 + i * 2) * 0.12;
-    });
     this.cookingFires.forEach((f, i) => {
+      if (f.parent?.visible === false) return;
       f.scale.y = 0.85 + Math.sin(now * 0.015 + i) * 0.22;
     });
     this.cookingSteams.forEach((s) => {
+      if (s.parent?.visible === false) return;
       s.position.y = (now * 0.0005) % 0.45;
     });
 
@@ -1663,15 +1951,21 @@ export class Scene3DView {
       });
     }
 
-    if (this.fountainParticles) this.fountainParticles.rotation.y += dt * 0.5;
-    if (this.fireflies) this.fireflies.position.y = Math.sin(now * 0.0012) * 0.25;
-    if (this.petals) this.petals.position.y = Math.cos(now * 0.001) * 0.32;
-    this.godRays.forEach((ray) => {
+    if (this.fountainParticles && this.fountainParticles.parent?.visible !== false) {
+      this.fountainParticles.rotation.y += dt * 0.5;
+    }
+    if (this.fireflies && this.fireflies.visible) this.fireflies.position.y = Math.sin(now * 0.0012) * 0.25;
+    if (this.petals && this.petals.visible) this.petals.position.y = Math.cos(now * 0.001) * 0.32;
+    for (let i = 0; i < this.godRays.length; i++) {
+      const ray = this.godRays[i];
+      if (!ray.visible) continue;
       ray.material.opacity = ray.userData.baseOpacity + Math.sin(now * 0.0014 + ray.userData.phase) * 0.025;
-    });
-    this.mistSprites.forEach((sp) => {
+    }
+    for (let i = 0; i < this.mistSprites.length; i++) {
+      const sp = this.mistSprites[i];
+      if (!sp.visible) continue;
       sp.position.x = sp.userData.originX + Math.sin(now * 0.00055 + sp.userData.phase) * 1.4;
-    });
+    }
     if (this.hoverRing?.visible) {
       this.hoverRing.rotation.z += dt * 1.8;
       const pulse = 1 + Math.sin(now * 0.008) * 0.08;

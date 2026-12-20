@@ -158,6 +158,9 @@ export class PlayerModel {
     this.nextFaintThreshold = this.rollFaintThreshold();
     this.hungerWarnStage = 0;
 
+    // Sistema de estreñimiento: comer demasiado llena el medidor y ralentiza a Susana hasta usar un Arenero
+    this.constipation = 0;
+
     // Estado de movimiento/exploración activa
     this.isCrouching = false;
     this.dashCooldown = 0;
@@ -286,6 +289,7 @@ export class PlayerModel {
     this.mp = this.maxMp;
     this.restoreAllPp(false);
     this.resetHunger(false);
+    this.constipation = 0;
     this.curePoison(false);
     if (spawn) {
       this.x = spawn.gx * TILE_SIZE;
@@ -557,6 +561,50 @@ export class PlayerModel {
     return true;
   }
 
+  get isConstipated() {
+    return (this.constipation || 0) >= 100;
+  }
+
+  getSatietyPct() {
+    const threshold = Math.max(1, this.nextFaintThreshold || 210);
+    const ratio = 1 - (this.timeSinceLastMeal || 0) / threshold;
+    return Math.max(0, Math.min(100, Math.round(ratio * 100)));
+  }
+
+  getConstipationPct() {
+    return Math.max(0, Math.min(100, Math.round(this.constipation || 0)));
+  }
+
+  useLitterbox() {
+    const wasConstipated = this.isConstipated;
+    const hadAny = (this.constipation || 0) > 0;
+    this.constipation = 0;
+    this.hp = Math.min(this.maxHp, this.hp + 10);
+    this.mp = Math.min(this.maxMp, this.mp + 6);
+    this.emitChange();
+    return { wasConstipated, hadAny };
+  }
+
+  removeRandomFood(count = 1) {
+    let left = Math.max(0, Math.floor(count));
+    const removedNames = [];
+    let removedCount = 0;
+    while (left > 0) {
+      const available = RECIPE_KEYS.filter((k) => (this.foods[k] || 0) > 0);
+      if (available.length === 0) break;
+      const key = available[0];
+      this.foods[key] -= 1;
+      if ((this.goldenFoods[key] || 0) > this.foods[key]) {
+        this.goldenFoods[key] = this.foods[key];
+      }
+      removedNames.push(RECIPES_DATA[key].name);
+      removedCount += 1;
+      left -= 1;
+    }
+    if (removedCount > 0) this.emitChange();
+    return { removedCount, removedNames };
+  }
+
   rollFaintThreshold(rng = Math.random) {
     // Entre 180s (3 min) y 270s (4.5 min) aleatorios sin probar bocado
     return Math.round(180 + rng() * 90);
@@ -666,9 +714,21 @@ export class PlayerModel {
     if (bondGain > 0) {
       this.bondGauge = Math.min(100, this.bondGauge + bondGain);
     }
+    const wasAlreadyConstipated = this.isConstipated;
+    const satietyBefore = this.getSatietyPct();
+    const constipationGain = satietyBefore >= 65 ? 40 : 34;
+    this.constipation = Math.min(100, (this.constipation || 0) + constipationGain);
+    const becameConstipated = !wasAlreadyConstipated && this.isConstipated;
+
     this.resetHunger(false);
     this.emitChange();
-    return { ...recipe, wasGolden };
+    return {
+      ...recipe,
+      wasGolden,
+      becameConstipated,
+      isConstipated: this.isConstipated,
+      constipation: this.constipation,
+    };
   }
 
   grantRelic(reward) {
@@ -748,6 +808,7 @@ export class PlayerModel {
       ak47Ammo: this.ak47Ammo,
       timeSinceLastMeal: Math.round(this.timeSinceLastMeal || 0),
       nextFaintThreshold: this.nextFaintThreshold || 210,
+      constipation: Math.round(this.constipation || 0),
       perks: [...this.perks],
       pendingPerkPoints: this.pendingPerkPoints,
       hasKey: this.hasKey,
@@ -813,6 +874,7 @@ export class PlayerModel {
     this.ak47Ammo = Math.max(0, Math.min(3, data.ak47Ammo ?? 0));
     this.timeSinceLastMeal = Math.max(0, data.timeSinceLastMeal ?? 0);
     this.nextFaintThreshold = data.nextFaintThreshold ?? this.rollFaintThreshold();
+    this.constipation = Math.max(0, Math.min(100, data.constipation ?? 0));
     this.hungerWarnStage =
       this.timeSinceLastMeal / this.nextFaintThreshold >= 0.88
         ? 2

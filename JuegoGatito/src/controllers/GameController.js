@@ -44,6 +44,7 @@ export class GameController {
 
     this.lastTime = 0;
     this._fpsUiTimer = 0;
+    this._minimapTimer = 0;
     this._pendingImportSlot = null;
 
     this.audio.setMusicCondition(() => this.gameState.isStarted);
@@ -82,6 +83,7 @@ export class GameController {
         },
         onMeow: () => this.exploration.meow(),
         onQuickSave: () => this.saveGame({ silent: false }),
+        onToggleHudClean: () => this.toggleHudCleanMode(),
         onPointerLockChange: (locked) => this.hud.updatePointerLockButton(locked),
         onPointerLockError: () => this.hud.showToast('Arrastra con el mouse para mirar en 360°.'),
       },
@@ -165,6 +167,12 @@ export class GameController {
         this.scene3D.spawnMagicBurst3D(x, 1.0, z, 0x84cc16, 18);
         this.scene3D.spawnShockwaveRing3D(x, 0.08, z, 0x6b3e14);
       },
+      onLitterboxFx: (x, z) => {
+        this.scene3D.spawnMagicBurst3D(x, 0.9, z, 0x7ef9ff, 22);
+        this.scene3D.spawnShockwaveRing3D(x, 0.08, z, 0xffe680);
+      },
+      onScammerCatEvent: (catObj) => this.handleScammerCatEvent(catObj),
+      onAddictCatEvent: (catObj) => this.handleAddictCatEvent(catObj),
       onAutoSave: () => this.saveGame({ silent: true }),
     });
 
@@ -262,6 +270,7 @@ export class GameController {
 
     const startFresh = (slot = this.saveModel.getActiveSlot()) => {
       this.saveModel.setActiveSlot(slot);
+      this.input.enterFullscreen();
       this.audio.init();
       this.modals.hideStartScreen();
       this.saveModel.clear(slot);
@@ -271,6 +280,7 @@ export class GameController {
 
     const continueSlot = (slot = this.saveModel.getActiveSlot()) => {
       this.saveModel.setActiveSlot(slot);
+      this.input.enterFullscreen();
       this.audio.init();
       this.modals.hideStartScreen();
       this.hud.setVisible(true);
@@ -307,6 +317,46 @@ export class GameController {
     document.getElementById('btn-close-pause')?.addEventListener('click', () => this.togglePause());
     document.getElementById('btn-pause-resume')?.addEventListener('click', () => this.modals.closeOverlays());
     document.getElementById('btn-pause-title')?.addEventListener('click', () => this.returnToTitleScreen());
+
+    // Colapsar/mostrar barra de menús y alternar Modo Pantalla Limpia (PC y móvil)
+    this._toolbarCollapsed =
+      window.innerWidth <= 820 ||
+      window.innerHeight <= 540 ||
+      Boolean(window.matchMedia?.('(pointer: coarse)')?.matches);
+    this._hudCleanMode = false;
+
+    const drawerEl = document.getElementById('hud-toolbar-drawer');
+    const toggleToolbarBtn = document.getElementById('btn-toggle-toolbar');
+    const syncToolbarDrawer = () => {
+      if (drawerEl) drawerEl.classList.toggle('is-collapsed', this._toolbarCollapsed);
+      if (toggleToolbarBtn) {
+        toggleToolbarBtn.textContent = this._toolbarCollapsed ? '☰ Menú' : '✕ Menú';
+        toggleToolbarBtn.classList.toggle('active', !this._toolbarCollapsed);
+      }
+    };
+    this._setToolbarCollapsed = (collapsed) => {
+      this._toolbarCollapsed = Boolean(collapsed);
+      syncToolbarDrawer();
+    };
+    syncToolbarDrawer();
+
+    toggleToolbarBtn?.addEventListener('click', () => {
+      this._setToolbarCollapsed(!this._toolbarCollapsed);
+    });
+
+    // Cerrar el cajón flotante automáticamente en móvil al pulsar un botón de menú dentro de él
+    drawerEl?.addEventListener('click', (e) => {
+      const btn = e.target.closest('button');
+      if (!btn) return;
+      const isCompact = window.innerWidth <= 820 || window.innerHeight <= 540;
+      if (isCompact) {
+        this._setToolbarCollapsed(true);
+      }
+    });
+
+    document.getElementById('btn-toggle-hud-clean')?.addEventListener('click', () => {
+      this.toggleHudCleanMode();
+    });
 
     // Controles de Ajustes Web dentro del menú de Pausa
     document.getElementById('set-music-vol')?.addEventListener('input', (e) => {
@@ -546,6 +596,159 @@ export class GameController {
     });
   }
 
+  handleScammerCatEvent(catObj) {
+    if (!catObj || catObj.resolved || catObj.fleeing) return;
+    this.input.exitPointerLock();
+    this.input.clearInputs();
+    this.modals.closeOverlays();
+    this.gameState.setPhase(GAME_PHASES.REUNION);
+
+    const hasFood = this.player.getTotalFoodCount() > 0;
+    const askFood = catObj.demandType === 'food' && hasFood;
+    const askLife = !askFood && this.player.lives > 1;
+    const offerLabel = askFood
+      ? '🍲 Entregar 1 platillo'
+      : askLife
+        ? '❤️ Entregar 1 vida'
+        : '💗 Dar un poco de energía (-15 HP)';
+    const pitchText = askFood
+      ? '“¡Pssst, gatita de moño! Dame solo <strong>1 platillo</strong> de tu mochila y te doy una <em>Reliquia Dorada Ultra Secreta</em>… ¡palabra de michi empresario!”'
+      : askLife
+        ? '“¡Oye guapa! Préstame <strong>1 vidita ❤️</strong> y te entrego la llave maestra del Santuario… ¡es un negociazo, confía en mí!”'
+        : '“¡Pssst! Dame un poquito de tu energía vital (<strong>-15 HP</strong>) y te muestro un tesoro legendario… ¡trato hecho!”';
+
+    this.modals.openNpcEvent({
+      badge: '🕶️ TRATO SOSPECHOSO 🕶️',
+      icon: '😼💰',
+      title: 'Gato Estafador',
+      desc: pitchText,
+      actions: [
+        {
+          label: offerLabel,
+          style: 'gold-btn',
+          onClick: () => {
+            this.gameState.setPhase(GAME_PHASES.EXPLORING);
+            this.audio.playSfx('scamLaugh');
+            let stolenMsg = '';
+            if (askFood) {
+              const rem = this.player.removeRandomFood(1);
+              stolenMsg = rem.removedNames[0] || 'un platillo';
+            } else if (askLife) {
+              this.player.loseLife();
+              stolenMsg = '1 vida ❤️';
+            } else {
+              this.player.takeDamage(Math.min(15, Math.max(1, this.player.hp - 1)));
+              stolenMsg = '15 HP de energía';
+            }
+            this.world.triggerScammerFlee(catObj.id, this.player.x, this.player.z);
+            this.scene3D.spawnMagicBurst3D(catObj.wx, 1.1, catObj.wz, 0xfacc15, 20);
+            this.hud.showToast(`🕶️💨 ¡TE ESTAFÓ! Huyó corriendo con ${stolenMsg} sin darte nada.`);
+            this.hud.setLog(
+              `😼💨 <strong>¡Estafa felina!</strong> El Gato Estafador se robó <strong>${stolenMsg}</strong> y salió corriendo riéndose por el pasillo.`
+            );
+            this.saveGame({ silent: true });
+          },
+        },
+        {
+          label: '🙅‍♀️ No confío, ¡fuera!',
+          style: 'rose-btn',
+          onClick: () => {
+            this.gameState.setPhase(GAME_PHASES.EXPLORING);
+            this.audio.playSfx('dash');
+            this.world.triggerScammerFlee(catObj.id, this.player.x, this.player.z);
+            this.hud.showToast('😏 ¡Bien hecho! El Gato Estafador salió huyendo al verse descubierto.');
+            this.hud.setLog('Susana rechazó el trato turbio y el <strong>Gato Estafador</strong> huyó corriendo.');
+          },
+        },
+      ],
+    });
+  }
+
+  handleAddictCatEvent(catObj) {
+    if (!catObj || catObj.resolved) return;
+    this.input.exitPointerLock();
+    this.input.clearInputs();
+    this.modals.closeOverlays();
+    this.gameState.setPhase(GAME_PHASES.REUNION);
+
+    const totalFood = this.player.getTotalFoodCount();
+    const finishCat = () => {
+      catObj.resolved = true;
+      catObj.collected = true;
+      this.world.markObjectRemoved(catObj.id);
+    };
+
+    // Si Susana tiene MÁS DE 5 platos de comida: no maúlla; se los pide. Si no se los da -> Jefe opcional Robinson
+    if (totalFood > 5) {
+      this.modals.openNpcEvent({
+        badge: '😵‍💫 GATO MAREADO · EVENTO 😵‍💫',
+        icon: '🐱🍲',
+        title: '¡El Gato Mareado huele tu comida!',
+        desc: `“<em>*Sniff, sniff*</em> ¡Whoa… traes <strong>${totalFood} platillos</strong> deliciosos en tu mochila! No voy a maullar… pero dame <strong>2 comidas</strong> ahora mismo o llamo al <strong>Perro Callejero Robinson 🐕</strong>.”`,
+        actions: [
+          {
+            label: '🍲 Darle 2 comidas',
+            style: 'gold-btn',
+            onClick: () => {
+              const rem = this.player.removeRandomFood(2);
+              finishCat();
+              this.gameState.setPhase(GAME_PHASES.EXPLORING);
+              this.audio.playSfx('heal');
+              this.scene3D.spawnMagicBurst3D(catObj.wx, 1.1, catObj.wz, 0x86efac, 18);
+              this.hud.showToast(`🍲 Le diste ${rem.removedCount} comidas al Gato Mareado y se calmó.`);
+              this.hud.setLog(
+                'El <strong>Gato Mareado</strong> se fue feliz comiendo sus platillos sin avisarle a ningún jefe.'
+              );
+              this.saveGame({ silent: true });
+            },
+          },
+          {
+            label: '🚫 ¡No te daré mi comida!',
+            style: 'rose-btn',
+            onClick: () => {
+              finishCat();
+              this.audio.playSfx('alert');
+              this.scene3D.spawnShockwaveRing3D(catObj.wx, 0.1, catObj.wz, 0xfb923c);
+              this.hud.showToast('🐕🔥 ¡El Gato Mareado llamó al jefe opcional Perro Callejero Robinson!');
+              this.hud.setLog(
+                '🐕🔥 ¡No le diste tu comida! <strong>Perro Callejero Robinson</strong> aparece para arrebatártela.'
+              );
+              const robinson = this.world.createOptionalBoss('robinson', catObj);
+              this.combat.start(robinson, { ambush: false });
+            },
+          },
+        ],
+      });
+      return;
+    }
+
+    // Si no tiene más de 5 platos (o no tiene comida en la mochila): maúlla fuerte e invoca a la Gata Mafiosa Luz (jefe opcional)
+    this.audio.playSfx('loudMeow');
+    this.scene3D.spawnShockwaveRing3D(catObj.wx, 0.1, catObj.wz, 0xc084fc);
+    this.scene3D.spawnMagicBurst3D(catObj.wx, 1.4, catObj.wz, 0xf43f5e, 24);
+
+    this.modals.openNpcEvent({
+      badge: '📢 ¡MAULLIDO ENSORDECEDOR! 📢',
+      icon: '😵‍💫🎩',
+      title: '¡Invocó a la Gata Mafiosa Luz!',
+      desc:
+        totalFood === 0
+          ? '“<strong>¡MIIIIAAAAAUUUUUU!!</strong> ¡No traes NADA de comida en tu mochila! ¡Jefa <strong>Gata Mafiosa Luz 🎩</strong>, encárgate de esta intrusa!”'
+          : `“<strong>¡MIIIIAAAAAUUUUUU!!</strong> ¡Solo traes ${totalFood} platillo(s), eso no me alcanza ni para el antojo! ¡Jefa <strong>Gata Mafiosa Luz 🎩</strong>, ven por ella!”`,
+      actions: [
+        {
+          label: '🎩 ¡Enfrentar a Gata Mafiosa Luz!',
+          style: 'rose-btn',
+          onClick: () => {
+            finishCat();
+            const luz = this.world.createOptionalBoss('luz_mafiosa', catObj);
+            this.combat.start(luz, { ambush: false });
+          },
+        },
+      ],
+    });
+  }
+
   showZeldaItemGet(payload) {
     if (!payload) return;
     this.input.exitPointerLock();
@@ -615,6 +818,19 @@ export class GameController {
         break;
       default:
         break;
+    }
+  }
+
+  toggleHudCleanMode() {
+    this._hudCleanMode = !this._hudCleanMode;
+    document.body.classList.toggle('hud-minimal', this._hudCleanMode);
+    const btn = document.getElementById('btn-toggle-hud-clean');
+    if (btn) {
+      btn.textContent = this._hudCleanMode ? '👁️ Mostrar' : '🙈 HUD';
+      btn.classList.toggle('active', this._hudCleanMode);
+    }
+    if (this._hudCleanMode) {
+      this._setToolbarCollapsed?.(true);
     }
   }
 
@@ -779,6 +995,11 @@ export class GameController {
       if (eaten) {
         this.audio.playSfx('heal');
         this.hud.showToast(`${eaten.emoji} Comiste ${eaten.name} (${eaten.shortEffect})`);
+        if (eaten.becameConstipated) {
+          this.audio.playSfx('tummyRumble');
+          this.hud.showToast('😖🚽 ¡Comiste demasiado! Estás estreñida (-50% velocidad). Busca el Arenero 🪣.');
+          this.hud.setLog('😖 Susana comió de más y quedó <strong>estreñida</strong>. Camina más lento hasta encontrar el <strong>Arenero 🪣</strong> del mapa.');
+        }
         this.saveGame({ silent: true });
       }
     });
@@ -792,6 +1013,11 @@ export class GameController {
       if (eaten) {
         this.audio.playSfx('heal');
         this.hud.showToast(`${eaten.emoji} Comiste ${eaten.name} (${eaten.shortEffect})`);
+        if (eaten.becameConstipated) {
+          this.audio.playSfx('tummyRumble');
+          this.hud.showToast('😖🚽 ¡Comiste demasiado! Estás estreñida (-50% velocidad). Busca el Arenero 🪣.');
+          this.hud.setLog('😖 Susana comió de más y quedó <strong>estreñida</strong>. Camina más lento hasta encontrar el <strong>Arenero 🪣</strong> del mapa.');
+        }
         this.saveGame({ silent: true });
       }
     });
@@ -989,13 +1215,19 @@ export class GameController {
     }
 
     if (this.gameState.isStarted) {
-      this.minimap.render({
-        world: this.world,
-        player: this.player,
-        gameState: this.gameState,
-      });
-      if (this.modals.isBigMapOpen) {
-        this.modals.syncBigMap(this.world, this.player, this.gameState, this.minimap);
+      this._minimapTimer += dt;
+      if (this._minimapTimer >= 0.1) {
+        this._minimapTimer = 0;
+        if (!this._hudCleanMode) {
+          this.minimap.render({
+            world: this.world,
+            player: this.player,
+            gameState: this.gameState,
+          });
+        }
+        if (this.modals.isBigMapOpen) {
+          this.modals.syncBigMap(this.world, this.player, this.gameState, this.minimap);
+        }
       }
       if (this.settings.get('showFps')) {
         this._fpsUiTimer += dt;

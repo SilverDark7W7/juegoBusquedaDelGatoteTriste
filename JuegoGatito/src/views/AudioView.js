@@ -379,6 +379,24 @@ export class AudioView {
         this.tone(240, 130, 0.22, 'square', 0.06, 0.07);
         this.tone(310, 220, 0.26, 'sine', 0.07, 0.16);
         break;
+      case 'litterRelief':
+        // Alivio mágico al usar el Arenero
+        this.tone(440, 660, 0.14, 'sine', 0.08, 0);
+        this.tone(660, 880, 0.22, 'triangle', 0.09, 0.12);
+        this.tone(880, 1174, 0.34, 'sine', 0.085, 0.24);
+        break;
+      case 'scamLaugh':
+        // Risita pícara del Gato Estafador huyendo
+        [620, 740, 580, 760, 920].forEach((n, i) =>
+          this.tone(n, n * 0.85, 0.09, 'triangle', 0.085, i * 0.075)
+        );
+        break;
+      case 'loudMeow':
+        // Maullido fuerte y estridente del Gato Mareado invocando a Luz Mafiosa
+        this.tone(520, 1180, 0.24, 'sawtooth', 0.12, 0);
+        this.tone(1180, 760, 0.36, 'sawtooth', 0.11, 0.22);
+        this.tone(760, 1260, 0.28, 'triangle', 0.1, 0.52);
+        break;
       case 'fanfare':
         [523, 659, 784, 987, 1046, 1318, 1568].forEach((n, i) =>
           this.tone(n, n * 1.01, 0.44, 'triangle', 0.1, i * 0.14)

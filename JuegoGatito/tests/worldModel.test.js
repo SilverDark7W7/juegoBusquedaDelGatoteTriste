@@ -57,7 +57,7 @@ describe('WorldModel & 5-Level Random Procedural Campaign', () => {
         const lvl = run.levels[i];
         allLayouts.add(lvl.layoutMode);
         if (i > 0) {
-          expect(lvl.size).toBeGreaterThanOrEqual(run.levels[i - 1].size);
+          expect(lvl.size).toBeGreaterThan(run.levels[i - 1].size);
           expect(lvl.enemies.length).toBeGreaterThan(run.levels[i - 1].enemies.length);
         }
 
@@ -81,13 +81,15 @@ describe('WorldModel & 5-Level Random Procedural Campaign', () => {
         lvl.cookingStations.forEach((s) => expect(beforeDoor.has(`${s.gx},${s.gz}`)).toBe(true));
         lvl.letters.forEach((l) => expect(beforeDoor.has(`${l.gx},${l.gz}`)).toBe(true));
         expect(beforeDoor.has(`${lvl.fountain.gx},${lvl.fountain.gz}`)).toBe(true);
+        expect(lvl.litterbox).toBeTruthy();
+        expect(beforeDoor.has(`${lvl.litterbox.gx},${lvl.litterbox.gz}`)).toBe(true);
         expect(beforeDoor.has(`${lvl.goalCoords.gx},${lvl.goalCoords.gz}`)).toBe(false);
         expect(afterDoor.has(`${lvl.goalCoords.gx},${lvl.goalCoords.gz}`)).toBe(true);
 
         lvl.enemies.forEach((e) => {
           allEnemyTypes.add(e.key);
           expect(afterDoor.has(`${e.gx},${e.gz}`)).toBe(true);
-          if (i < 6) {
+          if (i < 10) {
             expect(['robinson', 'luz_mafiosa']).not.toContain(e.key);
           }
         });

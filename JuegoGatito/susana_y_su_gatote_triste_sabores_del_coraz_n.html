@@ -221,11 +221,11 @@
         <!-- Parte Inferior: Controles táctiles + Registro -->
         <div class="flex flex-col gap-2 w-full max-w-4xl mx-auto">
             <div class="flex justify-between items-end gap-2 pointer-events-none">
-                <!-- Pad de movimiento -->
+                <!-- Pad de movimiento (sin botones redundantes de giro) -->
                 <div class="grid grid-cols-3 gap-1.5 pointer-events-auto">
-                    <button id="btn-turn-l" class="pad-btn w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center text-sm font-bold" aria-label="Girar izquierda">↺</button>
+                    <div></div>
                     <button id="btn-fwd" class="pad-btn w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center text-base font-bold" aria-label="Avanzar">▲</button>
-                    <button id="btn-turn-r" class="pad-btn w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center text-sm font-bold" aria-label="Girar derecha">↻</button>
+                    <div></div>
                     <button id="btn-strafe-l" class="pad-btn w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center text-base font-bold" aria-label="Paso izquierda">◀</button>
                     <button id="btn-back" class="pad-btn w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center text-base font-bold" aria-label="Retroceder">▼</button>
                     <button id="btn-strafe-r" class="pad-btn w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center text-base font-bold" aria-label="Paso derecha">▶</button>
@@ -2012,7 +2012,6 @@
         }
         bindHold('btn-fwd', 'fwd'); bindHold('btn-back', 'back');
         bindHold('btn-strafe-l', 'left'); bindHold('btn-strafe-r', 'right');
-        bindHold('btn-turn-l', 'turnL'); bindHold('btn-turn-r', 'turnR');
 
         function toggleJournal() {
             const m = document.getElementById('journal-modal');

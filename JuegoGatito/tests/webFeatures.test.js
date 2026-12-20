@@ -101,4 +101,44 @@ describe('Mejoras Web: 3 Ranuras, Ajustes, Bestiario, Logros y Enemigos', () => 
       expect(ENEMY_BESTIARY_META[k], `Falta meta de bestiario para ${k}`).toBeTruthy();
     }
   });
+
+  it('maneja estreñimiento por comer demasiado, alivio en Arenero y barras de estado', () => {
+    const bus = new EventBus();
+    const player = new PlayerModel(bus);
+    player.grantBackpack();
+    player.foods.chocolate = 4;
+
+    expect(player.isConstipated).toBe(false);
+    expect(player.getConstipationPct()).toBe(0);
+    expect(player.getSatietyPct()).toBe(100);
+
+    player.consumeFood('chocolate');
+    player.consumeFood('chocolate');
+    const third = player.consumeFood('chocolate');
+    expect(third.isConstipated).toBe(true);
+    expect(player.isConstipated).toBe(true);
+    expect(player.getConstipationPct()).toBe(100);
+
+    const relief = player.useLitterbox();
+    expect(relief.wasConstipated).toBe(true);
+    expect(player.isConstipated).toBe(false);
+    expect(player.getConstipationPct()).toBe(0);
+  });
+
+  it('genera 15 mapas crecientes con 1 Arenero cada uno y soporta Gato Estafador, Gato Mareado y jefes opcionales', () => {
+    const bus = new EventBus();
+    const world = new WorldModel(bus, { runSeed: 202612 });
+    expect(world.totalLevels).toBe(15);
+
+    const litterboxes = world.objects.filter((o) => o.type === 'litterbox');
+    expect(litterboxes).toHaveLength(1);
+
+    // Probar creación de jefes opcionales (Luz Mafiosa y Robinson) desde WorldModel
+    const luz = world.createOptionalBoss('luz_mafiosa');
+    const robinson = world.createOptionalBoss('robinson');
+    expect(luz.key).toBe('luz_mafiosa');
+    expect(luz.isBoss).toBe(true);
+    expect(robinson.key).toBe('robinson');
+    expect(robinson.isBoss).toBe(true);
+  });
 });

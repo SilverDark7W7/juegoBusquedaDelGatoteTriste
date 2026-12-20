@@ -43,10 +43,29 @@ export class CookingScene3D {
 
     this.buildKitchenRoom();
     this.buildSusanaChef();
+    this.onResize();
   }
 
   onResize() {
-    this.camera.aspect = window.innerWidth / window.innerHeight;
+    const w = window.innerWidth || 1280;
+    const h = window.innerHeight || 720;
+    const aspect = w / Math.max(1, h);
+    this.camera.aspect = aspect;
+    if (aspect < 0.95) {
+      // Móvil vertical: abrir ángulo y centrar la cocina 3D en la zona superior-central despejada
+      this.camera.fov = 58;
+      this.camera.position.set(0.1, 3.45, 5.95);
+      this.camera.lookAt(0, 0.95, -0.35);
+    } else if (h <= 540 || w <= 820) {
+      // Móvil horizontal: encuadrar a Susana Chef y la olla en la ventana central
+      this.camera.fov = 50;
+      this.camera.position.set(0.2, 3.15, 5.5);
+      this.camera.lookAt(0, 1.12, -0.35);
+    } else {
+      this.camera.fov = 46;
+      this.camera.position.set(0.25, 3.05, 4.95);
+      this.camera.lookAt(0, 1.38, -0.35);
+    }
     this.camera.updateProjectionMatrix();
   }
 

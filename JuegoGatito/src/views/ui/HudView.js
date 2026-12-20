@@ -20,6 +20,13 @@ export class HudView {
     this.nextXpEl = document.getElementById('ui-nextxp');
     this.xpBar = document.getElementById('bar-xp');
 
+    this.hungerEl = document.getElementById('ui-hunger');
+    this.hungerBar = document.getElementById('bar-hunger');
+    this.constipationEl = document.getElementById('ui-constipation');
+    this.constipationBar = document.getElementById('bar-constipation');
+    this.constipationTag = document.getElementById('ui-constipation-tag');
+    this._lastStatusCache = {};
+
     this.missionEl = document.getElementById('ui-mission');
     this.stageEl = document.getElementById('ui-stage');
     this.biomeEffectEl = document.getElementById('ui-biome-effect');
@@ -103,6 +110,7 @@ export class HudView {
     this.recipesEl.textContent = player.getCookedCount();
     this.lettersEl.textContent = player.letters.length;
     if (this.spiceCountEl) this.spiceCountEl.textContent = player.spices || 0;
+    this.updateStatusBars(player);
     this.compassEl.textContent = player.getCompass();
     this.missionEl.textContent = missionText;
     if (this.stageEl && stageLabel) {
@@ -127,7 +135,9 @@ export class HudView {
   }
 
   updateCompass(dir) {
-    this.compassEl.textContent = dir;
+    if (this._lastStatusCache.compass === dir) return;
+    this._lastStatusCache.compass = dir;
+    if (this.compassEl) this.compassEl.textContent = dir;
   }
 
   updateStageLabel(label, effectText = null) {
@@ -139,30 +149,83 @@ export class HudView {
     }
   }
 
-  updateActionStatus(player) {
-    if (this.btnDash) {
-      const cd = player.dashCooldown || 0;
-      if (cd > 0.05) {
-        this.btnDash.textContent = `⚡ ${cd.toFixed(1)}s`;
-        this.btnDash.classList.add('opacity-55');
-      } else {
-        this.btnDash.textContent = '⚡ Dash';
-        this.btnDash.classList.remove('opacity-55');
+  updateStatusBars(player) {
+    if (!player) return;
+    const satiety = player.getSatietyPct ? player.getSatietyPct() : 100;
+    const constip = player.getConstipationPct ? player.getConstipationPct() : 0;
+    const isConstip = Boolean(player.isConstipated);
+    const cache = this._lastStatusCache;
+
+    if (cache.satiety !== satiety) {
+      cache.satiety = satiety;
+      if (this.hungerEl) this.hungerEl.textContent = `${satiety}%`;
+      if (this.hungerBar) {
+        this.hungerBar.style.width = `${satiety}%`;
+        const hTone = satiety <= 20 ? 0 : satiety <= 45 ? 1 : 2;
+        if (cache.hTone !== hTone) {
+          cache.hTone = hTone;
+          this.hungerBar.style.background =
+            hTone === 0
+              ? 'linear-gradient(90deg, #e11d48, #fb7185)'
+              : hTone === 1
+                ? 'linear-gradient(90deg, #f59e0b, #fde047)'
+                : 'linear-gradient(90deg, #22c55e, #86efac)';
+        }
       }
     }
-    if (this.btnStealth) {
-      const active = Boolean(player.isCrouching);
-      this.btnStealth.classList.toggle('active', active);
-      this.btnStealth.textContent = active ? '🤫 Sigilo ON' : '🤫 Sigilo';
+
+    if (cache.constip !== constip || cache.isConstip !== isConstip) {
+      cache.constip = constip;
+      cache.isConstip = isConstip;
+      if (this.constipationEl) {
+        this.constipationEl.textContent = isConstip ? '¡100%!' : `${constip}%`;
+      }
+      if (this.constipationBar) {
+        this.constipationBar.style.width = `${constip}%`;
+        this.constipationBar.style.background = isConstip
+          ? 'linear-gradient(90deg, #dc2626, #f97316)'
+          : constip >= 65
+            ? 'linear-gradient(90deg, #d97706, #fbbf24)'
+            : 'linear-gradient(90deg, #a16207, #d9a05b)';
+      }
+      if (this.constipationTag) {
+        this.constipationTag.classList.toggle('hidden', !isConstip);
+      }
     }
-    if (this.stealthVignette) {
-      this.stealthVignette.style.opacity = player.isCrouching ? '1' : '0';
+  }
+
+  updateActionStatus(player) {
+    this.updateStatusBars(player);
+    const cache = this._lastStatusCache;
+    if (this.btnDash) {
+      const cd = player.dashCooldown || 0;
+      const dashLabel = cd > 0.05 ? `⚡ ${cd.toFixed(1)}s` : '⚡ Dash';
+      if (cache.dashLabel !== dashLabel) {
+        cache.dashLabel = dashLabel;
+        this.btnDash.textContent = dashLabel;
+        this.btnDash.classList.toggle('opacity-55', cd > 0.05);
+      }
     }
-    if (this.poisonVignette) {
-      this.poisonVignette.style.opacity = player.isPoisoned ? '1' : '0';
+    const crouching = Boolean(player.isCrouching);
+    if (cache.crouching !== crouching) {
+      cache.crouching = crouching;
+      if (this.btnStealth) {
+        this.btnStealth.classList.toggle('active', crouching);
+        this.btnStealth.textContent = crouching ? '🤫 Sigilo ON' : '🤫 Sigilo';
+      }
+      if (this.stealthVignette) {
+        this.stealthVignette.style.opacity = crouching ? '1' : '0';
+      }
     }
-    if (this.hpBar) {
-      this.hpBar.style.filter = player.isPoisoned ? 'hue-rotate(95deg) saturate(1.4)' : '';
+    const poisoned = Boolean(player.isPoisoned);
+    if (cache.poisoned !== poisoned) {
+      cache.poisoned = poisoned;
+      if (this.poisonVignette) {
+        this.poisonVignette.style.opacity = poisoned ? '1' : '0';
+      }
+      if (this.hpBar) {
+        this.hpBar.style.filter = poisoned ? 'hue-rotate(95deg) saturate(1.4)' : '';
+      }
     }
   }
 
@@ -255,10 +318,18 @@ export class HudView {
   }
 
   setInteractPrompt(interactable, hasKey) {
+    const cache = this._lastStatusCache;
     if (!interactable) {
-      this.interactPrompt.classList.add('hidden');
+      if (cache.promptKey !== null) {
+        cache.promptKey = null;
+        this.interactPrompt.classList.add('hidden');
+      }
       return;
     }
+
+    const promptKey = `${interactable.id || interactable.type}:${Boolean(hasKey)}:${Boolean(interactable.sealed)}`;
+    if (cache.promptKey === promptKey) return;
+    cache.promptKey = promptKey;
 
     const labels = {
       cook: `🔥 [E] Cocinar en el fogón: ${interactable.title}`,
@@ -274,7 +345,10 @@ export class HudView {
       letter: '💌 [E] Leer Cartita del Corazón',
       spice: `✨ [E] Recoger Especia Mágica: ${interactable.name || 'Sazón Lunar'}`,
       fountain: '⛲ [E] Beber de la Fuente de los Buenos Recuerdos (restaura todo)',
-      portal: `🌀 [E] Cruzar el Portal Estelar al Reino ${interactable.nextLevelNumber}/10`,
+      litterbox: '🪣 [E] Usar Arenero (alivia el estreñimiento y recupera tu agilidad)',
+      scammer_cat: '🕶️ [E] Hablar con el Gato Estafador (¿una oferta sospechosa?)',
+      addict_cat: '😵‍💫 [E] Acercarte al Gato Mareado (¡cuidado con sus maullidos!)',
+      portal: `🌀 [E] Cruzar el Portal Estelar al Reino ${interactable.nextLevelNumber}/15`,
       door: hasKey
         ? interactable.isFinalLevel
           ? '🔑 [E] Abrir la Puerta del Santuario'

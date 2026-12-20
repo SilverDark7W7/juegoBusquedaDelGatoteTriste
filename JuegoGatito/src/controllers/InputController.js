@@ -5,13 +5,17 @@ export class InputController {
     this.callbacks = callbacks;
 
     this.keys = {};
-    this.touchTurn = { turnL: false, turnR: false };
     this.joystick = { x: 0, y: 0, active: false, pointerId: null };
 
     this.isDragging = false;
     this.lastX = 0;
     this.lastY = 0;
     this.activeLookTouchId = null;
+
+    // Cola de giro suavizado sincronizada con requestAnimationFrame (evita tirones en móvil)
+    this.pendingLookYaw = 0;
+    this.pendingLookPitch = 0;
+    this.touchLookVelX = 0;
 
     this.mouseSensitivity = 1.0;
     this.invertY = false;
@@ -40,11 +44,27 @@ export class InputController {
       dismissBtn.addEventListener('click', () => rotateHint.classList.add('dismissed'));
     }
 
-    // Fullscreen toggle
+    // Fullscreen toggle (en HUD y desde la pantalla de inicio)
     const fsBtn = document.getElementById('btn-fullscreen');
+    const startFsBtn = document.getElementById('btn-start-fullscreen');
+    const syncFsLabel = () => {
+      const isFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+      if (startFsBtn) {
+        startFsBtn.textContent = isFs ? '⛶ Salir Pantalla Completa' : '⛶ Pantalla Completa';
+      }
+      if (fsBtn) {
+        fsBtn.classList.toggle('active', isFs);
+      }
+    };
     if (fsBtn) {
       fsBtn.addEventListener('click', () => this.toggleFullscreen());
     }
+    if (startFsBtn) {
+      startFsBtn.addEventListener('click', () => this.toggleFullscreen());
+    }
+    document.addEventListener('fullscreenchange', syncFsLabel);
+    document.addEventListener('webkitfullscreenchange', syncFsLabel);
+    syncFsLabel();
 
     // Mouse drag & Pointer Lock look
     this.canvas.addEventListener('mousedown', (e) => {
@@ -58,13 +78,11 @@ export class InputController {
       if (!this.canControl()) return;
       const ySign = this.invertY ? -1 : 1;
       if (document.pointerLockElement === this.canvas) {
-        this.callbacks.onRotate(e.movementX, e.movementY * ySign, 0.0028 * this.mouseSensitivity);
+        this.pendingLookYaw += e.movementX * 0.0028 * this.mouseSensitivity;
+        this.pendingLookPitch += e.movementY * ySign * 0.0028 * this.mouseSensitivity;
       } else if (this.isDragging) {
-        this.callbacks.onRotate(
-          e.clientX - this.lastX,
-          (e.clientY - this.lastY) * ySign,
-          0.0048 * this.mouseSensitivity
-        );
+        this.pendingLookYaw += (e.clientX - this.lastX) * 0.0048 * this.mouseSensitivity;
+        this.pendingLookPitch += (e.clientY - this.lastY) * ySign * 0.0048 * this.mouseSensitivity;
         this.lastX = e.clientX;
         this.lastY = e.clientY;
       }
@@ -83,6 +101,7 @@ export class InputController {
           this.activeLookTouchId = e.changedTouches[0].identifier;
           this.lastX = e.changedTouches[0].clientX;
           this.lastY = e.changedTouches[0].clientY;
+          this.touchLookVelX = 0;
         }
       },
       { passive: true }
@@ -95,11 +114,13 @@ export class InputController {
         const ySign = this.invertY ? -1 : 1;
         for (const t of e.changedTouches) {
           if (t.identifier === this.activeLookTouchId) {
-            this.callbacks.onRotate(
-              t.clientX - this.lastX,
-              (t.clientY - this.lastY) * ySign,
-              0.0062 * this.mouseSensitivity
-            );
+            const dx = t.clientX - this.lastX;
+            const dy = t.clientY - this.lastY;
+            const dYaw = dx * 0.0064 * this.mouseSensitivity;
+            const dPitch = dy * ySign * 0.0052 * this.mouseSensitivity;
+            this.pendingLookYaw += dYaw;
+            this.pendingLookPitch += dPitch;
+            this.touchLookVelX = this.touchLookVelX * 0.55 + dYaw * 0.45;
             this.lastX = t.clientX;
             this.lastY = t.clientY;
           }
@@ -138,10 +159,6 @@ export class InputController {
     document.addEventListener('pointerlockchange', () => {
       this.callbacks.onPointerLockChange?.(document.pointerLockElement === this.canvas);
     });
-
-    // On-screen turn buttons
-    this.bindHold('btn-turn-l', 'turnL');
-    this.bindHold('btn-turn-r', 'turnR');
 
     // Keyboard controls
     window.addEventListener('keydown', (e) => {
@@ -194,6 +211,9 @@ export class InputController {
       } else if (key === 'g') {
         e.preventDefault();
         this.callbacks.onQuickSave?.();
+      } else if (key === 'u' && !wasDown) {
+        e.preventDefault();
+        this.callbacks.onToggleHudClean?.();
       }
     });
 
@@ -261,43 +281,62 @@ export class InputController {
     this.joyBase.addEventListener('pointercancel', onPointerEnd);
   }
 
-  bindHold(elementId, prop) {
-    const el = document.getElementById(elementId);
-    if (!el) return;
-    const on = (e) => {
-      e.preventDefault();
-      this.touchTurn[prop] = true;
-      el.classList.add('active');
-    };
-    const off = () => {
-      this.touchTurn[prop] = false;
-      el.classList.remove('active');
-    };
-    el.addEventListener('pointerdown', on);
-    el.addEventListener('pointerup', off);
-    el.addEventListener('pointerleave', off);
-    el.addEventListener('pointercancel', off);
-  }
-
-  async toggleFullscreen() {
+  async enterFullscreen() {
     try {
-      if (!document.fullscreenElement) {
-        await document.documentElement.requestFullscreen();
-        if (screen.orientation?.lock) {
-          screen.orientation.lock('landscape').catch(() => {});
-        }
-      } else {
-        await document.exitFullscreen();
+      if (document.fullscreenElement || document.webkitFullscreenElement) return;
+      const el = document.documentElement;
+      if (el.requestFullscreen) {
+        await el.requestFullscreen();
+      } else if (el.webkitRequestFullscreen) {
+        el.webkitRequestFullscreen();
+      }
+      if (screen.orientation?.lock) {
+        screen.orientation.lock('landscape').catch(() => {});
       }
     } catch {
       // Fullscreen may not be supported on some mobile browsers (e.g. iOS Safari)
     }
   }
 
+  async toggleFullscreen() {
+    try {
+      if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+        await this.enterFullscreen();
+      } else if (document.exitFullscreen) {
+        await document.exitFullscreen();
+      } else if (document.webkitExitFullscreen) {
+        document.webkitExitFullscreen();
+      }
+    } catch {
+      // Fullscreen may not be supported on some mobile browsers (e.g. iOS Safari)
+    }
+  }
+
+  consumeSmoothLook(dt) {
+    // Interpolación exponencial ultra-fluida independiente de la tasa de refresco
+    const blend = Math.min(1, 1 - Math.exp(-dt * 24));
+    let yawStep = this.pendingLookYaw * blend;
+    let pitchStep = this.pendingLookPitch * blend;
+    this.pendingLookYaw -= yawStep;
+    this.pendingLookPitch -= pitchStep;
+
+    // Inercia suave breve al soltar un giro lateral rápido en pantalla táctil
+    if (this.activeLookTouchId === null && Math.abs(this.touchLookVelX) > 0.0004) {
+      yawStep += this.touchLookVelX * Math.min(1, dt * 20);
+      this.touchLookVelX *= Math.exp(-dt * 12);
+    } else if (this.activeLookTouchId === null) {
+      this.touchLookVelX = 0;
+    }
+
+    if (Math.abs(this.pendingLookYaw) < 0.00005) this.pendingLookYaw = 0;
+    if (Math.abs(this.pendingLookPitch) < 0.00005) this.pendingLookPitch = 0;
+    return { yawStep, pitchStep };
+  }
+
   getMovementAxes() {
     let turn = 0;
-    if (this.keys['arrowleft'] || this.keys['q'] || this.touchTurn.turnL) turn += 1;
-    if (this.keys['arrowright'] || this.touchTurn.turnR) turn -= 1;
+    if (this.keys['arrowleft'] || this.keys['q']) turn += 1;
+    if (this.keys['arrowright']) turn -= 1;
 
     let forward = 0;
     if (this.keys['w'] || this.keys['arrowup']) forward += 1;
@@ -319,8 +358,6 @@ export class InputController {
     Object.keys(this.keys).forEach((k) => {
       this.keys[k] = false;
     });
-    this.touchTurn.turnL = false;
-    this.touchTurn.turnR = false;
     this.joystick.active = false;
     this.joystick.pointerId = null;
     this.joystick.x = 0;
@@ -328,6 +365,9 @@ export class InputController {
     if (this.joyKnob) this.joyKnob.style.transform = 'translate(0px, 0px)';
     this.isDragging = false;
     this.activeLookTouchId = null;
+    this.pendingLookYaw = 0;
+    this.pendingLookPitch = 0;
+    this.touchLookVelX = 0;
   }
 
   exitPointerLock() {
