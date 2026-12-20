@@ -1,4 +1,5 @@
 import { GAME_PHASES } from '../models/GameStateModel.js';
+import { computeTimingDurationMs } from '../models/CombatModel.js';
 
 export class CombatController {
   constructor({
@@ -139,14 +140,18 @@ export class CombatController {
     this.turnLocked = true;
     this.view.setLocked(true, this.model, this.player);
 
-    // Barra interactiva de ritmo (estilo Paper Mario) para ataques ofensivos
+    // Barra interactiva de ritmo (más suave al inicio, más rápida contra enemigos difíciles/jefes)
     let timingBonus = 'none';
     if (action === 'hug' || action === 'words' || action === 'trust' || action === 'struggle') {
       const wideWindow = Boolean(this.player.hasPerk?.('sharp_timing'));
+      const durationMs = computeTimingDurationMs(this.model.enemy, {
+        mode: 'attack',
+        bossPhase2: Boolean(this.model.bossPhase2),
+      });
       timingBonus = await this.view.runActiveTiming({
         mode: 'attack',
         wideWindow,
-        durationMs: 740,
+        durationMs,
       });
       if (!this.model.isActive) return;
     }
@@ -235,10 +240,14 @@ export class CombatController {
         let parryBonus = 'none';
         if (!this.model.enemyStunned) {
           const wideWindow = Boolean(this.player.hasPerk?.('sharp_timing'));
+          const durationMs = computeTimingDurationMs(this.model.enemy, {
+            mode: 'parry',
+            bossPhase2: Boolean(this.model.bossPhase2),
+          });
           parryBonus = await this.view.runActiveTiming({
             mode: 'parry',
             wideWindow,
-            durationMs: 740,
+            durationMs,
           });
           if (!this.model.isActive) return;
         }

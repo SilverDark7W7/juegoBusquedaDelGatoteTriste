@@ -92,9 +92,15 @@ describe('WorldModel & 5-Level Random Procedural Campaign', () => {
           }
         });
       }
-      expect(allEnemyTypes.size).toBe(18);
+      expect(allEnemyTypes.size).toBe(24);
       expect(allEnemyTypes.has('robinson')).toBe(true);
       expect(allEnemyTypes.has('luz_mafiosa')).toBe(true);
+      expect(allEnemyTypes.has('celos_retrospectivos')).toBe(true);
+      expect(allEnemyTypes.has('apego_ansioso')).toBe(true);
+      expect(allEnemyTypes.has('sobrepensar')).toBe(true);
+      expect(allEnemyTypes.has('herida_pasado')).toBe(true);
+      expect(allEnemyTypes.has('miedo_fallar')).toBe(true);
+      expect(allEnemyTypes.has('autosabotaje')).toBe(true);
       expect(allBiomes.size).toBe(8);
       expect(allLayouts.size).toBe(5);
     }

@@ -354,10 +354,12 @@ export class CombatView {
       const targetCenter = mode === 'parry' ? 68 : 62;
 
       if (this.timingLabel) {
+        const pace =
+          durationMs >= 1150 ? 'Ritmo Suave' : durationMs >= 880 ? 'Ritmo Ágil' : 'Ritmo Intenso';
         this.timingLabel.textContent =
           mode === 'parry'
-            ? '🛡️ ¡BLOQUEO ACTIVO! Pulsa [ESPACIO] o toca al llegar al centro'
-            : '⚡ ¡GOLPE CON RITMO! Pulsa [ESPACIO] o toca en la zona dorada';
+            ? `🛡️ ¡BLOQUEO ACTIVO! (${pace}) Pulsa [ESPACIO] o toca en el centro`
+            : `⚡ ¡GOLPE CON RITMO! (${pace}) Pulsa [ESPACIO] o toca en la zona dorada`;
       }
       if (this.timingBtn) {
         this.timingBtn.textContent = mode === 'parry' ? '🛡️ ¡BLOQUEAR!' : '⚡ ¡IMPACTO!';

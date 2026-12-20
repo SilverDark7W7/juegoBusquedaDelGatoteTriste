@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { EventBus } from '../src/core/EventBus.js';
 import { PlayerModel } from '../src/models/PlayerModel.js';
-import { CombatModel } from '../src/models/CombatModel.js';
+import { CombatModel, computeTimingDurationMs } from '../src/models/CombatModel.js';
 import { WorldModel } from '../src/models/WorldModel.js';
 
 describe('Upgraded Active Combat (Combos, Timing, Parry, Ultimate, Boss Phase 2)', () => {
@@ -113,6 +113,23 @@ describe('Upgraded Active Combat (Combos, Timing, Parry, Ultimate, Boss Phase 2)
     expect(breakHit.comboTriggered).toBe('corazon');
     expect(combat.bossShieldCharges).toBe(0);
     expect(combat.enemyStunned).toBe(true);
+  });
+
+  it('scales active timing bar slower for early enemies and progressively faster for harder enemies and bosses', () => {
+    const easyEnemy = { levelIndex: 0, isBoss: false };
+    const midEnemy = { levelIndex: 4, isBoss: false };
+    const lateBoss = { levelIndex: 9, isBoss: true, isFinalBoss: true };
+
+    const easyMs = computeTimingDurationMs(easyEnemy, { mode: 'attack' });
+    const midMs = computeTimingDurationMs(midEnemy, { mode: 'attack' });
+    const bossMs = computeTimingDurationMs(lateBoss, { mode: 'attack' });
+    const bossP2Ms = computeTimingDurationMs(lateBoss, { mode: 'attack', bossPhase2: true });
+
+    expect(easyMs).toBeGreaterThanOrEqual(1250);
+    expect(midMs).toBeLessThan(easyMs);
+    expect(bossMs).toBeLessThan(midMs);
+    expect(bossP2Ms).toBeLessThan(bossMs);
+    expect(bossP2Ms).toBeGreaterThanOrEqual(640);
   });
 });
 

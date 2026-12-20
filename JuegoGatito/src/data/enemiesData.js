@@ -169,6 +169,79 @@ export const ENEMY_ARCHETYPES = {
       '“Negocios son negocios, gatita. ¡Veamos si tienes garra!”',
     ],
   },
+  celos_retrospectivos: {
+    key: 'celos_retrospectivos',
+    name: 'Celos Retrospectivos',
+    baseHp: 76,
+    baseAtk: 13,
+    baseDef: 5,
+    baseXp: 46,
+    quotes: [
+      '“¿Y cómo era todo antes de conocerte?”',
+      '“El pasado siempre vuelve a susurrarte al oído…”',
+      '“No puedes borrar lo que existió ayer…”',
+    ],
+  },
+  apego_ansioso: {
+    key: 'apego_ansioso',
+    name: 'El Apego Ansioso',
+    baseHp: 72,
+    baseAtk: 13,
+    baseDef: 4,
+    baseXp: 44,
+    quotes: [
+      '“¡No te alejes ni un segundo o me romperé!”',
+      '“¿Por qué tardaste tanto en responder?”',
+    ],
+  },
+  sobrepensar: {
+    key: 'sobrepensar',
+    name: 'El Sobrepensamiento',
+    baseHp: 70,
+    baseAtk: 12,
+    baseDef: 5,
+    baseXp: 42,
+    quotes: [
+      '“Y si pasa esto… ¿y si en realidad piensa aquello?”',
+      '“¡Da mil vueltas más a esa misma idea!”',
+    ],
+  },
+  herida_pasado: {
+    key: 'herida_pasado',
+    name: 'La Herida del Pasado',
+    baseHp: 88,
+    baseAtk: 15,
+    baseDef: 7,
+    baseXp: 52,
+    quotes: [
+      '“Ya te lastimaron antes… volverá a pasar.”',
+      '“Cierra tu corazón para que no vuelva a doler.”',
+    ],
+  },
+  miedo_fallar: {
+    key: 'miedo_fallar',
+    name: 'El Miedo a Fallar',
+    baseHp: 74,
+    baseAtk: 13,
+    baseDef: 5,
+    baseXp: 45,
+    quotes: [
+      '“¿Y si no eres suficiente esta vez?”',
+      '“Un solo error y todo se desmoronará…”',
+    ],
+  },
+  autosabotaje: {
+    key: 'autosabotaje',
+    name: 'El Autosabotaje',
+    baseHp: 86,
+    baseAtk: 16,
+    baseDef: 6,
+    baseXp: 54,
+    quotes: [
+      '“Mejor aléjalo tú antes de que te duela.”',
+      '“Rompe el espejo antes de ver tus grietas.”',
+    ],
+  },
 };
 
 export function createEnemyInstance({
@@ -255,6 +328,12 @@ export const ENEMY_VISUALS = {
   soledad: { main: 0x180a29, glow: 'rgba(205,120,255,0.9)', eye: 0xff73a8 },
   robinson: { main: 0x8a5228, glow: 'rgba(255,165,75,0.92)', eye: 0xffd166 },
   luz_mafiosa: { main: 0x241736, glow: 'rgba(255,195,115,0.92)', eye: 0xffe066 },
+  celos_retrospectivos: { main: 0x125e52, glow: 'rgba(90,245,205,0.88)', eye: 0x9efce2 },
+  apego_ansioso: { main: 0x6e1f52, glow: 'rgba(255,125,195,0.88)', eye: 0xffa8db },
+  sobrepensar: { main: 0x3b1f73, glow: 'rgba(180,145,255,0.9)', eye: 0xd8b4fe },
+  herida_pasado: { main: 0x5c1824, glow: 'rgba(255,105,120,0.88)', eye: 0xff8fa3 },
+  miedo_fallar: { main: 0x1b3263, glow: 'rgba(130,195,255,0.88)', eye: 0xa5f3fc },
+  autosabotaje: { main: 0x291a36, glow: 'rgba(240,130,195,0.9)', eye: 0xf472b6 },
 };
 
 export const ENEMY_SVGS = {

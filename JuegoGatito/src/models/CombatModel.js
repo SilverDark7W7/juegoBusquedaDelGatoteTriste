@@ -1,13 +1,75 @@
 import { MOVES_DATA } from './PlayerModel.js';
 
 const SUPER_EFFECTIVE_MAP = {
-  words: new Set(['duda', 'silencio', 'soledad', 'nostalgia', 'inseguridad', 'distancia', 'rutina', 'luz_mafiosa']),
-  trust: new Set(['miedo', 'vacio', 'culpa', 'rabia', 'orgullo', 'desvelo', 'celos', 'desconfianza', 'rencor', 'robinson']),
+  words: new Set([
+    'duda',
+    'silencio',
+    'soledad',
+    'nostalgia',
+    'inseguridad',
+    'distancia',
+    'rutina',
+    'luz_mafiosa',
+    'celos_retrospectivos',
+    'sobrepensar',
+    'herida_pasado',
+  ]),
+  trust: new Set([
+    'miedo',
+    'vacio',
+    'culpa',
+    'rabia',
+    'orgullo',
+    'desvelo',
+    'celos',
+    'desconfianza',
+    'rencor',
+    'robinson',
+    'apego_ansioso',
+    'miedo_fallar',
+    'autosabotaje',
+  ]),
 };
 
-const CHARGER_ENEMIES = new Set(['rabia', 'orgullo', 'rencor', 'soledad', 'robinson']);
-const SILENCER_ENEMIES = new Set(['silencio', 'vacio', 'distancia', 'luz_mafiosa']);
-const DRAINER_ENEMIES = new Set(['desvelo', 'rutina', 'culpa']);
+const CHARGER_ENEMIES = new Set([
+  'rabia',
+  'orgullo',
+  'rencor',
+  'soledad',
+  'robinson',
+  'herida_pasado',
+  'autosabotaje',
+]);
+const SILENCER_ENEMIES = new Set([
+  'silencio',
+  'vacio',
+  'distancia',
+  'luz_mafiosa',
+  'apego_ansioso',
+  'miedo_fallar',
+]);
+const DRAINER_ENEMIES = new Set([
+  'desvelo',
+  'rutina',
+  'culpa',
+  'celos_retrospectivos',
+  'sobrepensar',
+]);
+
+/**
+ * Calcula la duración (en ms) de la barra de Golpe/Bloqueo Perfecto según la dificultad del enemigo:
+ * - Enemigos iniciales: ritmo suave y accesible (~1350ms)
+ * - Enemigos de niveles altos, guardianes, jefes errantes y Fase 2: progresivamente más rápido
+ */
+export function computeTimingDurationMs(enemy, { mode = 'attack', bossPhase2 = false } = {}) {
+  const lvlIdx = Math.max(0, enemy?.levelIndex ?? 0);
+  let ms = 1350 - lvlIdx * 55;
+  if (enemy?.isFinalBoss) ms -= 160;
+  else if (enemy?.isGuardian || enemy?.isRoamingBoss || enemy?.isBoss) ms -= 110;
+  if (bossPhase2) ms -= 85;
+  if (mode === 'parry') ms += 65;
+  return Math.max(640, Math.min(1420, Math.round(ms)));
+}
 
 export class CombatModel {
   constructor(bus) {
