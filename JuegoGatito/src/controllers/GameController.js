@@ -385,10 +385,13 @@ export class GameController {
     if (this.gameState.phase !== GAME_PHASES.EXPLORING) return;
     this.input.exitPointerLock();
     this.gameState.setPhase(GAME_PHASES.REUNION);
+    this.audio.playSfx('levelUp');
+    this.scene3D.spawnMagicBurst3D(this.player.x, 1.1, this.player.z, 0xffe478, 28);
+    this.scene3D.spawnShockwaveRing3D(this.player.x, 0.08, this.player.z, 0xffe478);
     this.modals.openPerkChoice(this.player, (perkKey) => {
       const perk = this.player.applyPerk(perkKey);
       this.gameState.setPhase(GAME_PHASES.EXPLORING);
-      this.audio.playSfx('fanfare');
+      this.audio.playSfx('itemGet');
       this.saveGame({ silent: true });
       if (perk) {
         this.hud.showToast(`🌟 ¡Talento adquirido: ${perk.emoji} ${perk.name}!`);
@@ -536,42 +539,60 @@ export class GameController {
   }
 
   advanceToNextLevel() {
-    const nextData = this.world.advanceToNextLevel();
-    if (!nextData) return;
+    if (!this.world.hasNextLevel()) return;
+    const previewNext = this.world.levels?.[this.world.levelIndex + 1];
 
     this.cooking.close();
-    this.combat.close(GAME_PHASES.EXPLORING);
+    this.combat.close(GAME_PHASES.REUNION);
     this.modals.closeOverlays();
     this.input.clearInputs();
-    this.hud.setVisible(true);
-    this.exploration.resetVelocity();
-    this.exploration.resetDiscoveredBiomes();
-
-    this.player.spawnAt(this.world.spawn, { resetKey: true, recoverRatio: 0.25 });
-    this.world.revealAt(this.player.x, this.player.z);
-    this.scene3D.rebuildWorld(this.world);
-    this.audio.playSfx('fanfare');
-    this.saveGame({ silent: true });
-
-    this.hud.updateStats(
-      this.player,
-      this.world.getMissionText(this.player, this.gameState.rescued),
-      this.getStageLabel()
-    );
-
-    // Mini-escena narrativa emotiva al cruzar el portal
+    this.input.exitPointerLock();
     this.gameState.setPhase(GAME_PHASES.REUNION);
-    this.modals.openStoryInterlude(nextData, () => {
-      this.gameState.setPhase(GAME_PHASES.EXPLORING);
-      this.audio.playSfx('discovery');
-      this.hud.showAreaBanner({
-        eyebrow: `✦ NUEVO REINO · ${nextData.number}/${this.world.totalLevels} ✦`,
-        title: nextData.name,
-        subtitle: nextData.subtitle,
-      });
-      this.hud.setLog(
-        `<strong>Reino ${nextData.number}/${this.world.totalLevels} · ${nextData.name}:</strong> ${nextData.subtitle}.`
-      );
+    this.audio.playSfx('portalWarp');
+    this.scene3D.spawnShockwaveRing3D(this.player.x, 0.1, this.player.z, 0x8ef5ff);
+    this.scene3D.spawnMagicBurst3D(this.player.x, 1.3, this.player.z, 0xffe478, 30);
+
+    let nextData = null;
+    this.modals.playPortalWarp({
+      nextLevelNumber: previewNext?.number || this.world.levelNumber + 1,
+      nextLevelName: previewNext?.name || 'Nuevo Reino',
+      onPeak: () => {
+        nextData = this.world.advanceToNextLevel();
+        if (!nextData) return;
+        this.hud.setVisible(true);
+        this.exploration.resetVelocity();
+        this.exploration.resetDiscoveredBiomes();
+
+        this.player.spawnAt(this.world.spawn, { resetKey: true, recoverRatio: 0.25 });
+        this.world.revealAt(this.player.x, this.player.z);
+        this.scene3D.rebuildWorld(this.world);
+        this.saveGame({ silent: true });
+
+        this.hud.updateStats(
+          this.player,
+          this.world.getMissionText(this.player, this.gameState.rescued),
+          this.getStageLabel()
+        );
+      },
+      onDone: () => {
+        if (!nextData) {
+          this.gameState.setPhase(GAME_PHASES.EXPLORING);
+          return;
+        }
+        this.audio.playSfx('discovery');
+        this.modals.openStoryInterlude(nextData, () => {
+          this.gameState.setPhase(GAME_PHASES.EXPLORING);
+          this.audio.playSfx('discovery');
+          this.hud.showAreaBanner({
+            eyebrow: `✦ NUEVO REINO · ${nextData.number}/${this.world.totalLevels} ✦`,
+            title: nextData.name,
+            subtitle: nextData.subtitle,
+          });
+          this.hud.setLog(
+            `<strong>Reino ${nextData.number}/${this.world.totalLevels} · ${nextData.name}:</strong> ${nextData.subtitle}.`
+          );
+        });
+      },
     });
   }
 

@@ -220,6 +220,24 @@ export class AudioView {
           this.tone(n, n * 1.005, 0.55, 'sine', 0.06, i * 0.07)
         );
         break;
+      case 'levelUp':
+        // Fanfarria heroica épica al subir de nivel
+        [523.25, 659.25, 783.99, 1046.5, 987.77, 1318.5].forEach((n, i) => {
+          const delay = i < 4 ? i * 0.085 : 0.38 + (i - 4) * 0.11;
+          const dur = i === 5 ? 0.68 : 0.22;
+          this.tone(n, n * 1.008, dur, 'triangle', i === 5 ? 0.13 : 0.1, delay);
+        });
+        this.tone(523.25, 525, 0.68, 'sine', 0.075, 0.49);
+        this.tone(783.99, 786, 0.68, 'sine', 0.07, 0.49);
+        break;
+      case 'portalWarp':
+        // Sonido cósmico ascendente al cruzar un Portal Estelar
+        this.tone(180, 960, 0.72, 'sine', 0.11, 0);
+        this.tone(270, 1440, 0.68, 'triangle', 0.075, 0.08);
+        [523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98].forEach((n, i) =>
+          this.tone(n, n * 1.015, 0.42, 'sine', 0.065, 0.22 + i * 0.075)
+        );
+        break;
       case 'fanfare':
         [523, 659, 784, 987, 1046, 1318, 1568].forEach((n, i) =>
           this.tone(n, n * 1.01, 0.44, 'triangle', 0.1, i * 0.14)

@@ -388,6 +388,163 @@
   animation: itemGetPop 0.62s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+/* Entrada épica de capítulos y ascensión de nivel */
+@keyframes chapterEnter {
+  0% {
+    opacity: 0;
+    transform: translateY(22px) scale(0.94);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.chapter-enter {
+  animation: chapterEnter 0.52s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes levelUpCrest {
+  0% {
+    transform: scale(0.45) rotate(-14deg);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.12) rotate(4deg);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1) rotate(0deg);
+    opacity: 1;
+  }
+}
+
+.levelup-crest-anim {
+  animation: levelUpCrest 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.perk-card {
+  background: linear-gradient(165deg, rgba(48, 28, 86, 0.92) 0%, rgba(20, 12, 42, 0.96) 100%);
+  border: 1.5px solid rgba(245, 206, 125, 0.72);
+  border-radius: 16px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.52), inset 0 0 14px rgba(255, 224, 140, 0.12);
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+  cursor: pointer;
+}
+
+.perk-card:hover {
+  transform: translateY(-5px) scale(1.02);
+  border-color: #fff2b2;
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.65), 0 0 24px rgba(255, 215, 115, 0.45);
+}
+
+/* Vórtice Estelar al cruzar el Portal hacia el siguiente Reino */
+.portal-warp-bg {
+  background: radial-gradient(circle at center, rgba(96, 225, 255, 0.4) 0%, rgba(62, 22, 112, 0.92) 48%, rgba(8, 3, 20, 0.98) 100%);
+}
+
+@keyframes warpRingExpandA {
+  0% {
+    transform: scale(0.15) rotate(0deg);
+    opacity: 0;
+  }
+  45% {
+    opacity: 0.95;
+  }
+  100% {
+    transform: scale(2.8) rotate(220deg);
+    opacity: 0;
+  }
+}
+
+@keyframes warpRingExpandB {
+  0% {
+    transform: scale(0.2) rotate(0deg);
+    opacity: 0;
+  }
+  45% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(2.4) rotate(-200deg);
+    opacity: 0;
+  }
+}
+
+@keyframes warpCorePeak {
+  0% {
+    transform: scale(0.1);
+    opacity: 0;
+  }
+  52% {
+    transform: scale(2.2);
+    opacity: 0.95;
+  }
+  100% {
+    transform: scale(3.6);
+    opacity: 0;
+  }
+}
+
+@keyframes warpOverlayFade {
+  0% {
+    opacity: 0;
+  }
+  18% {
+    opacity: 1;
+  }
+  72% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.portal-warp-ring-a,
+.portal-warp-ring-b,
+.portal-warp-core {
+  position: absolute;
+  border-radius: 9999px;
+  pointer-events: none;
+}
+
+.portal-warp-ring-a {
+  width: 42vmax;
+  height: 42vmax;
+  border: 6px dashed rgba(138, 240, 255, 0.85);
+  box-shadow: 0 0 42px rgba(125, 245, 255, 0.75);
+}
+
+.portal-warp-ring-b {
+  width: 30vmax;
+  height: 30vmax;
+  border: 5px solid rgba(255, 218, 128, 0.9);
+  box-shadow: 0 0 40px rgba(255, 195, 120, 0.8);
+}
+
+.portal-warp-core {
+  width: 24vmax;
+  height: 24vmax;
+  background: radial-gradient(circle, rgba(255, 252, 232, 0.98) 0%, rgba(155, 240, 255, 0.65) 45%, transparent 72%);
+}
+
+.portal-warp-active {
+  animation: warpOverlayFade 1.15s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.portal-warp-active .portal-warp-ring-a {
+  animation: warpRingExpandA 1.12s cubic-bezier(0.2, 0.8, 0.25, 1) forwards;
+}
+
+.portal-warp-active .portal-warp-ring-b {
+  animation: warpRingExpandB 1.12s cubic-bezier(0.2, 0.8, 0.25, 1) forwards;
+}
+
+.portal-warp-active .portal-warp-core {
+  animation: warpCorePeak 1.12s ease-out forwards;
+}
+
 @keyframes glowPulse {
   0%,
   100% {

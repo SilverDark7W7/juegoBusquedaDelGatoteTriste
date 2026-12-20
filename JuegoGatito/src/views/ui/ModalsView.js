@@ -27,13 +27,23 @@ export class ModalsView {
 
     this.storyModal = document.getElementById('story-modal');
     this.storyBadge = document.getElementById('story-badge');
+    this.storyEmblem = document.getElementById('story-emblem');
     this.storyTitle = document.getElementById('story-title');
+    this.storySubtitle = document.getElementById('story-subtitle');
     this.storyLines = document.getElementById('story-lines');
     this.storyMeta = document.getElementById('story-meta');
     this.btnStoryContinue = document.getElementById('btn-story-continue');
 
+    this.portalWarpOverlay = document.getElementById('portal-warp-overlay');
+    this.portalWarpEyebrow = document.getElementById('portal-warp-eyebrow');
+    this.portalWarpTitle = document.getElementById('portal-warp-title');
+
     this.perkModal = document.getElementById('perk-modal');
+    this.perkLevelCrest = document.getElementById('perk-level-crest');
+    this.perkTitle = document.getElementById('perk-modal-title');
     this.perkSubtitle = document.getElementById('perk-modal-subtitle');
+    this.perkStatsStrip = document.getElementById('perk-stats-strip');
+    this.perkEvolveBanner = document.getElementById('perk-evolve-banner');
     this.perkGrid = document.getElementById('perk-choices-grid');
 
     this.controlsModal = document.getElementById('controls-modal');
@@ -442,11 +452,54 @@ export class ModalsView {
     this.cookbookModal.classList.add('flex');
   }
 
+  playPortalWarp({ nextLevelNumber = 2, nextLevelName = 'Nuevo Reino', onPeak = null, onDone = null } = {}) {
+    if (!this.portalWarpOverlay) {
+      onPeak?.();
+      onDone?.();
+      return;
+    }
+
+    if (this.portalWarpEyebrow) {
+      this.portalWarpEyebrow.textContent = `✦ VIAJANDO AL REINO ${nextLevelNumber} DE 10 ✦`;
+    }
+    if (this.portalWarpTitle) {
+      this.portalWarpTitle.textContent = nextLevelName;
+    }
+
+    this.portalWarpOverlay.classList.remove('hidden', 'portal-warp-active');
+    this.portalWarpOverlay.classList.add('flex');
+    void this.portalWarpOverlay.offsetWidth;
+    this.portalWarpOverlay.classList.add('portal-warp-active');
+    this.spawnCelebrationBurst(['✨', '🌟', '🌀', '💫'], 22);
+
+    setTimeout(() => {
+      onPeak?.();
+    }, 520);
+
+    setTimeout(() => {
+      this.portalWarpOverlay.classList.add('hidden');
+      this.portalWarpOverlay.classList.remove('flex', 'portal-warp-active');
+      onDone?.();
+    }, 1140);
+  }
+
   openStoryInterlude(levelData, onContinue) {
     if (!this.storyModal) {
       onContinue?.();
       return;
     }
+
+    const romans = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
+    const biomeEmblems = {
+      garden: '🌸',
+      mist: '🌫️',
+      star_library: '📚',
+      forest: '🌲',
+      crystal_cavern: '💎',
+      ice_ruins: '❄️',
+      ember_crypt: '🔥',
+      eclipse: '🌙',
+    };
 
     const stories = {
       2: [
@@ -458,7 +511,7 @@ export class ModalsView {
         '<strong class="text-amber-200">Eco del Gatote 🖤:</strong> “<em>…No dejes que la desconfianza queme nuestras páginas favoritas…</em>”',
       ],
       4: [
-        '<strong class="text-pink-300">Susana 🤍🎀:</strong> “El bosque es más espeso y ya queda un solo fogoncito. Cuidaré cada comida que preparé.”',
+        '<strong class="text-pink-300">Susana 🤍🎀:</strong> “El bosque es más espeso y ya queda un solo fogón. Cuidaré cada comida que preparé.”',
         '<strong class="text-amber-200">Eco del Gatote 🖤:</strong> “<em>…Las sombras acechan entre las ramas, mi gatita valiente… por favor no te sueltes…</em>”',
       ],
       5: [
@@ -491,28 +544,54 @@ export class ModalsView {
       '<strong class="text-pink-300">Susana 🤍🎀:</strong> “Un paso más cerca de ti…”',
     ];
 
+    const chapterRoman = romans[levelData.number - 1] || String(levelData.number);
     if (this.storyBadge) {
-      this.storyBadge.textContent = `🌀 Portal hacia el Nivel ${levelData.number}/10`;
+      this.storyBadge.textContent = `✦ CAPÍTULO ${chapterRoman} · REINO ${levelData.number} DE 10 ✦`;
+    }
+    if (this.storyEmblem) {
+      this.storyEmblem.textContent = biomeEmblems[levelData.biome] || '🌀';
     }
     if (this.storyTitle) {
       this.storyTitle.textContent = levelData.name;
+    }
+    if (this.storySubtitle) {
+      this.storySubtitle.textContent = levelData.subtitle || '';
     }
     if (this.storyLines) {
       this.storyLines.innerHTML = lines.map((l) => `<p>${l}</p>`).join('');
     }
     if (this.storyMeta) {
-      this.storyMeta.textContent = `Mapa ${levelData.size}×${levelData.size} · ${levelData.enemies.length} sombras · +25% Corazón/Calma y +2 PP recuperados`;
+      this.storyMeta.innerHTML = `
+        <span class="px-2.5 py-0.5 rounded-full bg-purple-950/75 border border-purple-400/45">⚔️ ${levelData.enemies.length} Sombras</span>
+        <span class="px-2.5 py-0.5 rounded-full bg-emerald-950/75 border border-emerald-400/45 text-emerald-200">💗 +25% HP/MP y +2 PP recuperados</span>
+      `;
     }
 
     this.storyModal.classList.remove('hidden');
     this.storyModal.classList.add('flex');
 
+    let closed = false;
+    const finish = () => {
+      if (closed) return;
+      closed = true;
+      window.removeEventListener('keydown', onKey);
+      this.storyModal.classList.add('hidden');
+      this.storyModal.classList.remove('flex');
+      onContinue?.();
+    };
+    const onKey = (e) => {
+      const k = e.key.toLowerCase();
+      if (k === 'e' || e.code === 'Space' || e.code === 'Enter') {
+        e.preventDefault();
+        finish();
+      }
+    };
+    setTimeout(() => {
+      if (!closed) window.addEventListener('keydown', onKey);
+    }, 220);
+
     if (this.btnStoryContinue) {
-      this.btnStoryContinue.onclick = () => {
-        this.storyModal.classList.add('hidden');
-        this.storyModal.classList.remove('flex');
-        onContinue?.();
-      };
+      this.btnStoryContinue.onclick = finish;
     }
   }
 
@@ -574,16 +653,46 @@ export class ModalsView {
   openPerkChoice(player, onSelect) {
     if (!this.perkModal || !this.perkGrid) return;
     const choices = player.getPerkChoices(3);
-    if (this.perkSubtitle) {
-      this.perkSubtitle.textContent = `¡Susana alcanzó Nivel ${player.level}! Elige 1 talento permanente para tu aventura:`;
+
+    if (this.perkLevelCrest) {
+      this.perkLevelCrest.textContent = `Nv. ${player.level}`;
     }
+    if (this.perkTitle) {
+      this.perkTitle.textContent = `¡Susana alcanzó Nivel ${player.level}!`;
+    }
+    if (this.perkSubtitle) {
+      this.perkSubtitle.textContent = 'Tu corazón brilla más fuerte. Elige 1 talento permanente:';
+    }
+    if (this.perkStatsStrip) {
+      this.perkStatsStrip.innerHTML = `
+        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-rose-950/75 border border-rose-400/60 text-rose-200">💗 +12 HP Máx (${player.maxHp})</span>
+        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-violet-950/75 border border-violet-400/60 text-violet-200">✨ +8 MP Máx (${player.maxMp})</span>
+        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-amber-950/75 border border-amber-400/60 text-amber-200">⚔️ +3 ATQ (${player.atk})</span>
+        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-sky-950/75 border border-sky-400/60 text-sky-200">🛡️ +1 DEF (${player.def})</span>
+        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-950/75 border border-emerald-400/60 text-emerald-200">🔄 HP/MP/PP al 100%</span>
+      `;
+    }
+
+    if (this.perkEvolveBanner) {
+      const evolutions = {
+        2: '⚡ ¡Movimiento Evolucionado! 🐾 Abrazo Valiente → Abrazo Valiente+ (115% ATQ · 12 PP)',
+        3: '⚡ ¡Movimiento Evolucionado! 💗 Ronroneo → Ronroneo Protector (55% cura · Escudo 2 turnos)',
+        4: '⚡ ¡Movimiento Evolucionado! 💌 Palabras Bonitas → Palabras del Alma (165% ATQ · puede Aturdir)',
+        5: '⚡ ¡Movimiento Evolucionado! ✨ Luz de Confianza → Luz de Luna Llena (235% ATQ · rompe cargas)',
+      };
+      const evoMsg = evolutions[player.level];
+      this.perkEvolveBanner.textContent = evoMsg || '';
+      this.perkEvolveBanner.classList.toggle('hidden', !evoMsg);
+    }
+
     this.perkGrid.innerHTML = choices
       .map(
         (p) => `
-      <button data-perk="${p.key}" class="perk-pick-btn pad-btn p-3 text-left flex flex-col gap-1 border-amber-300/75 hover:brightness-115">
-        <div class="text-2xl">${p.emoji}</div>
-        <div class="font-title font-bold text-sm text-amber-200">${p.name}</div>
-        <div class="text-[11px] text-purple-100/90 leading-snug">${p.desc}</div>
+      <button data-perk="${p.key}" class="perk-pick-btn perk-card p-3.5 text-center flex flex-col items-center gap-1.5">
+        <div class="w-12 h-12 rounded-full bg-amber-400/20 border border-amber-300/75 flex items-center justify-center text-2xl shadow-[0_0_14px_rgba(255,215,120,0.4)]">${p.emoji}</div>
+        <div class="font-title font-bold text-sm text-amber-100">${p.name}</div>
+        <div class="text-[11px] text-purple-100/90 leading-snug flex-1">${p.desc}</div>
+        <span class="mt-1 text-[10px] font-extrabold uppercase tracking-wider text-amber-300">✦ Elegir ✦</span>
       </button>
     `
       )
@@ -597,6 +706,7 @@ export class ModalsView {
       });
     });
 
+    this.spawnCelebrationBurst(['🌟', '✨', '👑', '💖', '🐾'], 26);
     this.perkModal.classList.remove('hidden');
     this.perkModal.classList.add('flex');
   }
@@ -730,6 +840,20 @@ export class ModalsView {
     this.perkModal?.classList.remove('flex');
     this.controlsModal?.classList.add('hidden');
     this.controlsModal?.classList.remove('flex');
+  }
+
+  spawnCelebrationBurst(icons = ['✨', '🌟', '💖'], count = 24) {
+    for (let i = 0; i < count; i++) {
+      const el = document.createElement('div');
+      el.className = 'floating-particle text-xl sm:text-2xl';
+      el.style.zIndex = '70';
+      el.textContent = icons[i % icons.length];
+      el.style.left = `${8 + Math.random() * 84}vw`;
+      el.style.bottom = `${5 + Math.random() * 24}vh`;
+      el.style.animationDelay = `${Math.random() * 0.65}s`;
+      document.body.appendChild(el);
+      setTimeout(() => el.remove(), 3400);
+    }
   }
 
   spawnFloatingHearts() {

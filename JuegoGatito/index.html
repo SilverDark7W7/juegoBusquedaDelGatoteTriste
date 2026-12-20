@@ -502,24 +502,87 @@
         </div>
     </div>
 
-    <!-- Modal Selección de Talento al Subir de Nivel -->
-    <div id="perk-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/82 backdrop-blur-md p-3">
-        <div class="modal-scroll glass-panel max-w-lg w-full p-5 text-center border-amber-300/90">
-            <div class="text-3xl mb-1">🌟🐾✨</div>
-            <h2 class="font-display text-xl sm:text-2xl font-bold text-amber-200 mb-1">¡Subiste de Nivel!</h2>
-            <p id="perk-modal-subtitle" class="text-xs sm:text-sm text-pink-200 mb-3.5">Elige 1 talento permanente para tu estilo de juego:</p>
-            <div id="perk-choices-grid" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5"></div>
+    <!-- Vórtice Estelar Cinematográfico al cambiar de Reino/Nivel -->
+    <div id="portal-warp-overlay" class="fixed inset-0 z-[65] hidden items-center justify-center pointer-events-none overflow-hidden bg-[#0a041a]">
+        <div class="portal-warp-bg absolute inset-0"></div>
+        <div class="portal-warp-ring-a"></div>
+        <div class="portal-warp-ring-b"></div>
+        <div class="portal-warp-core"></div>
+        <div class="relative z-10 flex flex-col items-center text-center px-4">
+            <div id="portal-warp-eyebrow" class="text-[11px] sm:text-xs uppercase tracking-[0.34em] text-cyan-200 font-extrabold mb-1.5 drop-shadow-[0_0_12px_rgba(125,249,255,0.9)]">
+                ✦ CRUZANDO EL PORTAL ESTELAR ✦
+            </div>
+            <div id="portal-warp-title" class="font-display text-2xl sm:text-4xl font-black text-amber-100 drop-shadow-[0_0_24px_rgba(255,220,130,0.95)]">
+                Siguiente Reino
+            </div>
         </div>
     </div>
 
-    <!-- Modal Transición Narrativa entre Niveles -->
-    <div id="story-modal" class="fixed inset-0 z-40 hidden items-center justify-center bg-black/82 backdrop-blur-md p-3">
-        <div class="modal-scroll glass-panel max-w-md w-full p-5 text-center">
-            <div id="story-badge" class="text-[11px] uppercase tracking-widest text-pink-300 font-bold mb-1">🌀 Portal Estelar</div>
-            <h2 id="story-title" class="font-display text-xl sm:text-2xl font-bold text-amber-200 mb-2">Nivel 2 · Laberinto de la Bruma</h2>
-            <div id="story-lines" class="space-y-2 text-left bg-black/40 rounded-xl p-3 border border-pink-400/35 mb-3 text-xs sm:text-sm text-purple-100 leading-relaxed"></div>
-            <div id="story-meta" class="text-[11px] text-amber-200/90 mb-3.5"></div>
-            <button id="btn-story-continue" class="gold-btn px-7 py-2 text-sm glow-pulse">🐾 Adentrarse en el laberinto</button>
+    <!-- Modal Selección de Talento y Ascensión al Subir de Nivel -->
+    <div id="perk-modal" class="fixed inset-0 z-[56] hidden items-center justify-center bg-[#080314]/86 backdrop-blur-md p-3">
+        <div class="modal-scroll chapter-enter glass-panel relative max-w-2xl w-full p-5 sm:p-6 text-center border-amber-300/95 overflow-hidden">
+            <div class="zelda-sunburst pointer-events-none"></div>
+            <div class="relative z-10 flex flex-col items-center">
+                <div class="text-[10px] sm:text-xs uppercase tracking-[0.32em] text-amber-300 font-extrabold mb-2">
+                    ✦ ¡ASCENSIÓN DEL CORAZÓN! ✦
+                </div>
+
+                <div class="levelup-crest-anim relative w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-gradient-to-b from-amber-200/40 via-pink-500/25 to-indigo-950/90 border-2 border-amber-200 shadow-[0_0_40px_rgba(255,215,110,0.75)] flex flex-col items-center justify-center mb-2.5">
+                    <span class="text-2xl sm:text-3xl leading-none">👑</span>
+                    <span id="perk-level-crest" class="font-display text-lg sm:text-2xl font-black text-amber-100 leading-tight">Nv. 2</span>
+                </div>
+
+                <div class="flex items-center justify-center gap-3 w-full max-w-md mb-1">
+                    <span class="area-rule flex-1"></span>
+                    <h2 id="perk-modal-title" class="font-display text-2xl sm:text-3xl font-black text-amber-100 tracking-wide drop-shadow-[0_2px_12px_rgba(255,200,90,0.55)]">
+                        ¡Subiste de Nivel!
+                    </h2>
+                    <span class="area-rule flex-1"></span>
+                </div>
+
+                <p id="perk-modal-subtitle" class="text-xs sm:text-sm text-pink-200 mb-3">Elige 1 talento permanente para tu aventura:</p>
+
+                <!-- Resumen de estadísticas mejoradas -->
+                <div id="perk-stats-strip" class="flex flex-wrap items-center justify-center gap-1.5 mb-3"></div>
+
+                <!-- Aviso de evolución de movimiento (Nv. 2, 3, 4 y 5) -->
+                <div id="perk-evolve-banner" class="hidden w-full max-w-lg bg-gradient-to-r from-amber-500/20 via-pink-500/25 to-amber-500/20 border border-amber-300/80 rounded-xl px-3 py-1.5 mb-3 text-xs font-extrabold text-amber-100 shadow-[0_0_18px_rgba(255,210,120,0.3)]"></div>
+
+                <div id="perk-choices-grid" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 w-full"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Prólogo Épico entre Reinos / Niveles -->
+    <div id="story-modal" class="fixed inset-0 z-[54] hidden items-center justify-center bg-[#070312]/90 backdrop-blur-md p-3">
+        <div class="modal-scroll chapter-enter glass-panel relative max-w-xl w-full p-5 sm:p-7 text-center border-amber-300/90 overflow-hidden">
+            <div class="zelda-sunburst pointer-events-none opacity-65"></div>
+            <div class="relative z-10 flex flex-col items-center">
+                <div id="story-badge" class="text-[10px] sm:text-xs uppercase tracking-[0.32em] text-cyan-200 font-extrabold mb-2">
+                    ✦ CAPÍTULO II · REINO 2 DE 10 ✦
+                </div>
+
+                <div id="story-emblem" class="item-get-pop w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-gradient-to-b from-cyan-300/25 via-purple-500/25 to-indigo-950/90 border-2 border-amber-200/85 shadow-[0_0_32px_rgba(140,225,255,0.55)] flex items-center justify-center text-4xl sm:text-5xl mb-3">
+                    🌀
+                </div>
+
+                <div class="flex items-center justify-center gap-3 w-full mb-1">
+                    <span class="area-rule flex-1 max-w-[90px]"></span>
+                    <h2 id="story-title" class="font-display text-2xl sm:text-3xl font-black text-amber-100 tracking-wide drop-shadow-[0_3px_14px_rgba(0,0,0,0.85)]">
+                        Laberinto de la Bruma
+                    </h2>
+                    <span class="area-rule flex-1 max-w-[90px]"></span>
+                </div>
+
+                <p id="story-subtitle" class="text-xs sm:text-sm text-pink-200/95 italic mb-3.5"></p>
+
+                <div id="story-lines" class="w-full space-y-2.5 text-left bg-[#0d061c]/75 rounded-2xl p-3.5 sm:p-4 border border-pink-400/35 mb-3.5 text-xs sm:text-sm text-purple-50 leading-relaxed shadow-inner"></div>
+
+                <div id="story-meta" class="flex flex-wrap items-center justify-center gap-1.5 text-[11px] text-amber-200/95 mb-4"></div>
+
+                <button id="btn-story-continue" class="gold-btn px-9 py-2.5 text-sm sm:text-base glow-pulse">✨ Adentrarse en el Reino</button>
+                <div class="text-[10px] text-purple-200/70 mt-2">Pulsa [E] o [Espacio] para avanzar</div>
+            </div>
         </div>
     </div>
 
