@@ -1850,29 +1850,84 @@ body.hud-minimal #hud-quick-controls {
   animation: toastIn 3.4s ease forwards;
 }
 
-/* Menú de Equipamiento de la Gata estilo RPG (Visor 3D interactivo + Paper-Doll + Comidas) */
+/* Menú de Equipamiento de la Gata estilo RPG (Visor 3D fijo + Paper-Doll + Armería sin scroll doble) */
+.equip-modal-shell {
+  display: flex;
+  flex-direction: column;
+  max-height: 92dvh;
+  overflow: hidden;
+}
+
+.equip-rpg-layout {
+  display: grid;
+  grid-template-columns: minmax(270px, 5fr) minmax(0, 7fr);
+  gap: 0.75rem;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.equip-hero-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+  min-height: 0;
+}
+
+.equip-hero-top {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.equip-paperdoll-col {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.equip-armory-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.equip-list-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding-right: 0.2rem;
+}
+
 .equip-rpg-stage {
   position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: space-between;
-  min-height: 235px;
-  border-radius: 16px;
+  border-radius: 15px;
   border: 1.5px solid rgba(246, 201, 106, 0.5);
   background:
-    radial-gradient(circle at 50% 38%, rgba(168, 85, 247, 0.34), rgba(32, 16, 62, 0.72) 56%, rgba(12, 6, 28, 0.96) 100%);
+    radial-gradient(circle at 50% 40%, rgba(168, 85, 247, 0.34), rgba(32, 16, 62, 0.72) 56%, rgba(12, 6, 28, 0.96) 100%);
   box-shadow:
     inset 0 1px 0 rgba(255, 242, 204, 0.22),
     inset 0 -22px 42px rgba(246, 201, 106, 0.12),
     0 10px 26px rgba(0, 0, 0, 0.45);
   overflow: hidden;
-  padding: 0.45rem;
+  padding: 0.4rem;
 }
 
 .equip-preview-canvas {
   width: 100%;
-  height: 185px;
+  height: 190px;
   display: block;
   cursor: grab;
   touch-action: none;
@@ -2099,23 +2154,120 @@ body.hud-minimal #hud-quick-controls {
   color: #d1fae5;
 }
 
-@media (max-width: 640px), (max-height: 520px) {
+@media (max-width: 767px) and (orientation: portrait) {
+  .equip-rpg-layout {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+  }
+
+  .equip-hero-pane {
+    flex: 0 0 auto;
+    gap: 0.35rem;
+  }
+
+  /* En móvil vertical: Susana 3D a la izquierda y sus 3 ranuras Paper-Doll a la derecha, SIEMPRE visibles */
+  .equip-hero-top {
+    display: grid;
+    grid-template-columns: minmax(128px, 46%) minmax(0, 54%);
+    gap: 0.4rem;
+    align-items: stretch;
+  }
+
   .equip-rpg-stage {
-    min-height: 196px;
-    padding: 0.35rem;
+    padding: 0.3rem;
+    border-radius: 13px;
   }
 
   .equip-preview-canvas {
-    height: 148px;
+    height: 122px;
+  }
+
+  .equip-preview-badge {
+    padding: 0.14rem 0.38rem;
+    font-size: 9px;
+  }
+
+  .equip-cam-btn {
+    padding: 0.14rem 0.34rem;
+    font-size: 9px;
+  }
+
+  .equip-paperdoll-col {
+    gap: 0.28rem;
+    align-content: space-between;
   }
 
   .equip-slot-card {
-    padding: 0.38rem 0.48rem;
+    padding: 0.32rem 0.42rem;
     border-radius: 10px;
   }
 
+  .equip-slot-icon {
+    width: 1.55rem;
+    height: 1.55rem;
+    border-radius: 8px;
+    font-size: 0.82rem;
+  }
+}
+
+/* En móvil horizontal (landscape): diseño clásico RPG consola lado a lado */
+@media (max-height: 540px) and (min-width: 460px) {
+  .equip-modal-shell {
+    max-height: 95dvh;
+    padding: 0.55rem 0.75rem;
+  }
+
+  .equip-modal-shell .menu-header {
+    margin-bottom: 0.35rem;
+    padding-bottom: 0.35rem;
+  }
+
+  .equip-modal-shell .menu-nav-strip {
+    margin-bottom: 0.4rem;
+    padding: 0.22rem;
+  }
+
+  .equip-rpg-layout {
+    grid-template-columns: minmax(220px, 44%) minmax(0, 56%);
+    gap: 0.55rem;
+  }
+
+  .equip-hero-pane {
+    gap: 0.3rem;
+  }
+
+  .equip-hero-top {
+    display: grid;
+    grid-template-columns: 48% 52%;
+    gap: 0.35rem;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  .equip-rpg-stage {
+    padding: 0.25rem;
+  }
+
+  .equip-preview-canvas {
+    height: 112px;
+  }
+
+  .equip-slot-card {
+    padding: 0.26rem 0.38rem;
+    border-radius: 9px;
+  }
+
+  .equip-slot-icon {
+    width: 1.4rem;
+    height: 1.4rem;
+    font-size: 0.78rem;
+  }
+}
+
+@media (max-width: 640px), (max-height: 520px) {
   .equip-item-card {
-    padding: 0.5rem 0.58rem;
+    padding: 0.48rem 0.58rem;
     border-radius: 11px;
   }
 

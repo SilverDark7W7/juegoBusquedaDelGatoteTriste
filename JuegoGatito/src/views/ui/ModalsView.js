@@ -855,11 +855,13 @@ export class ModalsView {
     });
 
     if (typeof window !== 'undefined') {
-      window.addEventListener('resize', () => {
+      const handleStageResize = () => {
         if (this.equipmentModal && !this.equipmentModal.classList.contains('hidden')) {
-          this.equipmentPreview3D?.resize();
+          requestAnimationFrame(() => this.equipmentPreview3D?.resize());
         }
-      });
+      };
+      window.addEventListener('resize', handleStageResize);
+      window.addEventListener('orientationchange', handleStageResize);
     }
   }
 
@@ -927,12 +929,12 @@ export class ModalsView {
       if (isPreviewingNew) {
         const rm = RARITY_META[previewItem.rarity] || RARITY_META.common;
         this.equipmentPreviewBadge.innerHTML = `
-          <span class="truncate">👁️ Probando: <strong>${previewItem.name}</strong></span>
+          <span class="truncate">👁️ <strong>${previewItem.name}</strong></span>
           <div class="flex items-center gap-1 shrink-0">
-            <span class="rarity-pill ${rm.badgeClass}">${rm.label}</span>
+            <span class="rarity-pill ${rm.badgeClass} hidden sm:inline-flex">${rm.label}</span>
             ${
               this._equipPreviewItemId
-                ? '<button type="button" id="btn-equip-clear-preview" class="text-[9px] px-1.5 py-0.5 rounded bg-black/50 border border-cyan-300/60 text-cyan-100 font-bold">↩️</button>'
+                ? '<button type="button" id="btn-equip-clear-preview" title="Volver al aspecto actual" class="text-[9px] px-1.5 py-0.5 rounded bg-black/55 border border-cyan-300/65 text-cyan-100 font-bold">↩️</button>'
                 : ''
             }
           </div>
@@ -947,58 +949,57 @@ export class ModalsView {
       } else {
         this.equipmentPreviewBadge.innerHTML = `
           <span class="truncate">✨ Susana · Nv.${player.level}</span>
-          <span class="text-[9px] text-amber-200/80 shrink-0">Vista 3D</span>
+          <span class="text-[9px] text-amber-200/80 shrink-0">360°</span>
         `;
       }
     }
 
-    // 3. Ranuras Paper-Doll (Accesorio / Armadura / Arma) estilo RPG clásico
+    // 3. Ranuras Paper-Doll (Accesorio / Armadura / Arma) estilo RPG clásico (limpias en móvil)
     if (this.equipmentPaperdollSlots) {
       const slotMeta = [
-        { key: 'accessory', icon: '👑', label: 'Accesorio', zone: 'Cabeza / Cuello' },
-        { key: 'armor', icon: '🛡️', label: 'Armadura', zone: 'Cuerpo / Capa' },
-        { key: 'weapon', icon: '⚔️', label: 'Arma', zone: 'Mano / Costado' },
+        { key: 'accessory', icon: '👑', label: 'Accesorio' },
+        { key: 'armor', icon: '🛡️', label: 'Armadura' },
+        { key: 'weapon', icon: '⚔️', label: 'Arma' },
       ];
 
       this.equipmentPaperdollSlots.innerHTML = slotMeta
-        .map(({ key, icon, label, zone }) => {
+        .map(({ key, icon, label }) => {
           const equippedId = player.equipped?.[key];
           const equippedItem = equippedId ? EQUIPMENT_CATALOG[equippedId] : null;
           const slotPreview = isPreviewingNew && previewItem.slot === key ? previewItem : null;
           const displayItem = slotPreview || equippedItem;
           const rm = displayItem ? RARITY_META[displayItem.rarity] || RARITY_META.common : null;
+          const isFiltered = this._equipSlotFilter === key;
 
           if (!displayItem) {
-            return `<div class="equip-slot-card is-empty" data-paperdoll-slot="${key}">
-              <div class="flex items-center gap-2">
+            return `<div class="equip-slot-card is-empty ${isFiltered ? 'ring-1 ring-amber-300/70' : ''}" data-paperdoll-slot="${key}">
+              <div class="flex items-center gap-1.5">
                 <div class="equip-slot-icon">${icon}</div>
                 <div class="min-w-0 flex-1">
-                  <div class="flex items-center justify-between gap-1">
-                    <span class="text-[10px] font-extrabold text-purple-200/85">${label} <span class="font-normal text-purple-300/60">· ${zone}</span></span>
-                    <span class="text-[9px] text-purple-300/55">Vacío</span>
-                  </div>
-                  <div class="text-[10px] text-purple-300/65 italic">Toca para ver ${label.toLowerCase()}s</div>
+                  <div class="text-[10px] font-extrabold text-purple-200/90 leading-tight truncate">${label}</div>
+                  <div class="text-[9px] text-purple-300/60 italic leading-tight truncate">Sin equipar</div>
                 </div>
               </div>
             </div>`;
           }
 
-          return `<div class="equip-slot-card is-filled ${slotPreview ? 'is-previewing' : ''}" data-paperdoll-slot="${key}" style="border-color:${rm.glowRgba}">
-            <div class="flex items-center gap-2">
+          return `<div class="equip-slot-card is-filled ${slotPreview ? 'is-previewing' : ''} ${
+            isFiltered ? 'ring-1 ring-amber-300/80' : ''
+          }" data-paperdoll-slot="${key}" style="border-color:${rm.glowRgba}">
+            <div class="flex items-center gap-1.5">
               <div class="equip-slot-icon" style="border-color:${rm.glowRgba}">${icon}</div>
               <div class="min-w-0 flex-1">
                 <div class="flex items-center justify-between gap-1">
-                  <span class="text-[10px] font-extrabold ${slotPreview ? 'text-cyan-200' : 'text-amber-200'}">${
-                    slotPreview ? `👁️ Probando ${label}` : label
+                  <span class="text-[9px] font-extrabold ${slotPreview ? 'text-cyan-200' : 'text-amber-200/90'} leading-tight truncate">${
+                    slotPreview ? `👁️ ${label}` : label
                   }</span>
-                  <span class="rarity-pill ${rm.badgeClass}">${rm.label}</span>
+                  <span class="rarity-pill ${rm.badgeClass} hidden sm:inline-flex">${rm.label}</span>
                 </div>
-                <div class="font-bold text-[11px] sm:text-xs text-amber-100 truncate">${displayItem.name}</div>
-                <div class="text-[9px] text-emerald-200/95 truncate">${formatEquipmentStats(displayItem)}</div>
+                <div class="font-bold text-[10px] sm:text-xs text-amber-100 leading-tight truncate">${displayItem.name}</div>
               </div>
               ${
                 equippedItem && !slotPreview
-                  ? `<button type="button" data-unequip-slot="${key}" class="pad-btn px-2 py-1 text-[10px] font-bold border-rose-400/55 text-rose-200 shrink-0">Quitar</button>`
+                  ? `<button type="button" data-unequip-slot="${key}" title="Quitar ${label.toLowerCase()}" class="pad-btn px-1.5 py-0.5 text-[9px] sm:text-[10px] font-bold border-rose-400/55 text-rose-200 shrink-0">✕</button>`
                   : ''
               }
             </div>
@@ -1044,25 +1045,19 @@ export class ModalsView {
       ];
 
       this.equipmentRpgStats.innerHTML = `
-        <div class="flex items-center justify-between gap-1 mb-1.5">
-          <span class="text-[10px] font-extrabold text-amber-200 uppercase tracking-wider">📊 Atributos RPG</span>
-          <span class="text-[9px] ${cmp.isDifferent ? 'text-cyan-200 font-bold' : 'text-purple-300/75'}">${
-            cmp.isDifferent ? 'Comparando con pieza probada' : 'Totales con equipo actual'
-          }</span>
-        </div>
         <div class="grid grid-cols-5 gap-1">
           ${statRows
             .map((s) => {
               const cls = s.d > 0 ? 'is-up' : s.d < 0 ? 'is-down' : '';
               const deltaHtml =
                 s.d > 0
-                  ? `<div class="text-[9px] font-extrabold text-emerald-300 leading-tight">▲+${s.d}${s.suffix}</div>`
+                  ? `<div class="text-[8px] sm:text-[9px] font-extrabold text-emerald-300 leading-tight">+${s.d}${s.suffix}</div>`
                   : s.d < 0
-                    ? `<div class="text-[9px] font-extrabold text-rose-300 leading-tight">▼${s.d}${s.suffix}</div>`
-                    : `<div class="text-[9px] text-purple-300/55 leading-tight">—</div>`;
+                    ? `<div class="text-[8px] sm:text-[9px] font-extrabold text-rose-300 leading-tight">${s.d}${s.suffix}</div>`
+                    : '';
               return `<div class="equip-stat-cell ${cls}">
-                <div class="text-[9px] text-purple-200/80 font-bold">${s.icon} ${s.label}</div>
-                <div class="text-[11px] font-extrabold ${s.d > 0 ? 'text-emerald-200' : s.d < 0 ? 'text-rose-200' : 'text-amber-100'}">${
+                <div class="text-[8px] sm:text-[9px] text-purple-200/80 font-bold leading-tight">${s.icon} ${s.label}</div>
+                <div class="text-[10px] sm:text-[11px] font-extrabold leading-tight ${s.d > 0 ? 'text-emerald-200' : s.d < 0 ? 'text-rose-200' : 'text-amber-100'}">${
                   s.d !== 0 ? `${s.next}${s.suffix}` : `${s.cur}${s.suffix}`
                 }</div>
                 ${deltaHtml}
@@ -1161,36 +1156,31 @@ export class ModalsView {
               const equipped = player.equipped?.[item.slot] === item.id;
               const isPinnedPreview = this._equipPreviewItemId === item.id;
               const slotIcon = item.slot === 'weapon' ? '⚔️' : item.slot === 'armor' ? '🛡️' : '👑';
-              const previewBtn = !equipped
-                ? `<button type="button" data-preview-id="${item.id}" title="Ver cómo le queda a Susana en 3D" class="pad-btn px-2 py-1 text-[10px] font-bold ${
-                    isPinnedPreview
-                      ? 'border-cyan-300/90 text-cyan-100 bg-cyan-900/50'
-                      : 'border-purple-300/45 text-purple-100'
-                  }">${isPinnedPreview ? '👁️ Viendo' : '👁️ Probar'}</button>`
-                : '';
               const actionBtn = equipped
-                ? `<button type="button" data-unequip-slot="${item.slot}" class="pad-btn px-2.5 py-1 text-[10px] font-bold border-emerald-300/80 text-emerald-200 shrink-0">✓ Quitar</button>`
+                ? `<button type="button" data-unequip-slot="${item.slot}" class="pad-btn px-2.5 py-1.5 text-[10px] font-bold border-emerald-300/80 text-emerald-200 shrink-0">✓ Quitar</button>`
                 : owned
-                  ? `<button type="button" data-equip-id="${item.id}" class="gold-btn px-2.5 py-1 text-[10px] shrink-0">Equipar</button>`
+                  ? `<button type="button" data-equip-id="${item.id}" class="gold-btn px-2.5 py-1.5 text-[10px] shrink-0">Equipar</button>`
                   : `<span class="text-[10px] font-bold px-2 py-1 rounded-lg bg-black/45 border border-purple-700/40 text-purple-300/80 shrink-0">🔒 ${item.costFood}🍲</span>`;
 
-              return `<div class="equip-item-card ${equipped ? 'is-equipped' : owned ? '' : 'is-locked'} ${
+              return `<div class="equip-item-card cursor-pointer ${equipped ? 'is-equipped' : owned ? '' : 'is-locked'} ${
                 isPinnedPreview ? 'is-previewing' : ''
-              }" data-hover-preview-id="${item.id}" ${equipped ? `style="border-color:${rm.glowRgba}"` : ''}>
-                <div class="flex items-start justify-between gap-2">
+              }" data-tap-preview-id="${item.id}" data-hover-preview-id="${item.id}" ${
+                equipped ? `style="border-color:${rm.glowRgba}"` : ''
+              }>
+                <div class="flex items-center justify-between gap-2">
                   <div class="min-w-0 flex-1">
                     <div class="flex items-center flex-wrap gap-1">
                       <span class="text-sm leading-none">${slotIcon}</span>
                       <span class="font-bold text-xs text-amber-100 truncate">${item.name}</span>
                       <span class="rarity-pill ${rm.badgeClass}">${rm.label}</span>
+                      ${isPinnedPreview ? '<span class="text-[9px] font-extrabold text-cyan-200">👁️ Probando</span>' : ''}
                     </div>
-                    <div class="text-[10px] font-bold text-emerald-200/95 mt-1">${formatEquipmentStats(item)}</div>
+                    <div class="text-[10px] font-bold text-emerald-200/95 mt-0.5">${formatEquipmentStats(item)}</div>
                     ${formatDeltaChip(item)}
-                    <p class="text-[10px] text-purple-200/80 mt-1 leading-snug">${item.desc}</p>
+                    <p class="text-[10px] text-purple-200/75 mt-0.5 leading-snug ${isPinnedPreview ? '' : 'hidden sm:block'}">${item.desc}</p>
                   </div>
                   <div class="flex flex-col items-end gap-1 shrink-0">
                     ${actionBtn}
-                    ${previewBtn}
                   </div>
                 </div>
               </div>`;
@@ -1199,10 +1189,10 @@ export class ModalsView {
 
     this.equipmentContent.innerHTML = `
       <!-- Barra de vista (Mis reliquias / Catálogo) + filtros por ranura -->
-      <div class="flex flex-col gap-1.5">
+      <div class="flex flex-col gap-1.5 shrink-0">
         <div class="flex items-center gap-1.5">
-          <button type="button" data-equip-view="owned" class="ctrl-filter-btn flex-1 py-1.5 text-[11px] ${this._equipViewMode === 'owned' ? 'is-active' : ''}">🎒 Mis Reliquias (${ownedCount})</button>
-          <button type="button" data-equip-view="catalog" class="ctrl-filter-btn flex-1 py-1.5 text-[11px] ${this._equipViewMode === 'catalog' ? 'is-active' : ''}">📖 Catálogo / Probador (${totalCount})</button>
+          <button type="button" data-equip-view="owned" class="ctrl-filter-btn flex-1 py-1.5 text-[11px] ${this._equipViewMode === 'owned' ? 'is-active' : ''}">🎒 Míos (${ownedCount})</button>
+          <button type="button" data-equip-view="catalog" class="ctrl-filter-btn flex-1 py-1.5 text-[11px] ${this._equipViewMode === 'catalog' ? 'is-active' : ''}">📖 Probar todos (${totalCount})</button>
         </div>
 
         <div class="equip-filter-strip">
@@ -1219,8 +1209,8 @@ export class ModalsView {
         </div>
       </div>
 
-      <!-- Lista scrolleable cómoda en móvil -->
-      <div class="menu-scroll-inner grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[34dvh] overflow-y-auto pr-1">
+      <!-- Lista única con scroll suave (Susana queda siempre fija arriba o a la izquierda) -->
+      <div class="menu-scroll-inner equip-list-scroll grid grid-cols-1 gap-1.5 content-start">
         ${listHtml}
       </div>
     `;
@@ -1246,10 +1236,11 @@ export class ModalsView {
         this.renderEquipmentContent(player, callbacks);
       });
     });
-    this.equipmentContent.querySelectorAll('[data-preview-id]').forEach((btn) => {
-      btn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        const itemId = btn.dataset.previewId;
+    // Tocar cualquier tarjeta prueba ese objeto inmediatamente en Susana 3D (siempre visible)
+    this.equipmentContent.querySelectorAll('[data-tap-preview-id]').forEach((card) => {
+      card.addEventListener('click', (e) => {
+        if (e.target.closest('button')) return;
+        const itemId = card.dataset.tapPreviewId;
         const item = EQUIPMENT_CATALOG[itemId];
         if (!item) return;
         this._equipHoverItemId = null;
