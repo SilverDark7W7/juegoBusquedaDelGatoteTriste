@@ -583,7 +583,7 @@
 
     <!-- Modal Equipamiento de la Gata (Armas, Armaduras y Accesorios 3D) -->
     <div id="equipment-modal" data-closable-backdrop class="modal-backdrop fixed inset-0 z-30 hidden items-center justify-center p-2.5 sm:p-3">
-        <div class="modal-scroll glass-panel rpg-modal-card modal-animate w-full max-w-2xl p-3.5 sm:p-6">
+        <div class="modal-scroll glass-panel rpg-modal-card modal-animate w-full max-w-3xl p-3.5 sm:p-5">
             <div class="menu-header">
                 <div class="flex items-center gap-2.5 text-left min-w-0">
                     <div class="menu-header-icon">⚔️</div>
@@ -606,7 +606,30 @@
                 <button type="button" data-menu-tab="controls" class="menu-nav-btn">🎮 Guía <span class="menu-nav-key">H</span></button>
             </nav>
 
-            <div id="equipment-modal-content" class="space-y-3 text-xs text-purple-100"></div>
+            <!-- Escenario RPG 3D de Susana + Ranuras Paper-Doll + Atributos en vivo -->
+            <div id="equipment-rpg-hero" class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 mb-2.5 text-xs text-purple-100">
+                <div class="sm:col-span-5 equip-rpg-stage">
+                    <div id="equipment-preview-badge" class="equip-preview-badge">
+                        <span>✨ Aspecto actual</span>
+                    </div>
+                    <canvas id="equipment-preview-canvas" class="equip-preview-canvas"></canvas>
+                    <div class="equip-stage-controls">
+                        <button type="button" id="btn-equip-rot-left" class="equip-cam-btn" title="Girar izquierda">⟲</button>
+                        <button type="button" id="btn-equip-view-front" class="equip-cam-btn">Frente</button>
+                        <button type="button" id="btn-equip-view-back" class="equip-cam-btn">Espalda</button>
+                        <button type="button" id="btn-equip-rot-right" class="equip-cam-btn" title="Girar derecha">⟳</button>
+                        <button type="button" id="btn-equip-auto-rot" class="equip-cam-btn is-active" title="Giro automático">↺</button>
+                    </div>
+                    <div class="equip-drag-hint">Arrastra 360° · Toca 👁️ para probar</div>
+                </div>
+
+                <div class="sm:col-span-7 flex flex-col justify-between gap-2 min-w-0">
+                    <div id="equipment-paperdoll-slots" class="grid grid-cols-1 gap-1.5"></div>
+                    <div id="equipment-rpg-stats" class="menu-surface px-2.5 py-2"></div>
+                </div>
+            </div>
+
+            <div id="equipment-modal-content" class="space-y-2.5 text-xs text-purple-100"></div>
         </div>
     </div>
 

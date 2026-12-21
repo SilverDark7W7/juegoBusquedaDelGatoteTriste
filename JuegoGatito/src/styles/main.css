@@ -1850,14 +1850,113 @@ body.hud-minimal #hud-quick-controls {
   animation: toastIn 3.4s ease forwards;
 }
 
-/* Menú de Equipamiento de la Gata y etiquetas de Comidas (cómodo y limpio en móvil) */
+/* Menú de Equipamiento de la Gata estilo RPG (Visor 3D interactivo + Paper-Doll + Comidas) */
+.equip-rpg-stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 235px;
+  border-radius: 16px;
+  border: 1.5px solid rgba(246, 201, 106, 0.5);
+  background:
+    radial-gradient(circle at 50% 38%, rgba(168, 85, 247, 0.34), rgba(32, 16, 62, 0.72) 56%, rgba(12, 6, 28, 0.96) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 242, 204, 0.22),
+    inset 0 -22px 42px rgba(246, 201, 106, 0.12),
+    0 10px 26px rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+  padding: 0.45rem;
+}
+
+.equip-preview-canvas {
+  width: 100%;
+  height: 185px;
+  display: block;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.equip-preview-canvas:active {
+  cursor: grabbing;
+}
+
+.equip-preview-badge {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+  padding: 0.22rem 0.5rem;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  color: #fef3c7;
+  background: rgba(11, 6, 24, 0.72);
+  border: 1px solid rgba(246, 201, 106, 0.4);
+  z-index: 2;
+}
+
+.equip-preview-badge.is-previewing {
+  border-color: rgba(56, 189, 248, 0.85);
+  background: linear-gradient(90deg, rgba(14, 58, 92, 0.85), rgba(45, 22, 84, 0.85));
+  color: #e0f2fe;
+  box-shadow: 0 0 14px rgba(56, 189, 248, 0.28);
+}
+
+.equip-stage-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  z-index: 2;
+  margin-top: 0.1rem;
+}
+
+.equip-cam-btn {
+  padding: 0.18rem 0.45rem;
+  border-radius: 8px;
+  font-size: 10px;
+  font-weight: 800;
+  color: #f3e8ff;
+  background: rgba(16, 10, 34, 0.78);
+  border: 1px solid rgba(246, 201, 106, 0.35);
+  transition: background 0.14s ease, border-color 0.14s ease, transform 0.12s ease;
+}
+
+.equip-cam-btn:hover {
+  border-color: rgba(253, 224, 71, 0.8);
+  background: rgba(55, 28, 96, 0.88);
+}
+
+.equip-cam-btn.is-active {
+  border-color: rgba(253, 224, 71, 0.88);
+  background: linear-gradient(135deg, rgba(126, 34, 206, 0.85), rgba(180, 83, 9, 0.65));
+  color: #fef08a;
+}
+
+.equip-drag-hint {
+  font-size: 9px;
+  color: rgba(233, 213, 255, 0.72);
+  text-align: center;
+  margin-top: 0.15rem;
+  letter-spacing: 0.01em;
+}
+
 .equip-slot-card {
   border-radius: 13px;
-  padding: 0.5rem 0.55rem;
+  padding: 0.48rem 0.6rem;
   border: 1.5px solid rgba(168, 85, 247, 0.35);
   background: linear-gradient(160deg, rgba(24, 14, 46, 0.88), rgba(12, 7, 26, 0.94));
   text-align: left;
-  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+  cursor: pointer;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.14s ease;
+}
+
+.equip-slot-card:hover {
+  border-color: rgba(246, 201, 106, 0.65);
 }
 
 .equip-slot-card.is-empty {
@@ -1870,13 +1969,52 @@ body.hud-minimal #hud-quick-controls {
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 242, 204, 0.16);
 }
 
+.equip-slot-card.is-previewing {
+  border-style: solid;
+  border-color: rgba(56, 189, 248, 0.92) !important;
+  box-shadow: 0 0 18px rgba(56, 189, 248, 0.3), inset 0 1px 0 rgba(224, 242, 254, 0.25);
+  background: linear-gradient(160deg, rgba(16, 46, 78, 0.88), rgba(18, 12, 42, 0.95));
+}
+
+.equip-slot-icon {
+  width: 2rem;
+  height: 2rem;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1rem;
+  flex-shrink: 0;
+  background: rgba(10, 6, 22, 0.72);
+  border: 1.5px solid rgba(246, 201, 106, 0.35);
+}
+
+.equip-stat-cell {
+  border-radius: 10px;
+  padding: 0.26rem 0.3rem;
+  background: rgba(10, 6, 22, 0.62);
+  border: 1px solid rgba(168, 85, 247, 0.25);
+  text-align: center;
+  transition: border-color 0.16s ease, background 0.16s ease;
+}
+
+.equip-stat-cell.is-up {
+  border-color: rgba(52, 211, 153, 0.75);
+  background: rgba(6, 78, 59, 0.34);
+}
+
+.equip-stat-cell.is-down {
+  border-color: rgba(251, 113, 133, 0.75);
+  background: rgba(136, 19, 55, 0.3);
+}
+
 .equip-item-card {
   border-radius: 13px;
   padding: 0.6rem 0.7rem;
   border: 1.5px solid rgba(245, 206, 125, 0.32);
   background: linear-gradient(160deg, rgba(28, 16, 52, 0.82), rgba(14, 8, 30, 0.9));
   text-align: left;
-  transition: transform 0.12s ease, border-color 0.15s ease;
+  transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .equip-item-card.is-equipped {
@@ -1884,9 +2022,14 @@ body.hud-minimal #hud-quick-controls {
   box-shadow: 0 0 16px rgba(253, 224, 71, 0.18);
 }
 
+.equip-item-card.is-previewing {
+  border-color: rgba(56, 189, 248, 0.9) !important;
+  box-shadow: 0 0 18px rgba(56, 189, 248, 0.26);
+}
+
 .equip-item-card.is-locked {
-  opacity: 0.62;
-  border-color: rgba(148, 163, 184, 0.22);
+  opacity: 0.82;
+  border-color: rgba(148, 163, 184, 0.28);
 }
 
 .equip-bonus-pill {
@@ -1957,8 +2100,17 @@ body.hud-minimal #hud-quick-controls {
 }
 
 @media (max-width: 640px), (max-height: 520px) {
+  .equip-rpg-stage {
+    min-height: 196px;
+    padding: 0.35rem;
+  }
+
+  .equip-preview-canvas {
+    height: 148px;
+  }
+
   .equip-slot-card {
-    padding: 0.38rem 0.42rem;
+    padding: 0.38rem 0.48rem;
     border-radius: 10px;
   }
 

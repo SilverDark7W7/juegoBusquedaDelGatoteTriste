@@ -217,3 +217,81 @@ export function formatEquipmentStats(item) {
   if (item.crit) parts.push(`CRIT +${Math.round(item.crit * 100)}%`);
   return parts.join(' · ');
 }
+
+/**
+ * Calcula los atributos actuales de Susana y los proyectados al probar/equipar una pieza.
+ * Ideal para la comparativa estilo RPG en el menú de equipamiento.
+ */
+export function computeEquipmentPreviewStats(player, previewItem = null) {
+  const curAtk = typeof player?.getEffectiveAtk === 'function' ? player.getEffectiveAtk() : player?.atk || 0;
+  const curDef = typeof player?.getEffectiveDef === 'function' ? player.getEffectiveDef() : player?.def || 0;
+  const curHp = player?.maxHp || 0;
+  const curMp = player?.maxMp || 0;
+  const curCrit =
+    typeof player?.getEffectiveCritChance === 'function'
+      ? player.getEffectiveCritChance()
+      : player?.critChance || 0;
+
+  const current = {
+    atk: curAtk,
+    def: curDef,
+    maxHp: curHp,
+    maxMp: curMp,
+    critPct: Math.round(curCrit * 100),
+  };
+
+  if (!previewItem) {
+    return {
+      current,
+      projected: { ...current },
+      delta: { atk: 0, def: 0, maxHp: 0, maxMp: 0, critPct: 0 },
+      isDifferent: false,
+    };
+  }
+
+  const equippedId = player?.equipped?.[previewItem.slot] || null;
+  if (equippedId === previewItem.id) {
+    return {
+      current,
+      projected: { ...current },
+      delta: { atk: 0, def: 0, maxHp: 0, maxMp: 0, critPct: 0 },
+      isDifferent: false,
+    };
+  }
+
+  const curSlotItem = equippedId ? EQUIPMENT_CATALOG[equippedId] : null;
+  const dAtk = (previewItem.atk || 0) - (curSlotItem?.atk || 0);
+  const dDef = (previewItem.def || 0) - (curSlotItem?.def || 0);
+  const dHp = (previewItem.maxHp || 0) - (curSlotItem?.maxHp || 0);
+  const dMp = (previewItem.maxMp || 0) - (curSlotItem?.maxMp || 0);
+  const nextCrit = Math.min(0.75, Math.max(0, curCrit + ((previewItem.crit || 0) - (curSlotItem?.crit || 0))));
+  const nextCritPct = Math.round(nextCrit * 100);
+
+  const projected = {
+    atk: Math.max(1, curAtk + dAtk),
+    def: Math.max(0, curDef + dDef),
+    maxHp: Math.max(40, curHp + dHp),
+    maxMp: Math.max(20, curMp + dMp),
+    critPct: nextCritPct,
+  };
+
+  const delta = {
+    atk: projected.atk - current.atk,
+    def: projected.def - current.def,
+    maxHp: projected.maxHp - current.maxHp,
+    maxMp: projected.maxMp - current.maxMp,
+    critPct: projected.critPct - current.critPct,
+  };
+
+  return {
+    current,
+    projected,
+    delta,
+    isDifferent:
+      delta.atk !== 0 ||
+      delta.def !== 0 ||
+      delta.maxHp !== 0 ||
+      delta.maxMp !== 0 ||
+      delta.critPct !== 0,
+  };
+}

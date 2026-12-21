@@ -3,11 +3,14 @@ import {
   EQUIPMENT_CATALOG,
   EQUIPMENT_IDS,
   RARITY_META,
+  computeEquipmentPreviewStats,
   formatEquipmentStats,
 } from '../../data/equipmentData.js';
 import { ENEMY_ARCHETYPES, ENEMY_BESTIARY_META, ENEMY_SVGS } from '../../data/enemiesData.js';
 import { ACHIEVEMENTS_DATA } from '../../models/ProgressModel.js';
 import { MOVE_KEYS, MOVES_DATA, PERKS_DATA } from '../../models/PlayerModel.js';
+import { formatSaveTime, sanitizeDeviceLabel } from '../../models/SaveModel.js';
+import { EquipmentPreview3D } from '../three/EquipmentPreview3D.js';
 import { REUNION_COVER_SVG, START_COVER_SVG, SUSANA_PORTRAIT_SVG } from './PortraitsSvg.js';
 
 export class ModalsView {
@@ -25,9 +28,20 @@ export class ModalsView {
     this.equipmentModal = document.getElementById('equipment-modal');
     this.equipmentContent = document.getElementById('equipment-modal-content');
     this.equipmentProgressText = document.getElementById('equipment-progress-text');
+    this.equipmentPreviewCanvas = document.getElementById('equipment-preview-canvas');
+    this.equipmentPreviewBadge = document.getElementById('equipment-preview-badge');
+    this.equipmentPaperdollSlots = document.getElementById('equipment-paperdoll-slots');
+    this.equipmentRpgStats = document.getElementById('equipment-rpg-stats');
+    this.btnEquipAutoRot = document.getElementById('btn-equip-auto-rot');
+    this.equipmentPreview3D = null;
     this._equipSlotFilter = 'all';
     this._equipViewMode = 'owned';
     this._equipRarityFilter = 'all';
+    this._equipPreviewItemId = null;
+    this._equipHoverItemId = null;
+    this._equipLastPlayer = null;
+    this._equipLastCallbacks = {};
+    this._bindEquipmentStageControls();
 
     this.journalModal = document.getElementById('journal-modal');
     this.journalList = document.getElementById('journal-list');
@@ -232,15 +246,14 @@ export class ModalsView {
       return;
     }
 
-    const timeStr = new Date(summary.savedAt).toLocaleTimeString([], {
-      hour: '2-digit',
-      minute: '2-digit',
-    });
+    const timeStr = formatSaveTime(summary.savedAt);
+    const deviceStr = sanitizeDeviceLabel(summary.device || '');
+    const metaLabel = [deviceStr, timeStr ? `🕒 ${timeStr}` : ''].filter(Boolean).join(' · ');
 
     this.saveSummaryText.innerHTML = `
-      <div class="flex items-center justify-between gap-2 text-[11px] mb-2">
+      <div class="flex flex-wrap items-center justify-between gap-1.5 text-[11px] mb-2">
         <span class="font-title font-bold text-amber-200 tracking-wide">💾 Partida Guardada</span>
-        <span class="text-[10px] px-2 py-0.5 rounded-full bg-black/40 border border-amber-300/35 text-amber-100/90">Guardado a las ${timeStr}</span>
+        <span class="text-[10px] px-2 py-0.5 rounded-full bg-black/40 border border-amber-300/35 text-amber-100/90">${metaLabel || 'Guardada'}</span>
       </div>
       <div class="flex flex-wrap items-center justify-center gap-1.5 text-[11px] font-bold">
         <span class="px-2.5 py-1 rounded-lg bg-black/40 border border-amber-400/35 text-amber-100">🗺️ Reino ${summary.stageNumber || 1}/15</span>
@@ -278,16 +291,15 @@ export class ModalsView {
             <button type="button" data-start-new-slot="${slot}" class="pad-btn w-full py-1 text-[10px] font-bold border-pink-300/60">✨ Iniciar aquí</button>
           </div>`;
         }
-        const timeStr = new Date(summary.savedAt).toLocaleTimeString([], {
-          hour: '2-digit',
-          minute: '2-digit',
-        });
+        const timeStr = formatSaveTime(summary.savedAt);
+        const deviceStr = sanitizeDeviceLabel(summary.device || '💻 Dispositivo');
         return `<div class="save-slot-card ${active ? 'is-active' : ''} flex flex-col justify-between gap-2 cursor-pointer" data-select-slot="${slot}">
           <div>
             <div class="flex items-center justify-between gap-1">
               <span class="font-title font-bold text-amber-200 text-xs">Ranura ${slot}</span>
-              <span class="text-[9px] text-amber-200/80">${timeStr}</span>
+              <span class="text-[9px] text-amber-200/85">🕒 ${timeStr}</span>
             </div>
+            <div class="text-[9px] text-cyan-200/85 truncate mt-0.5" title="${deviceStr}">${deviceStr}</div>
             <div class="text-[10px] text-purple-100/95 font-bold mt-1">
               🗺️ Reino ${summary.stageNumber}/15 · Nv.${summary.level}
             </div>
@@ -502,15 +514,15 @@ export class ModalsView {
     if (!this.pauseSlotsList) return;
     this.pauseSlotsList.innerHTML = slots
       .map(({ slot, active, summary }) => {
-        const timeStr = summary
-          ? new Date(summary.savedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-          : '';
+        const timeStr = summary ? formatSaveTime(summary.savedAt) : '';
+        const deviceStr = summary ? sanitizeDeviceLabel(summary.device || '💻 Dispositivo') : '';
         return `<div class="save-slot-card ${active ? 'is-active' : ''} flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div class="min-w-0">
-            <div class="flex items-center gap-1.5">
+            <div class="flex flex-wrap items-center gap-1.5">
               <span class="font-title font-bold text-amber-200 text-xs">Ranura ${slot}</span>
               ${active ? '<span class="text-[9px] px-1.5 py-0.5 rounded-full bg-amber-400/20 border border-amber-300/60 text-amber-100 font-bold">Activa</span>' : ''}
-              ${summary ? `<span class="text-[10px] text-purple-200/75">· ${timeStr}</span>` : ''}
+              ${summary ? `<span class="text-[10px] text-amber-200/85">· 🕒 ${timeStr}</span>` : ''}
+              ${summary ? `<span class="text-[10px] text-cyan-200/85">· ${deviceStr}</span>` : ''}
             </div>
             <div class="text-[10px] text-purple-100/90 mt-0.5">
               ${
@@ -806,11 +818,67 @@ export class ModalsView {
   }
 
   // ==========================================================
-  // MENÚ DEDICADO: EQUIPAMIENTO DE LA GATA (Armas / Armaduras / Accesorios 3D)
+  // MENÚ DEDICADO: EQUIPAMIENTO DE LA GATA (Visor 3D RPG + Paper-Doll + Armería)
   // ==========================================================
+  _bindEquipmentStageControls() {
+    const syncAutoBtn = () => {
+      if (!this.btnEquipAutoRot || !this.equipmentPreview3D) return;
+      this.btnEquipAutoRot.classList.toggle('is-active', Boolean(this.equipmentPreview3D.autoRotate));
+    };
+
+    document.getElementById('btn-equip-rot-left')?.addEventListener('click', () => {
+      this._ensureEquipmentPreview3D();
+      this.equipmentPreview3D?.rotateBy(-0.55);
+      syncAutoBtn();
+    });
+    document.getElementById('btn-equip-rot-right')?.addEventListener('click', () => {
+      this._ensureEquipmentPreview3D();
+      this.equipmentPreview3D?.rotateBy(0.55);
+      syncAutoBtn();
+    });
+    document.getElementById('btn-equip-view-front')?.addEventListener('click', () => {
+      this._ensureEquipmentPreview3D();
+      this.equipmentPreview3D?.setAutoRotate(false);
+      this.equipmentPreview3D?.focusSlot('front');
+      syncAutoBtn();
+    });
+    document.getElementById('btn-equip-view-back')?.addEventListener('click', () => {
+      this._ensureEquipmentPreview3D();
+      this.equipmentPreview3D?.setAutoRotate(false);
+      this.equipmentPreview3D?.focusSlot('back');
+      syncAutoBtn();
+    });
+    this.btnEquipAutoRot?.addEventListener('click', () => {
+      this._ensureEquipmentPreview3D();
+      this.equipmentPreview3D?.toggleAutoRotate();
+      syncAutoBtn();
+    });
+
+    if (typeof window !== 'undefined') {
+      window.addEventListener('resize', () => {
+        if (this.equipmentModal && !this.equipmentModal.classList.contains('hidden')) {
+          this.equipmentPreview3D?.resize();
+        }
+      });
+    }
+  }
+
+  _ensureEquipmentPreview3D() {
+    if (this.equipmentPreview3D || !this.equipmentPreviewCanvas) return;
+    this.equipmentPreview3D = new EquipmentPreview3D(this.equipmentPreviewCanvas);
+  }
+
+  _getActiveEquipmentPreviewItem() {
+    const id = this._equipHoverItemId || this._equipPreviewItemId;
+    return id ? EQUIPMENT_CATALOG[id] || null : null;
+  }
+
   toggleEquipment(player, callbacks = {}) {
     if (!this.equipmentModal) return;
     if (!this.equipmentModal.classList.contains('hidden')) {
+      this.equipmentPreview3D?.stop();
+      this._equipPreviewItemId = null;
+      this._equipHoverItemId = null;
       this.equipmentModal.classList.add('hidden');
       this.equipmentModal.classList.remove('flex');
       this._notifyOverlayChange();
@@ -819,69 +887,210 @@ export class ModalsView {
 
     this.closeOverlays();
     this.setInGameMenuNavVisible(true);
-    this.renderEquipmentContent(player, callbacks);
+    this._equipPreviewItemId = null;
+    this._equipHoverItemId = null;
+    this._equipLastPlayer = player;
+    this._equipLastCallbacks = callbacks;
+
     this.equipmentModal.classList.remove('hidden');
     this.equipmentModal.classList.add('flex');
+
+    this._ensureEquipmentPreview3D();
+    this.renderEquipmentContent(player, callbacks);
+    if (this.equipmentPreview3D) {
+      this.equipmentPreview3D.setEquipped(player.equipped);
+      this.equipmentPreview3D.focusSlot('front');
+      this.equipmentPreview3D.start();
+      if (this.btnEquipAutoRot) {
+        this.btnEquipAutoRot.classList.toggle('is-active', Boolean(this.equipmentPreview3D.autoRotate));
+      }
+      requestAnimationFrame(() => this.equipmentPreview3D?.resize());
+    }
     this._notifyOverlayChange();
+  }
+
+  _renderEquipmentHero(player, callbacks = {}) {
+    if (!player) return;
+    const { onUnequip } = callbacks;
+    const previewItem = this._getActiveEquipmentPreviewItem();
+    const isPreviewingNew = Boolean(previewItem && player.equipped?.[previewItem.slot] !== previewItem.id);
+
+    // 1. Actualizar modelo 3D de Susana con el equipo actual o el que se está probando
+    const visualEquipped = isPreviewingNew
+      ? { ...player.equipped, [previewItem.slot]: previewItem.id }
+      : { ...player.equipped };
+    this.equipmentPreview3D?.setEquipped(visualEquipped);
+
+    // 2. Etiqueta superior sobre el escenario 3D
+    if (this.equipmentPreviewBadge) {
+      this.equipmentPreviewBadge.classList.toggle('is-previewing', isPreviewingNew);
+      if (isPreviewingNew) {
+        const rm = RARITY_META[previewItem.rarity] || RARITY_META.common;
+        this.equipmentPreviewBadge.innerHTML = `
+          <span class="truncate">👁️ Probando: <strong>${previewItem.name}</strong></span>
+          <div class="flex items-center gap-1 shrink-0">
+            <span class="rarity-pill ${rm.badgeClass}">${rm.label}</span>
+            ${
+              this._equipPreviewItemId
+                ? '<button type="button" id="btn-equip-clear-preview" class="text-[9px] px-1.5 py-0.5 rounded bg-black/50 border border-cyan-300/60 text-cyan-100 font-bold">↩️</button>'
+                : ''
+            }
+          </div>
+        `;
+        this.equipmentPreviewBadge
+          .querySelector('#btn-equip-clear-preview')
+          ?.addEventListener('click', () => {
+            this._equipPreviewItemId = null;
+            this._equipHoverItemId = null;
+            this.renderEquipmentContent(player, callbacks);
+          });
+      } else {
+        this.equipmentPreviewBadge.innerHTML = `
+          <span class="truncate">✨ Susana · Nv.${player.level}</span>
+          <span class="text-[9px] text-amber-200/80 shrink-0">Vista 3D</span>
+        `;
+      }
+    }
+
+    // 3. Ranuras Paper-Doll (Accesorio / Armadura / Arma) estilo RPG clásico
+    if (this.equipmentPaperdollSlots) {
+      const slotMeta = [
+        { key: 'accessory', icon: '👑', label: 'Accesorio', zone: 'Cabeza / Cuello' },
+        { key: 'armor', icon: '🛡️', label: 'Armadura', zone: 'Cuerpo / Capa' },
+        { key: 'weapon', icon: '⚔️', label: 'Arma', zone: 'Mano / Costado' },
+      ];
+
+      this.equipmentPaperdollSlots.innerHTML = slotMeta
+        .map(({ key, icon, label, zone }) => {
+          const equippedId = player.equipped?.[key];
+          const equippedItem = equippedId ? EQUIPMENT_CATALOG[equippedId] : null;
+          const slotPreview = isPreviewingNew && previewItem.slot === key ? previewItem : null;
+          const displayItem = slotPreview || equippedItem;
+          const rm = displayItem ? RARITY_META[displayItem.rarity] || RARITY_META.common : null;
+
+          if (!displayItem) {
+            return `<div class="equip-slot-card is-empty" data-paperdoll-slot="${key}">
+              <div class="flex items-center gap-2">
+                <div class="equip-slot-icon">${icon}</div>
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-center justify-between gap-1">
+                    <span class="text-[10px] font-extrabold text-purple-200/85">${label} <span class="font-normal text-purple-300/60">· ${zone}</span></span>
+                    <span class="text-[9px] text-purple-300/55">Vacío</span>
+                  </div>
+                  <div class="text-[10px] text-purple-300/65 italic">Toca para ver ${label.toLowerCase()}s</div>
+                </div>
+              </div>
+            </div>`;
+          }
+
+          return `<div class="equip-slot-card is-filled ${slotPreview ? 'is-previewing' : ''}" data-paperdoll-slot="${key}" style="border-color:${rm.glowRgba}">
+            <div class="flex items-center gap-2">
+              <div class="equip-slot-icon" style="border-color:${rm.glowRgba}">${icon}</div>
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center justify-between gap-1">
+                  <span class="text-[10px] font-extrabold ${slotPreview ? 'text-cyan-200' : 'text-amber-200'}">${
+                    slotPreview ? `👁️ Probando ${label}` : label
+                  }</span>
+                  <span class="rarity-pill ${rm.badgeClass}">${rm.label}</span>
+                </div>
+                <div class="font-bold text-[11px] sm:text-xs text-amber-100 truncate">${displayItem.name}</div>
+                <div class="text-[9px] text-emerald-200/95 truncate">${formatEquipmentStats(displayItem)}</div>
+              </div>
+              ${
+                equippedItem && !slotPreview
+                  ? `<button type="button" data-unequip-slot="${key}" class="pad-btn px-2 py-1 text-[10px] font-bold border-rose-400/55 text-rose-200 shrink-0">Quitar</button>`
+                  : ''
+              }
+            </div>
+          </div>`;
+        })
+        .join('');
+
+      this.equipmentPaperdollSlots.querySelectorAll('[data-paperdoll-slot]').forEach((card) => {
+        card.addEventListener('click', (e) => {
+          if (e.target.closest('button')) return;
+          const slotKey = card.dataset.paperdollSlot;
+          this._equipSlotFilter = this._equipSlotFilter === slotKey ? 'all' : slotKey;
+          this.equipmentPreview3D?.setAutoRotate(false);
+          this.equipmentPreview3D?.focusSlot(slotKey);
+          if (this.btnEquipAutoRot) this.btnEquipAutoRot.classList.remove('is-active');
+          this.renderEquipmentContent(player, callbacks);
+        });
+      });
+
+      this.equipmentPaperdollSlots.querySelectorAll('[data-unequip-slot]').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const slotKey = btn.dataset.unequipSlot;
+          onUnequip?.(slotKey);
+          this._equipPreviewItemId = null;
+          this._equipHoverItemId = null;
+          this.equipmentPreview3D?.setEquipped(player.equipped);
+          this.equipmentPreview3D?.triggerEquipEffect({ rarity: 'common', slot: slotKey, unequip: true });
+          this.renderEquipmentContent(player, callbacks);
+        });
+      });
+    }
+
+    // 4. Tabla de Atributos RPG en vivo con flechas de comparativa (ATQ / DEF / HP / MP / CRIT)
+    if (this.equipmentRpgStats) {
+      const cmp = computeEquipmentPreviewStats(player, isPreviewingNew ? previewItem : null);
+      const statRows = [
+        { icon: '❤️', label: 'HP', cur: cmp.current.maxHp, next: cmp.projected.maxHp, d: cmp.delta.maxHp, suffix: '' },
+        { icon: '✨', label: 'MP', cur: cmp.current.maxMp, next: cmp.projected.maxMp, d: cmp.delta.maxMp, suffix: '' },
+        { icon: '⚔️', label: 'ATQ', cur: cmp.current.atk, next: cmp.projected.atk, d: cmp.delta.atk, suffix: '' },
+        { icon: '🛡️', label: 'DEF', cur: cmp.current.def, next: cmp.projected.def, d: cmp.delta.def, suffix: '' },
+        { icon: '⚡', label: 'CRIT', cur: cmp.current.critPct, next: cmp.projected.critPct, d: cmp.delta.critPct, suffix: '%' },
+      ];
+
+      this.equipmentRpgStats.innerHTML = `
+        <div class="flex items-center justify-between gap-1 mb-1.5">
+          <span class="text-[10px] font-extrabold text-amber-200 uppercase tracking-wider">📊 Atributos RPG</span>
+          <span class="text-[9px] ${cmp.isDifferent ? 'text-cyan-200 font-bold' : 'text-purple-300/75'}">${
+            cmp.isDifferent ? 'Comparando con pieza probada' : 'Totales con equipo actual'
+          }</span>
+        </div>
+        <div class="grid grid-cols-5 gap-1">
+          ${statRows
+            .map((s) => {
+              const cls = s.d > 0 ? 'is-up' : s.d < 0 ? 'is-down' : '';
+              const deltaHtml =
+                s.d > 0
+                  ? `<div class="text-[9px] font-extrabold text-emerald-300 leading-tight">▲+${s.d}${s.suffix}</div>`
+                  : s.d < 0
+                    ? `<div class="text-[9px] font-extrabold text-rose-300 leading-tight">▼${s.d}${s.suffix}</div>`
+                    : `<div class="text-[9px] text-purple-300/55 leading-tight">—</div>`;
+              return `<div class="equip-stat-cell ${cls}">
+                <div class="text-[9px] text-purple-200/80 font-bold">${s.icon} ${s.label}</div>
+                <div class="text-[11px] font-extrabold ${s.d > 0 ? 'text-emerald-200' : s.d < 0 ? 'text-rose-200' : 'text-amber-100'}">${
+                  s.d !== 0 ? `${s.next}${s.suffix}` : `${s.cur}${s.suffix}`
+                }</div>
+                ${deltaHtml}
+              </div>`;
+            })
+            .join('')}
+        </div>
+      `;
+    }
   }
 
   renderEquipmentContent(player, callbacks = {}) {
     if (!this.equipmentContent || !player) return;
+    this._equipLastPlayer = player;
+    this._equipLastCallbacks = callbacks;
     const { onEquip, onUnequip } = callbacks;
     const ownedSet = new Set(player.ownedEquipment || []);
     const ownedCount = ownedSet.size;
     const totalCount = EQUIPMENT_IDS.length;
-    const bonuses = player.getEquipmentBonuses ? player.getEquipmentBonuses() : { atk: 0, def: 0, maxHp: 0, maxMp: 0, crit: 0 };
 
     if (this.equipmentProgressText) {
-      this.equipmentProgressText.textContent = `${ownedCount}/${totalCount} reliquias coleccionadas · Visibles en 3D`;
+      this.equipmentProgressText.textContent = `${ownedCount}/${totalCount} reliquias coleccionadas · Vista RPG 3D en vivo`;
     }
 
-    const slotMeta = [
-      { key: 'weapon', icon: '⚔️', label: 'Arma' },
-      { key: 'armor', icon: '🛡️', label: 'Armadura' },
-      { key: 'accessory', icon: '👑', label: 'Accesorio' },
-    ];
+    // Actualizar escenario 3D, ranuras Paper-Doll y comparativa RPG
+    this._renderEquipmentHero(player, callbacks);
 
-    // 1. Tres ranuras activas de Susana (cómodas y compactas en móvil)
-    const activeSlotsHtml = slotMeta
-      .map(({ key, icon, label }) => {
-        const id = player.equipped?.[key];
-        const item = id ? EQUIPMENT_CATALOG[id] : null;
-        if (!item) {
-          return `<div class="equip-slot-card is-empty">
-            <div class="flex items-center justify-between gap-1">
-              <span class="text-[10px] font-extrabold text-purple-200/80">${icon} ${label}</span>
-              <span class="text-[9px] text-purple-300/60">Vacío</span>
-            </div>
-            <div class="text-[10px] text-purple-300/65 italic mt-1">Sin equipar</div>
-          </div>`;
-        }
-        const rm = RARITY_META[item.rarity] || RARITY_META.common;
-        return `<div class="equip-slot-card is-filled" style="border-color:${rm.glowRgba}">
-          <div class="flex items-center justify-between gap-1">
-            <span class="text-[10px] font-extrabold text-amber-200">${icon} ${label}</span>
-            <span class="rarity-pill ${rm.badgeClass}">${rm.label}</span>
-          </div>
-          <div class="font-bold text-[11px] sm:text-xs text-amber-100 truncate mt-1">${item.name}</div>
-          <div class="text-[9px] text-emerald-200/95 truncate mt-0.5">${formatEquipmentStats(item)}</div>
-          <button type="button" data-unequip-slot="${key}" class="pad-btn w-full mt-1.5 py-1 text-[10px] font-bold border-rose-400/50 text-rose-200">Quitar</button>
-        </div>`;
-      })
-      .join('');
-
-    // 2. Resumen total de bonos del equipamiento
-    const bonusPills = [
-      bonuses.atk ? `<span class="equip-bonus-pill text-pink-200 border-pink-400/45">⚔️ +${bonuses.atk} ATQ</span>` : '',
-      bonuses.def ? `<span class="equip-bonus-pill text-sky-200 border-sky-400/45">🛡️ +${bonuses.def} DEF</span>` : '',
-      bonuses.maxHp ? `<span class="equip-bonus-pill text-rose-200 border-rose-400/45">❤️ +${bonuses.maxHp} HP</span>` : '',
-      bonuses.maxMp ? `<span class="equip-bonus-pill text-violet-200 border-violet-400/45">✨ +${bonuses.maxMp} MP</span>` : '',
-      bonuses.crit ? `<span class="equip-bonus-pill text-yellow-200 border-yellow-400/45">⚡ +${Math.round(bonuses.crit * 100)}% CRIT</span>` : '',
-    ]
-      .filter(Boolean)
-      .join('');
-
-    // 3. Lista filtrada (por defecto: solo coleccionados para evitar saturar móvil)
+    // Lista filtrada (por defecto: solo coleccionados para evitar saturar móvil)
     const allItems = EQUIPMENT_IDS.map((id) => EQUIPMENT_CATALOG[id]);
     const filtered = allItems
       .filter((it) => (this._equipViewMode === 'owned' ? ownedSet.has(it.id) : true))
@@ -935,13 +1144,13 @@ export class ModalsView {
             <p class="text-[11px] text-purple-200/85 max-w-sm mx-auto leading-relaxed">
               ${
                 ownedCount === 0 && this._equipViewMode === 'owned'
-                  ? 'Intercambia platillos con el <strong>Gato Viejito Forastero 🧙‍♂️</strong>, abre cofres mágicos o prueba tu suerte con el <strong>Gato Estafador 😼</strong>.'
-                  : 'Prueba otro filtro o abre el catálogo completo para ver las 40 reliquias 3D.'
+                  ? 'Intercambia platillos con el <strong>Gato Viejito Forastero 🧙‍♂️</strong>, abre cofres mágicos o abre el <strong>Catálogo</strong> para probarte las 40 reliquias en 3D.'
+                  : 'Prueba otro filtro o abre el catálogo completo para probarte las 40 reliquias en 3D.'
               }
             </p>
             ${
               this._equipViewMode === 'owned'
-                ? '<button type="button" data-equip-view="catalog" class="gold-btn px-4 py-1.5 text-xs">📖 Ver catálogo (40)</button>'
+                ? '<button type="button" data-equip-view="catalog" class="gold-btn px-4 py-1.5 text-xs">📖 Probar catálogo en 3D (40)</button>'
                 : ''
             }
           </div>`
@@ -950,16 +1159,24 @@ export class ModalsView {
               const rm = RARITY_META[item.rarity] || RARITY_META.common;
               const owned = ownedSet.has(item.id);
               const equipped = player.equipped?.[item.slot] === item.id;
+              const isPinnedPreview = this._equipPreviewItemId === item.id;
               const slotIcon = item.slot === 'weapon' ? '⚔️' : item.slot === 'armor' ? '🛡️' : '👑';
+              const previewBtn = !equipped
+                ? `<button type="button" data-preview-id="${item.id}" title="Ver cómo le queda a Susana en 3D" class="pad-btn px-2 py-1 text-[10px] font-bold ${
+                    isPinnedPreview
+                      ? 'border-cyan-300/90 text-cyan-100 bg-cyan-900/50'
+                      : 'border-purple-300/45 text-purple-100'
+                  }">${isPinnedPreview ? '👁️ Viendo' : '👁️ Probar'}</button>`
+                : '';
               const actionBtn = equipped
-                ? `<button type="button" data-unequip-slot="${item.slot}" class="pad-btn px-3 py-1.5 text-[11px] font-bold border-emerald-300/80 text-emerald-200 shrink-0">✓ Quitar</button>`
+                ? `<button type="button" data-unequip-slot="${item.slot}" class="pad-btn px-2.5 py-1 text-[10px] font-bold border-emerald-300/80 text-emerald-200 shrink-0">✓ Quitar</button>`
                 : owned
-                  ? `<button type="button" data-equip-id="${item.id}" class="gold-btn px-3 py-1.5 text-[11px] shrink-0">Equipar</button>`
-                  : `<span class="text-[10px] font-bold px-2.5 py-1 rounded-lg bg-black/45 border border-purple-700/40 text-purple-300/75 shrink-0">🔒 ${item.costFood}🍲</span>`;
+                  ? `<button type="button" data-equip-id="${item.id}" class="gold-btn px-2.5 py-1 text-[10px] shrink-0">Equipar</button>`
+                  : `<span class="text-[10px] font-bold px-2 py-1 rounded-lg bg-black/45 border border-purple-700/40 text-purple-300/80 shrink-0">🔒 ${item.costFood}🍲</span>`;
 
-              return `<div class="equip-item-card ${equipped ? 'is-equipped' : owned ? '' : 'is-locked'}" ${
-                equipped ? `style="border-color:${rm.glowRgba}"` : ''
-              }>
+              return `<div class="equip-item-card ${equipped ? 'is-equipped' : owned ? '' : 'is-locked'} ${
+                isPinnedPreview ? 'is-previewing' : ''
+              }" data-hover-preview-id="${item.id}" ${equipped ? `style="border-color:${rm.glowRgba}"` : ''}>
                 <div class="flex items-start justify-between gap-2">
                   <div class="min-w-0 flex-1">
                     <div class="flex items-center flex-wrap gap-1">
@@ -968,34 +1185,24 @@ export class ModalsView {
                       <span class="rarity-pill ${rm.badgeClass}">${rm.label}</span>
                     </div>
                     <div class="text-[10px] font-bold text-emerald-200/95 mt-1">${formatEquipmentStats(item)}</div>
-                    ${owned ? formatDeltaChip(item) : ''}
+                    ${formatDeltaChip(item)}
                     <p class="text-[10px] text-purple-200/80 mt-1 leading-snug">${item.desc}</p>
                   </div>
-                  ${actionBtn}
+                  <div class="flex flex-col items-end gap-1 shrink-0">
+                    ${actionBtn}
+                    ${previewBtn}
+                  </div>
                 </div>
               </div>`;
             })
             .join('');
 
     this.equipmentContent.innerHTML = `
-      <!-- Ranuras activas de Susana -->
-      <div class="grid grid-cols-3 gap-1.5 sm:gap-2">
-        ${activeSlotsHtml}
-      </div>
-
-      <!-- Bonos totales acumulados -->
-      <div class="menu-surface px-2.5 py-2 flex flex-wrap items-center justify-between gap-1.5">
-        <span class="text-[10px] font-extrabold text-amber-200 uppercase tracking-wider">✨ Bonos activos:</span>
-        <div class="flex flex-wrap items-center gap-1">
-          ${bonusPills || '<span class="text-[10px] text-purple-300/75 italic">Equipa armas o armaduras para potenciar a Susana</span>'}
-        </div>
-      </div>
-
       <!-- Barra de vista (Mis reliquias / Catálogo) + filtros por ranura -->
       <div class="flex flex-col gap-1.5">
         <div class="flex items-center gap-1.5">
           <button type="button" data-equip-view="owned" class="ctrl-filter-btn flex-1 py-1.5 text-[11px] ${this._equipViewMode === 'owned' ? 'is-active' : ''}">🎒 Mis Reliquias (${ownedCount})</button>
-          <button type="button" data-equip-view="catalog" class="ctrl-filter-btn flex-1 py-1.5 text-[11px] ${this._equipViewMode === 'catalog' ? 'is-active' : ''}">📖 Catálogo (${totalCount})</button>
+          <button type="button" data-equip-view="catalog" class="ctrl-filter-btn flex-1 py-1.5 text-[11px] ${this._equipViewMode === 'catalog' ? 'is-active' : ''}">📖 Catálogo / Probador (${totalCount})</button>
         </div>
 
         <div class="equip-filter-strip">
@@ -1013,7 +1220,7 @@ export class ModalsView {
       </div>
 
       <!-- Lista scrolleable cómoda en móvil -->
-      <div class="menu-scroll-inner grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[42dvh] overflow-y-auto pr-1">
+      <div class="menu-scroll-inner grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[34dvh] overflow-y-auto pr-1">
         ${listHtml}
       </div>
     `;
@@ -1027,6 +1234,9 @@ export class ModalsView {
     this.equipmentContent.querySelectorAll('[data-equip-slot]').forEach((btn) => {
       btn.addEventListener('click', () => {
         this._equipSlotFilter = btn.dataset.equipSlot;
+        if (this._equipSlotFilter !== 'all') {
+          this.equipmentPreview3D?.focusSlot(this._equipSlotFilter);
+        }
         this.renderEquipmentContent(player, callbacks);
       });
     });
@@ -1036,15 +1246,67 @@ export class ModalsView {
         this.renderEquipmentContent(player, callbacks);
       });
     });
+    this.equipmentContent.querySelectorAll('[data-preview-id]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const itemId = btn.dataset.previewId;
+        const item = EQUIPMENT_CATALOG[itemId];
+        if (!item) return;
+        this._equipHoverItemId = null;
+        if (this._equipPreviewItemId === itemId) {
+          this._equipPreviewItemId = null;
+        } else {
+          this._equipPreviewItemId = itemId;
+          this.equipmentPreview3D?.setAutoRotate(false);
+          this.equipmentPreview3D?.focusSlot(item.slot);
+          if (this.btnEquipAutoRot) this.btnEquipAutoRot.classList.remove('is-active');
+        }
+        this.renderEquipmentContent(player, callbacks);
+      });
+    });
+
+    // Vista previa instantánea al pasar el ratón en escritorio
+    const canHover = typeof window !== 'undefined' && window.matchMedia?.('(hover: hover)')?.matches;
+    if (canHover) {
+      this.equipmentContent.querySelectorAll('[data-hover-preview-id]').forEach((card) => {
+        card.addEventListener('mouseenter', () => {
+          const itemId = card.dataset.hoverPreviewId;
+          if (!itemId || this._equipHoverItemId === itemId) return;
+          this._equipHoverItemId = itemId;
+          this._renderEquipmentHero(player, callbacks);
+        });
+        card.addEventListener('mouseleave', () => {
+          if (!this._equipHoverItemId) return;
+          this._equipHoverItemId = null;
+          this._renderEquipmentHero(player, callbacks);
+        });
+      });
+    }
+
     this.equipmentContent.querySelectorAll('[data-equip-id]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        onEquip?.(btn.dataset.equipId);
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const itemId = btn.dataset.equipId;
+        const item = EQUIPMENT_CATALOG[itemId];
+        onEquip?.(itemId);
+        this._equipPreviewItemId = null;
+        this._equipHoverItemId = null;
+        this.equipmentPreview3D?.setEquipped(player.equipped);
+        if (item) {
+          this.equipmentPreview3D?.triggerEquipEffect({ rarity: item.rarity, slot: item.slot });
+        }
         this.renderEquipmentContent(player, callbacks);
       });
     });
     this.equipmentContent.querySelectorAll('[data-unequip-slot]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        onUnequip?.(btn.dataset.unequipSlot);
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const slotKey = btn.dataset.unequipSlot;
+        onUnequip?.(slotKey);
+        this._equipPreviewItemId = null;
+        this._equipHoverItemId = null;
+        this.equipmentPreview3D?.setEquipped(player.equipped);
+        this.equipmentPreview3D?.triggerEquipEffect({ rarity: 'common', slot: slotKey, unequip: true });
         this.renderEquipmentContent(player, callbacks);
       });
     });
@@ -1871,6 +2133,9 @@ export class ModalsView {
     this.mapModal?.classList.remove('flex');
     this.statsModal?.classList.add('hidden');
     this.statsModal?.classList.remove('flex');
+    this.equipmentPreview3D?.stop();
+    this._equipPreviewItemId = null;
+    this._equipHoverItemId = null;
     this.equipmentModal?.classList.add('hidden');
     this.equipmentModal?.classList.remove('flex');
     this.backpackModal?.classList.add('hidden');

@@ -7,6 +7,7 @@ import {
   MOVES_DATA,
   PlayerModel,
 } from '../src/models/PlayerModel.js';
+import { EQUIPMENT_CATALOG, computeEquipmentPreviewStats } from '../src/data/equipmentData.js';
 
 describe('PlayerModel', () => {
   it('initializes with Susana base stats, 7 lives, full PP, and East compass direction', () => {
@@ -92,5 +93,30 @@ describe('PlayerModel', () => {
     expect(player.hasKey).toBe(true);
     expect(player.def).toBe(8);
     expect(player.atk).toBe(17);
+  });
+
+  it('computes live RPG preview stats when trying on equipment items', () => {
+    const player = new PlayerModel(new EventBus());
+    const wooden = EQUIPMENT_CATALOG.wooden_sword;
+    const starlight = EQUIPMENT_CATALOG.starlight_rapier;
+
+    // Previewing a weapon on an empty slot
+    const previewEmpty = computeEquipmentPreviewStats(player, wooden);
+    expect(previewEmpty.isDifferent).toBe(true);
+    expect(previewEmpty.delta.atk).toBe(wooden.atk);
+    expect(previewEmpty.projected.atk).toBe(player.getEffectiveAtk() + wooden.atk);
+
+    // Equip wooden sword, then preview legendary rapier to verify delta replacement
+    player.equipItem(wooden.id);
+    const sameItem = computeEquipmentPreviewStats(player, wooden);
+    expect(sameItem.isDifferent).toBe(false);
+    expect(sameItem.delta.atk).toBe(0);
+
+    const swapPreview = computeEquipmentPreviewStats(player, starlight);
+    expect(swapPreview.isDifferent).toBe(true);
+    expect(swapPreview.delta.atk).toBe(starlight.atk - wooden.atk);
+    expect(swapPreview.delta.def).toBe(starlight.def - wooden.def);
+    expect(swapPreview.delta.maxMp).toBe(starlight.maxMp - wooden.maxMp);
+    expect(swapPreview.projected.atk).toBe(player.getEffectiveAtk() + (starlight.atk - wooden.atk));
   });
 });

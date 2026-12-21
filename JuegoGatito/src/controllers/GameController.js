@@ -1,6 +1,7 @@
 import { GAME_PHASES } from '../models/GameStateModel.js';
 import { SettingsModel } from '../models/SettingsModel.js';
 import { ProgressModel } from '../models/ProgressModel.js';
+import { detectSaveDevice, formatSaveTime, sanitizeDeviceLabel } from '../models/SaveModel.js';
 import { EQUIPMENT_CATALOG, RARITY_META, formatEquipmentStats } from '../data/equipmentData.js';
 import { RECIPES_DATA, SPECIAL_RECIPE_KEYS } from '../data/recipesData.js';
 import { refreshGameIcons } from '../views/ui/GameIcons.js';
@@ -512,7 +513,11 @@ export class GameController {
         const res = this.saveModel.importSaveJson(String(reader.result || ''), this._pendingImportSlot);
         if (res.ok) {
           this.audio.playSfx('chest');
-          this.hud.showToast(`📥 ¡Partida importada en Ranura ${res.slot}!`);
+          const metaParts = [];
+          if (res.summary?.device) metaParts.push(sanitizeDeviceLabel(res.summary.device));
+          if (res.summary?.savedAt) metaParts.push(`🕒 ${formatSaveTime(res.summary.savedAt)}`);
+          const metaSuffix = metaParts.length ? ` · ${metaParts.join(' · ')}` : '';
+          this.hud.showToast(`📥 ¡Partida importada en Ranura ${res.slot}!${metaSuffix}`);
           this.refreshStartSlotsUI();
           if (this.modals.isPauseOpen) {
             this.modals.renderPauseSlots(this.saveModel.getAllSlotSummaries(), this.getPauseSlotCallbacks());
@@ -1606,8 +1611,15 @@ export class GameController {
       gameState: this.gameState,
     });
     if (ok && !silent) {
+      const summary = this.saveModel.getSummary();
+      const timeStr = formatSaveTime(summary?.savedAt || Date.now());
+      const deviceStr = sanitizeDeviceLabel(summary?.device || detectSaveDevice());
+      const slotNum = summary?.slot ?? this.saveModel.getActiveSlot();
       this.audio.playSfx('letter');
-      this.hud.showToast('💾 ¡Partida guardada correctamente!');
+      this.hud.showToast(`💾 Partida guardada · ${deviceStr} · 🕒 ${timeStr}`);
+      this.hud.setLog(
+        `💾 Partida guardada en <strong>Ranura ${slotNum}</strong> (${deviceStr} · 🕒 ${timeStr}).`
+      );
     }
     return ok;
   }
@@ -1647,7 +1659,12 @@ export class GameController {
       this.world.getMissionText(this.player, this.gameState.rescued),
       this.getStageLabel()
     );
-    this.hud.showToast('💾 ¡Partida cargada! Bienvenida de vuelta, Susana.');
+    const loadMeta = [];
+    const loadedDevice = sanitizeDeviceLabel(saved.device || '');
+    if (loadedDevice) loadMeta.push(loadedDevice);
+    if (saved.savedAt) loadMeta.push(`🕒 ${formatSaveTime(saved.savedAt)}`);
+    const loadSuffix = loadMeta.length ? ` · ${loadMeta.join(' · ')}` : '';
+    this.hud.showToast(`💾 ¡Partida cargada!${loadSuffix}`);
     this.hud.setLog('Retomas tu aventura donde la dejaste. ¡Tu Gatote te espera!');
     this.hud.showAreaBanner({
       eyebrow: `✦ REINO ${this.world.levelNumber}/${this.world.totalLevels} ✦`,

@@ -3,7 +3,7 @@ import { EventBus } from '../src/core/EventBus.js';
 import { GameStateModel } from '../src/models/GameStateModel.js';
 import { PlayerModel } from '../src/models/PlayerModel.js';
 import { WorldModel } from '../src/models/WorldModel.js';
-import { SaveModel } from '../src/models/SaveModel.js';
+import { SaveModel, detectSaveDevice, formatSaveTime } from '../src/models/SaveModel.js';
 
 function createMemoryStorage() {
   const map = new Map();
@@ -53,6 +53,8 @@ describe('SaveModel', () => {
     expect(summary.hasBackpack).toBe(true);
     expect(summary.cookedCount).toBe(1);
     expect(summary.lettersCount).toBe(1);
+    expect(typeof summary.savedAt).toBe('number');
+    expect(summary.device).toBeTruthy();
 
     const loaded = saveModel.load();
     const restoredPlayer = new PlayerModel(bus);
@@ -80,5 +82,63 @@ describe('SaveModel', () => {
 
     saveModel.clear();
     expect(saveModel.hasSave()).toBe(false);
+  });
+
+  it('detects device labels, stores device and timestamp, and preserves them across export/import', () => {
+    expect(
+      detectSaveDevice({
+        userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/126.0.0.0 Mobile Safari/537.36',
+      })
+    ).toBe('📱 Android (Chrome)');
+    expect(
+      detectSaveDevice({
+        userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 Version/17.5 Mobile/15E148 Safari/604.1',
+      })
+    ).toBe('📱 iPhone (Safari)');
+    expect(
+      detectSaveDevice({
+        userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36 Edg/126.0.0.0',
+      })
+    ).toBe('💻 PC Windows (Edge)');
+    expect(
+      detectSaveDevice({
+        userAgent: 'Mozilla/5.0 (X11; Linux x86_64; rv:128.0) Gecko/20100101 Firefox/128.0',
+      })
+    ).toBe('💻 PC Linux (Firefox)');
+
+    const storage = createMemoryStorage();
+    const saveModel = new SaveModel(storage, () => '📱 Android (Chrome)');
+    const bus = new EventBus();
+    const gameState = new GameStateModel(bus);
+    const player = new PlayerModel(bus);
+    const world = new WorldModel(bus);
+
+    expect(saveModel.save({ player, world, gameState }, 1)).toBe(true);
+    const summary1 = saveModel.getSummary(1);
+    expect(summary1.device).toBe('📱 Android (Chrome)');
+    expect(summary1.savedAt).toBeGreaterThan(0);
+
+    const exported = saveModel.exportSaveJson(1);
+    const imported = saveModel.importSaveJson(exported, 2);
+    expect(imported.ok).toBe(true);
+    expect(imported.summary.device).toBe('📱 Android (Chrome)');
+    expect(imported.summary.savedAt).toBe(summary1.savedAt);
+
+    // Sanitizes potentially unsafe HTML in imported device field
+    const tainted = JSON.parse(exported);
+    tainted.device = '<img src=x onerror=alert(1)> 📱 Android';
+    const importedTainted = saveModel.importSaveJson(JSON.stringify(tainted), 3);
+    expect(importedTainted.ok).toBe(true);
+    expect(importedTainted.summary.device).not.toContain('<');
+    expect(importedTainted.summary.device).not.toContain('>');
+
+    // Formats same-day time and different-day date+time
+    const now = new Date(2026, 11, 20, 19, 30, 0).getTime();
+    const sameDay = new Date(2026, 11, 20, 14, 5, 0).getTime();
+    const prevDay = new Date(2026, 11, 19, 14, 5, 0).getTime();
+    const sameDayFormatted = formatSaveTime(sameDay, { now });
+    const prevDayFormatted = formatSaveTime(prevDay, { now });
+    expect(sameDayFormatted).toBeTruthy();
+    expect(prevDayFormatted.length).toBeGreaterThan(sameDayFormatted.length);
   });
 });
